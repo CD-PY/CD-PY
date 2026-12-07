@@ -1,0 +1,61 @@
+name: Odoo Module CI
+
+on:
+  pull_request:
+    branches: [ main, develop, "feature/*" ]
+  push:
+    branches: [ main, develop ]
+
+jobs:
+  odoo-module-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check Jira Key in PR title or branch
+        if: github.event_name == 'pull_request' && startsWith(github.base_ref, 'feature/')
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if ! printf '%s %s' "$PR_TITLE" "$HEAD_REF" | grep -qE 'ODOO-[0-9]+'; then
+            echo "::error::Tiêu đề PR hoặc tên nhánh phải chứa mã Jira (ví dụ: ODOO-12)."
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+
+      - name: Validate Python syntax in addons
+        run: |
+          if [ -d addons ]; then
+            python -m compileall -q addons
+          else
+            echo "addons/ directory not found; skipping Python compileall."
+          fi
+
+      - name: Validate XML files in addons
+        run: |
+          python - << 'EOF'
+          import pathlib
+          import xml.etree.ElementTree as ET
+
+          addons_dir = pathlib.Path("addons")
+          if not addons_dir.exists():
+              print("addons/ directory not found; skipping XML validation.")
+          else:
+              xml_files = list(addons_dir.rglob("*.xml"))
+              for xml_file in xml_files:
+                  ET.parse(xml_file)
+              print(f"Validated {len(xml_files)} XML file(s).")
+          EOF
+

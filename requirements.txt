@@ -1,0 +1,4 @@
+# Python dependencies bổ sung cho tích hợp AI Chatbot & cấu hình môi trường
+python-dotenv>=1.0.1
+requests>=2.32.3
+
