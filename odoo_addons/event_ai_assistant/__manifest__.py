@@ -1,0 +1,15 @@
+{
+    "name": "Event AI Assistant",
+    "version": "18.0.1.0.0",
+    "category": "Marketing/Events",
+    "summary": "AI Assistant integration for Event management and CRM on Odoo 18",
+    "license": "LGPL-3",
+    "depends": ["base", "mail", "event", "crm"],
+    "data": [
+        "security/ir.model.access.csv",
+        "views/event_ai_assistant_views.xml",
+    ],
+    "installable": True,
+    "application": True,
+}
+
