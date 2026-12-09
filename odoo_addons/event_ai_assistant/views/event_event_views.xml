@@ -8,11 +8,10 @@
             <xpath expr="//notebook" position="inside">
                 <page name="ai_assistant" string="AI Assistant">
                     <group>
-                        <field name="ai_summary" placeholder="AI-generated summary for this event..."/>
+                        <field name="ai_summary" readonly="1" placeholder="AI-generated summary for this event..."/>
                     </group>
                 </page>
             </xpath>
         </field>
     </record>
 </odoo>
-
