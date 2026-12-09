@@ -1,11 +1,19 @@
 # Kế hoạch triển khai (Implementation Plans)
 
-## Quy tắc bắt buộc (Không có ngoại lệ)
-1. **Mọi task trước khi code đều bắt buộc phải tạo file kế hoạch** tại:
-   `docs/KeHoach/Sprint_<x>/<JIRA-KEY>_<mô-tả>.md`
-   *(Ví dụ: `docs/KeHoach/Sprint_1/ODOO-12_event-context.md`)*
-2. Trình bày kế hoạch cho người phụ trách / reviewer duyệt **trước khi bắt đầu sửa code**.
-3. **Bắt buộc commit và push file kế hoạch này lên cùng với code trong Pull Request.**
+## Quy tắc lưu & cập nhật file Plan
+
+### 1. Vị trí & Đặt tên file chuẩn
+* **Bắt buộc gắn mã nhiệm vụ Jira (`ODOO-<số>`):** Mọi **tên file Plan**, **tên nhánh Git**, **commit message** và **tiêu đề PR** đều **bắt buộc phải chứa mã thẻ Jira** tương ứng (ví dụ: `ODOO-12`). Không có mã Jira → không duyệt Plan / không merge PR.
+* **Đường dẫn bắt buộc:** `docs/KeHoach/Sprint_<x>/<JIRA-KEY>_<mo-ta-ngan-khong-dau>.md`
+  *(Ví dụ: `docs/KeHoach/Sprint_1/ODOO-12_event-context.md`)*
+* **Quy ước đặt tên:** Chỉ dùng chữ thường, số, dấu gạch ngang `-` hoặc gạch dưới `_` (riêng mã Jira viết hoa `ODOO-12`); **không** dùng tiếng Việt có dấu, khoảng trắng hay ngoặc đơn `()`.
+* **Phân loại thư mục:** `docs/KeHoach/` chỉ chứa các file Plan theo Sprint. Tài liệu yêu cầu (`BRD`, `SRS`) để ở `docs/requirements/`; tài liệu kiến trúc để ở `docs/architecture/`.
+
+### 2. Phân loại theo mức độ tác động
+1. **Tính năng mới:** Tạo file Plan mới tại `Sprint_<x>/`, trình bày duyệt **trước khi sửa code**, và **commit + push file Plan lên cùng với code trong PR**.
+2. **Lỗi nhỏ của chức năng đã có:** Không cần tạo Plan mới — bổ sung ghi chú lỗi & cách sửa vào mục `## 6. Nhật ký sửa lỗi (Revision)` trong **chính file Plan cũ** của chức năng đó (nếu sửa ở Sprint sau bởi người khác, có thể tạo file ngắn trỏ link về Plan gốc và ghi rõ trong mô tả PR để tránh conflict).
+3. **Xung đột chức năng cũ hoặc đụng "Vùng đỏ" (`models/`, `security/`, `xpath`):** Bắt buộc **viết lại / cập nhật Plan** (kèm danh sách luồng cũ cần **test hồi quy**) và duyệt lại trước khi sửa code.
+4. **Lỗi hệ thống dễ lặp lại:** Ngoài việc ghi vào Plan, chép tóm tắt 2–3 dòng sang `docs/known-issues/<module>.md` để cả team và AI tránh lặp lại.
 
 ---
 
@@ -45,5 +53,9 @@
 - [ ] `python -m compileall addons`
 - [ ] Cài đặt / nâng cấp module trên Odoo 18 không lỗi
 - [ ] Kiểm tra các Ca nghiệm thu liên quan (Ca 1–Ca 5 trong BRD)
+- [ ] Test hồi quy (Regression Test) các chức năng cũ bị ảnh hưởng *(nếu có xung đột)*
+
+## 6. Nhật ký sửa lỗi / Cập nhật (Revision — dùng khi fix lỗi nhỏ)
+- `<YYYY-MM-DD> (<JIRA-KEY>)`: Mô tả lỗi ngắn → Cách sửa → Kết quả kiểm tra lại.
 ```
 

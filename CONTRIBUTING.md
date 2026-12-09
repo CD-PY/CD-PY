@@ -55,7 +55,11 @@ Dạng `loại(module): <JIRA-KEY> mô tả ngắn`:
 
 ## 5. Quy tắc khi dùng AI hỗ trợ & Kiểm thử trước PR
 
-- **Luật cứng về Kế hoạch (Plan) — không có ngoại lệ**: mọi task trước khi code đều bắt buộc tạo file kế hoạch tại `docs/KeHoach/Sprint_<x>/<JIRA-KEY>_<mô-tả>.md` (theo mẫu [docs/KeHoach/README.md](docs/KeHoach/README.md)), duyệt xong mới code và **bắt buộc commit + push file plan này lên cùng với code trong PR**. Luôn tự review `git diff` trước khi commit.
+- **Quy tắc Kế hoạch (Plan) theo mức độ tác động**:
+  - **Tính năng mới:** Bắt buộc tạo file kế hoạch tại `docs/KeHoach/Sprint_<x>/<JIRA-KEY>_<mô-tả>.md` (theo mẫu [docs/KeHoach/README.md](docs/KeHoach/README.md)), duyệt xong mới code và **commit + push file plan lên cùng với code trong PR**.
+  - **Lỗi nhỏ của chức năng đã có:** Bổ sung dòng ghi lỗi & cách sửa vào đúng file Plan cũ (nếu khác Sprint/người sửa thì tạo file ngắn trỏ link về Plan gốc và ghi rõ trong PR).
+  - **Xung đột chức năng cũ hoặc đụng "Vùng đỏ" (`models/`, `security/`, `xpath`):** Bắt buộc viết lại/cập nhật Plan (kèm checklist test hồi quy các luồng cũ bị ảnh hưởng) trước khi sửa.
+  - Luôn tự review `git diff` trước khi commit, và chép các lỗi hệ thống dễ lặp lại sang `docs/known-issues/<module>.md`.
 - **Không** để AI tự ý `git commit` hoặc `git push`.
 - **Không** dán mật khẩu DB, `admin_passwd` hoặc AI API key vào công cụ AI.
 - Cập nhật `.env.example` nếu thêm biến môi trường mới và ghi chú lỗi đã gặp vào `docs/known-issues/<module>.md` (nếu cần).
