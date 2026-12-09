@@ -8,6 +8,7 @@
     "data": [
         "security/ir.model.access.csv",
         "views/event_ai_assistant_views.xml",
+        "views/event_event_views.xml",
     ],
     "installable": True,
     "application": True,
