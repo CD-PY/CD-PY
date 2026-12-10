@@ -1,6 +1,6 @@
 {
     "name": "CDPY Core AI",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "category": "Tools",
     "summary": "Core AI client, configuration, logging and fallback layer for CDPY",
     "license": "LGPL-3",

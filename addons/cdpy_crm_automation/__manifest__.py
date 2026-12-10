@@ -1,6 +1,6 @@
 {
     "name": "CDPY CRM Automation",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "category": "Sales/CRM",
     "summary": "Automated CRM lead extraction, chat sentiment analysis and promo drafts",
     "license": "LGPL-3",

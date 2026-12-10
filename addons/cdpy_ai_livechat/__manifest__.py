@@ -1,6 +1,6 @@
 {
     "name": "CDPY AI Livechat",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "category": "Website/Live Chat",
     "summary": "Public /event AI livechat Q&A with event_id context and human handover",
     "license": "LGPL-3",

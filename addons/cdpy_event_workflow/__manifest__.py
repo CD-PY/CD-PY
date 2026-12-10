@@ -1,6 +1,6 @@
 {
     "name": "CDPY Event Workflow",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "category": "Marketing/Events",
     "summary": "6-stage event workflow, G1-G5 gates, dashboard and BTC Chatter assistant",
     "license": "LGPL-3",
