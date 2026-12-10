@@ -1,7 +1,7 @@
 # CD-PY | Repository and Odoo architecture directory map
 
-**Issue:** ODOO-7 · **Revision:** V3 · **Status:** architecture proposal for team review.  
-**Scope:** directory layout, ownership, dependencies and integration boundaries for the Odoo 18 Community event/CRM chatbot project. This document is not an implementation plan or evidence of deployed functionality.
+**Issue:** ODOO-7 (Approved by ODOO-14) · **Revision:** V4 · **Status:** Approved.  
+**Scope:** approved directory layout, ownership, one-way dependencies, and integration boundaries for the Odoo 18 Community event/CRM chatbot project (Stage 3 baseline). Companion technical specification: [ODOO-14_architecture.md](ODOO-14_architecture.md) and diagram [ODOO-14_architecture.drawio](ODOO-14_architecture.drawio).
 
 ## 1. Verified repository baseline
 
@@ -34,41 +34,41 @@ CD-PY/
 └── requirements.txt
 ```
 
-There are no implemented custom addons yet. The committed example config files are placeholders, not production configuration. The only new tracked paths proposed by this submission are `docs/KeHoach/AGENTS-DRAFT.md` and `docs/KeHoach/DIRECTORY-MAP.md`. Preserve all existing files, particularly the active root `AGENTS.md`. Do not treat the review draft as active directory-scoped agent instructions.
+Update 2026-12-10 on `develop` (`ODOO-5`, `ODOO-6`, `ODOO-14`): `develop` now includes `docker-compose.yml`, `docs/ODOO-5-notes.md`, `docs/ODOO-6-summary.md`, and the temporary feasibility prototype `odoo_addons/event_ai_assistant/` used to verify Odoo 18 Community (`18.0-20261203`) `_inherit` on `event.event`, `crm.lead`, and `event.registration`. For Stage 3 implementation, all official installable modules are standardized under `addons/cdpy_*` (consolidation of `addons/` and installation of `website_event` and `event_sale` are tracked under `ODOO-15`). Preserve all existing root files, particularly `AGENTS.md`.
 
-## 2. Target repository layout (proposed, not implemented)
+## 2. Approved repository layout (Stage 3 baseline)
 
-Legend: `[E]` existing in the baseline; `[R]` two files in this review; `[P]` proposed for later approved work; `[C]` conditional, only if needed. Names of future addons, the final split and sprint assignments are not yet approved.
+Legend: `[E]` existing on `develop`; `[A]` approved for Stage 3 implementation; `[C]` conditional, only if needed. The four `cdpy_*` addon names, directory structure, and one-way dependencies are approved under `ODOO-14`.
 
 ```text
 CD-PY/
 ├── .github/                           [E] PR / issues / CI
-├── addons/                            [E] custom installable addons only
+├── addons/                            [E] official custom installable addons for Stage 3
 │   ├── .gitkeep                       [E] until actual addon files exist
-│   ├── cdpy_core_ai/                  [P] shared AI integration
-│   ├── cdpy_event_workflow/           [P] event lifecycle and gates
-│   ├── cdpy_ai_livechat/              [P] event-aware visitor assistant
-│   └── cdpy_crm_automation/           [P] CRM assistance and human review
+│   ├── cdpy_core_ai/                  [A] shared AI integration (feature/core-ai)
+│   ├── cdpy_event_workflow/           [A] event lifecycle and gates (feature/event-workflow)
+│   ├── cdpy_ai_livechat/              [A] event-aware visitor assistant (feature/ai-livechat)
+│   └── cdpy_crm_automation/           [A] CRM assistance and human review (feature/crm-automation)
 ├── config/
 │   └── odoo.conf.example              [E] safe configuration template
 ├── docs/
-│   ├── README.md                      [P] documentation navigation
+│   ├── README.md                      [C] documentation navigation
 │   ├── GIT_FLOW.md                    [E] branch and review rules
 │   ├── KeHoach/
 │   │   ├── README.md                  [E] plan template
-│   │   ├── AGENTS-DRAFT.md             [R] review copy
-│   │   ├── DIRECTORY-MAP.md           [R] this document
-│   │   └── Sprint_<n>/                [P] actual approved Jira plans
+│   │   └── Sprint_<n>/                [A] approved Jira task plans
 │   │       └── <JIRA-KEY>_<slug>.md
 │   ├── requirements/
-│   │   └── SRS.md                     [P] approved requirements and criteria
+│   │   └── SRS.md                     [A] approved requirements and criteria (ODOO-13)
 │   ├── architecture/
-│   │   ├── README.md                  [P] components and integration contracts
+│   │   ├── ODOO-7_directory-map.md    [E] approved directory map (this document)
+│   │   ├── ODOO-14_architecture.md    [E] approved 4-module architecture & AI-ORM contract
+│   │   ├── ODOO-14_architecture.drawio [E] approved Draw.io diagrams (2 tabs)
 │   │   └── adr/                       [C] significant design decisions
 │   ├── testing/
-│   │   └── README.md                  [P] scenarios and evidence index
+│   │   └── README.md                  [A] scenarios and evidence index
 │   ├── deployment/
-│   │   └── README.md                  [P] setup, release and recovery
+│   │   └── README.md                  [C] setup, release and recovery
 │   └── known-issues/
 │       ├── README.md                  [E] issue note template
 │       └── <module>.md                [C] only for reproduced issues
@@ -80,32 +80,33 @@ CD-PY/
 └── requirements.txt                   [E] extra Python dependencies
 ```
 
-Four Git workstreams do not require four addons. The four-addon layout above is a recommended starting option to support parallel ownership, dependency isolation and incremental installs; the team may approve a smaller number of addons if this better fits the delivery scope. Do not create empty package trees or duplicate Odoo core modules merely to match this picture.
+The four-addon layout (`cdpy_core_ai`, `cdpy_event_workflow`, `cdpy_ai_livechat`, `cdpy_crm_automation`) is officially approved under `ODOO-14` to support parallel ownership across the four `feature/*` branches, dependency isolation, and incremental installs. Do not create empty package trees or duplicate Odoo core modules merely to match this picture.
 
-## 3. Proposed addon boundaries and dependency direction
+## 3. Approved addon boundaries and one-way dependency direction
 
-Arrows point from the consumer to its required provider. Dotted dependencies in the table are conditional, not approved manifest entries.
+Arrows point from the consumer to its required provider (`__manifest__.py` `depends`). All dependencies are strictly one-way (DAG — Directed Acyclic Graph). See [ODOO-14_architecture.md](ODOO-14_architecture.md) for the full `AI ↔ Odoo ORM` contract.
 
 ```mermaid
 flowchart TD
-    EW[cdpy_event_workflow] --> CA[cdpy_core_ai]
-    LC[cdpy_ai_livechat] --> CA
-    CRM[cdpy_crm_automation] --> CA
-    CA --> BASE[Odoo base]
-    EW --> EVENT[Odoo event / mail]
-    LC --> CHAT[Odoo website_event / im_livechat / mail]
-    CRM --> OCRM[Odoo crm / mail]
-    CA --> API[Configured external AI provider]
+    CRM["cdpy_crm_automation"] --> LC["cdpy_ai_livechat"]
+    CRM --> CA["cdpy_core_ai"]
+    LC --> CA
+    EW["cdpy_event_workflow"] --> CA
+    CA --> BASE["Odoo base / mail"]
+    EW --> EVENT["Odoo event / website_event / event_sale / mail"]
+    LC --> CHAT["Odoo event / website_event / event_sale / im_livechat / website_livechat / mail"]
+    CRM --> OCRM["Odoo crm / event_crm / mail"]
+    CA --> API["Configured external AI provider"]
 ```
 
-| Proposed addon | Workstream | Candidate direct Odoo dependencies | Responsibility / boundary |
+| Approved addon | Workstream | Direct `depends` (Odoo 18 + `cdpy_*`) | Responsibility / boundary |
 | --- | --- | --- | --- |
-| `cdpy_core_ai` | `feature/core-ai` | `base` | Shared provider client, safe configuration, timeouts, error handling and fallback result contract. No event/CRM business rules. |
-| `cdpy_event_workflow` | `feature/event-workflow` | `event`, `mail`, shared AI addon | Six stages, five gates G1–G5, organizer dashboard and internal assistance. Odoo models own business state. |
-| `cdpy_ai_livechat` | `feature/ai-livechat` | `event`, `website_event`, `im_livechat`, `mail`, shared AI addon | Public Q&A, event/session binding, authorized ORM reads, human handover. No independent ticket/payment workflow. |
-| `cdpy_crm_automation` | `feature/crm-automation` | `crm`, `mail`, shared AI addon | Qualify and create leads, sentiment assistance, human-reviewed promotional drafts. Owns CRM write authorization. |
+| `cdpy_core_ai` | `feature/core-ai` | `base`, `mail` | Shared provider client, safe configuration, timeouts, PII log masking, error normalization and fallback result contract. No event/CRM business rules. |
+| `cdpy_event_workflow` | `feature/event-workflow` | `cdpy_core_ai`, `event`, `website_event`, `event_sale`, `mail` | Six stages, five gates G1–G5, organizer dashboard and internal Chatter assistance. Odoo models own business state. |
+| `cdpy_ai_livechat` | `feature/ai-livechat` | `cdpy_core_ai`, `event`, `website_event`, `event_sale`, `im_livechat`, `website_livechat`, `mail` | Public Q&A, `event_id`/session binding, authorized batch ORM reads, public/internal separation, human handover. No independent ticket/payment workflow. |
+| `cdpy_crm_automation` | `feature/crm-automation` | `cdpy_core_ai`, `cdpy_ai_livechat`, `crm`, `event_crm`, `mail` | Read session `event_id` & `☹️` sentiment from `cdpy_ai_livechat`, qualify and create `crm.lead`, human-reviewed promotional drafts. Owns CRM write authorization. |
 
-Manifest `depends` must describe actual imports, model inheritance, XML references and assets. Confirm dependency names against the installed Odoo 18 Community version. If CRM consumes custom Live Chat records, decide on a one-way CRM-to-Live-Chat dependency or a small explicit integration addon; if Live Chat reads custom gate fields, add a one-way Live-Chat-to-Event-Workflow dependency. Do not create circular dependencies or let `core_ai` import higher-level addons. Prefer existing Odoo models/interfaces where possible. Installation order: shared AI first, then independent consumers in dependency order; integration tests cover installed combinations.
+Manifest `depends` must reflect actual imports, model inheritance, XML references, and assets. Under the approved `ODOO-14` DAG, `cdpy_crm_automation → cdpy_ai_livechat → cdpy_core_ai` and `cdpy_event_workflow → cdpy_core_ai` are strictly one-way; circular dependencies and reverse imports from `cdpy_core_ai` into higher-level addons are forbidden. Installation order: `cdpy_core_ai` first, then `cdpy_event_workflow` and `cdpy_ai_livechat`, then `cdpy_crm_automation`.
 
 ## 4. Standard installable-addon structure
 
@@ -250,22 +251,25 @@ flowchart LR
 
 Each task branch has one Jira issue and one reviewed plan, submitted with its changes to its module branch. The Team Leader owns merges to long-lived branches. Follow [Git flow](../GIT_FLOW.md) and [contribution rules](../../CONTRIBUTING.md), including squash merge and deletion of completed task branches. Shared documentation tasks without a module base require a lead-approved PR route. No direct commits to `main` or `develop` under the documented workflow. At inspection, GitHub reported `main` as default and `protected=false` for all branches; intended settings are `develop` default and protection of `main` and `develop`. Settings/rulesets must be verified and changed separately by an authorized maintainer.
 
-## 10. Reference index and pending decisions
+## 10. Reference index and approval summary
 
 | Existing resource | Purpose |
 | --- | --- |
 | [Root README](../../README.md) | Project setup and scope |
-| [Root AGENTS.md](../../AGENTS.md) | Active rules; unchanged by these review drafts |
-| [AGENTS-DRAFT.md](AGENTS-DRAFT.md) | Companion proposed rules; included in this two-file submission |
+| [Root AGENTS.md](../../AGENTS.md) | Active project rules |
+| [ODOO-14 Architecture](ODOO-14_architecture.md) | Approved 4-module architecture & AI ↔ Odoo ORM contract |
+| [ODOO-14 Diagrams](ODOO-14_architecture.drawio) | Draw.io architecture & AI-ORM contract diagrams (2 tabs) |
+| [ODOO-5 Notes](../ODOO-5-notes.md) | Odoo 18 Community Docker setup notes |
+| [ODOO-6 Summary](../ODOO-6-summary.md) | Odoo 18 model/view survey and `_inherit` feasibility check |
 | [CONTRIBUTING.md](../../CONTRIBUTING.md) | Contributor rules |
 | [Git flow](../GIT_FLOW.md) | Branch/PR policy |
-| [Plan template](README.md) | Jira plan format |
+| [Plan template](../KeHoach/README.md) | Jira plan format |
 | [Known issues](../known-issues/README.md) | Technical issue records |
 | [PR template](../../.github/PULL_REQUEST_TEMPLATE.md) | Review checklist |
 | [CI workflow](../../.github/workflows/ci.yml) | Current automated checks |
 | [Environment example](../../.env.example) / [Odoo config example](../../config/odoo.conf.example) | Safe configuration placeholders |
 | [requirements.txt](../../requirements.txt) | Supplemental Python dependencies |
 
-Odoo 18 official references: [coding guidelines](https://www.odoo.com/documentation/18.0/contributing/development/coding_guidelines.html), [module manifests](https://www.odoo.com/documentation/18.0/developer/reference/backend/module.html), [security](https://www.odoo.com/documentation/18.0/developer/reference/backend/security.html), [unit tests](https://www.odoo.com/documentation/18.0/developer/tutorials/unit_tests.html). These inform conventions, not project-specific acceptance approval.
+Odoo 18 official references: [coding guidelines](https://www.odoo.com/documentation/18.0/contributing/development/coding_guidelines.html), [module manifests](https://www.odoo.com/documentation/18.0/developer/reference/backend/module.html), [security](https://www.odoo.com/documentation/18.0/developer/reference/backend/security.html), [unit tests](https://www.odoo.com/documentation/18.0/developer/tutorials/unit_tests.html).
 
-Before implementing, confirm (1) addon count and technical names, (2) dependency and integration contracts, (3) exact approved BRD/SRS and ODOO-7 acceptance criteria, (4) sprint/plan ownership and shared-documentation PR route, and (5) runtime/version pins. No code, branch settings or root agent instructions are changed by this map.
+**Approval status (`ODOO-14`):** The four addon names (`cdpy_core_ai`, `cdpy_event_workflow`, `cdpy_ai_livechat`, `cdpy_crm_automation`), the one-way dependency DAG, and the `AI ↔ Odoo ORM` contract are approved for Stage 3 implementation. Next Stage 2/3 setup tasks: finalize SRS and acceptance cases (`ODOO-13`), consolidate `addons/` structure and install `website_event` / `event_sale` (`ODOO-15`).
