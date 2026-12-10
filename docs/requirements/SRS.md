@@ -1,8 +1,8 @@
 # TÀI LIỆU ĐẶC TẢ YÊU CẦU PHẦN MỀM (SRS)
-## Hệ Thống Quản Lý Sự Kiện & CRM Tích Hợp AI Chatbot Trên Odoo 18 Community
+## Hệ Thống Quản Lý Sự Kiện & CRM Tích Hợp AI Chatbot Trên Odoo 19 Community
 
 - **Mã dự án (Jira Key):** `ODOO` · **Thẻ nhiệm vụ:** `ODOO-13`
-- **Đề tài:** Tích hợp AI Chatbot Hỗ trợ Quản lý Sự kiện & CRM trên Odoo 18 Community (`CD-PY`)
+- **Đề tài:** Tích hợp AI Chatbot Hỗ trợ Quản lý Sự kiện & CRM trên Odoo 19 Community (`CD-PY`)
 - **Đơn vị:** Trường Cao đẳng Công nghệ Thông tin TP.HCM (ITC) × **Kiến Vua (ANTKING)**
 - **Nhóm thực hiện:** **HOW (*Horse of War*)** — Châu Tuấn Kiệt (`Leader & Delivery`), Trần Đình Tình (`Architecture`), Nguyễn Văn Hiếu (`Odoo Module & Release`), Trần Nhật Tân (`Quality & Verification`)
 - **Phiên bản:** `v1.0` (`2026-12-10`) · **Trạng thái:** `In Review` *(Milestone M2 — D6)*
@@ -16,7 +16,7 @@
 | Phiên bản | Ngày | Người sửa | Nội dung thay đổi |
 | :---: | :---: | :--- | :--- |
 | `v0.1` | `2026-12-06` | Châu Tuấn Kiệt | Khởi tạo khung sườn SRS chuẩn doanh nghiệp |
-| `v1.0` | `2026-12-10` | Châu Tuấn Kiệt | Điền đầy đủ đặc tả FR, Business Rules, Acceptance Criteria (`Given-When-Then`), NFR & RTM theo Odoo 18 (`ODOO-6`, `ODOO-8`, `ODOO-14`) |
+| `v1.0` | `2026-12-10` | Châu Tuấn Kiệt | Điền đầy đủ đặc tả FR, Business Rules, Acceptance Criteria (`Given-When-Then`), NFR & RTM theo Odoo 19 (`ODOO-6`, `ODOO-8`, `ODOO-14`) |
 
 ---
 
@@ -27,7 +27,7 @@ Tài liệu SRS này là nguồn chuẩn duy nhất (*Single Source of Truth*) v
 
 ### 1.2. Bài toán nghiệp vụ (As-Is → To-Be)
 - **Hiện trạng (As-Is):** Quy trình tổ chức sự kiện nhiều giai đoạn dễ thiếu sót khâu kiểm soát trước khi mở bán/vận hành; khách hàng hỏi trùng lặp về lịch, hạng vé, chính sách hoàn vé qua nhiều kênh rời rạc; Ban tổ chức (BTC) mất thời gian tổng hợp thủ công số vé, tỷ lệ check-in và phân loại khách hàng tiềm năng sang CRM.
-- **Giải pháp (To-Be):** Kế thừa trực tiếp các module chuẩn của **Odoo 18 Community** (`event`, `website_event`, `event_sale`, `im_livechat`, `website_livechat`, `crm`, `event_crm`, `mail`) kết hợp **4 Installable Modules (`addons/cdpy_*`)** và **Gemini API** để:
+- **Giải pháp (To-Be):** Kế thừa trực tiếp các module chuẩn của **Odoo 19 Community** (`event`, `website_event`, `event_sale`, `im_livechat`, `website_livechat`, `crm`, `event_crm`, `mail`) kết hợp **4 Installable Modules (`addons/cdpy_*`)** và **Gemini API** để:
   1. Chuẩn hóa quy trình sự kiện 6 giai đoạn & 5 cổng kiểm soát `G1–G5` (+ nhánh hủy `Cancelled`).
   2. Trả lời tự động 24/7 trên `/event` dựa 100% vào dữ liệu thật từ Odoo ORM (`BR-01`) và chuyển nhân viên khi ngoài phạm vi (`BR-05`).
   3. Tự động sàng lọc và tạo `crm.lead` chất lượng (`BR-02`), phân tích cảm xúc chat `☹️`, soạn nháp tin nhắn khuyến mãi có người duyệt (`BR-04`).
@@ -36,7 +36,7 @@ Tài liệu SRS này là nguồn chuẩn duy nhất (*Single Source of Truth*) v
 ### 1.3. Phạm vi sản phẩm (Product Scope)
 - **Trong phạm vi (In-Scope MVP — 19 buổi):**
   - Đóng gói thành **4 Installable Custom Modules** trong `addons/`: `cdpy_core_ai`, `cdpy_event_workflow`, `cdpy_ai_livechat`, `cdpy_crm_automation`.
-  - Chạy trên **Odoo 18.0 Community**, **PostgreSQL 16+**, **Python 3.10–3.12**, **Docker Compose**.
+  - Chạy trên **Odoo 19.0 Community**, **PostgreSQL 16+**, **Python 3.10–3.12**, **Docker Compose**.
   - Tích hợp **Google Gemini API** (`gemini-2.5-flash`) với timeout `15s` và cơ chế fallback an toàn.
 - **Ngoài phạm vi (Out-of-Scope):**
   - Không sửa mã nguồn lõi (core) của Odoo.
@@ -63,7 +63,7 @@ Tài liệu SRS này là nguồn chuẩn duy nhất (*Single Source of Truth*) v
 3. `cdpy_ai_livechat` *(`depends`: `cdpy_core_ai`, `event`, `website_event`, `event_sale`, `im_livechat`, `website_livechat`, `mail`)*: Chatbot công khai `/event`, gắn cứng `cdpy_event_id`, đọc ORM công khai theo lô, Human Handover.
 4. `cdpy_crm_automation` *(`depends`: `cdpy_core_ai`, `cdpy_ai_livechat`, `crm`, `event_crm`, `mail`)*: Trích xuất Lead đủ điều kiện (`BR-02`), phân tích cảm xúc `☹️`, soạn nháp tin khuyến mãi có duyệt (`BR-04`).
 
-*(Lưu ý chuẩn Odoo 18 từ `ODOO-6`: dùng thẻ `<list>` thay `<tree>`, model vé là `event.event.ticket`, model kênh chat là `discuss.channel`.)*
+*(Lưu ý chuẩn Odoo 19 từ `ODOO-6`: dùng thẻ `<list>` thay `<tree>`, model vé là `event.event.ticket`, model kênh chat là `discuss.channel`.)*
 
 ### 2.2. Đối tượng người dùng & Phân quyền (`Actors & Roles`)
 | Vai trò (`Actor`) | Mô tả | Quyền hạn chính trên hệ thống |
@@ -74,7 +74,7 @@ Tài liệu SRS này là nguồn chuẩn duy nhất (*Single Source of Truth*) v
 | **Quản trị viên (Admin)** | Quản trị hệ thống Odoo | Cài đặt/nâng cấp 4 module `cdpy_*`, cấu hình `GEMINI_API_KEY`, phân quyền `res.groups`, `ir.model.access.csv`, `ir.rule`. |
 
 ### 2.3. Ràng buộc kỹ thuật & Giả định
-- **Ràng buộc:** Python `3.10–3.12`, Odoo `18.0` Community, PostgreSQL `16+`, Docker Compose; không sửa core Odoo; không hardcode API key; xem mọi input khách & output AI là *untrusted data*; tránh N+1 query khi đọc trường computed `store=False`.
+- **Ràng buộc:** Python `3.10–3.12`, Odoo `19.0` Community, PostgreSQL `16+`, Docker Compose; không sửa core Odoo; không hardcode API key; xem mọi input khách & output AI là *untrusted data*; tránh N+1 query khi đọc trường computed `store=False`.
 - **Giả định:** Môi trường có kết nối Internet để gọi Gemini API; dữ liệu danh mục sự kiện, hạng vé (`event.event.ticket`) được thiết lập trong Odoo.
 
 ---
@@ -226,7 +226,7 @@ Hệ thống AI Chatbot chỉ đạt chuẩn đưa vào sử dụng khi vượt 
 | **`NFR-01`** | Bảo mật & Phân quyền | Phân quyền 3 lớp (`res.groups`, `ir.model.access.csv`, `ir.rule`), không lạm dụng `sudo()`; API key chỉ đọc từ `.env`/`ir.config_parameter`; chống Prompt Injection (xem input & DB text là untrusted data). |
 | **`NFR-02`** | Hiệu năng | Thao tác CRUD trên Odoo `< 2 giây`; truy vấn trường computed `store=False` theo batch (tránh N+1 query); gọi Gemini API có timeout tối đa `15 giây`. |
 | **`NFR-03`** | Độ tin cậy & Truy vết | Ghi log đầy đủ yêu cầu gọi AI, thời gian phản hồi, mã sự kiện và lỗi phát sinh (đã ẩn PII & API key). |
-| **`NFR-04`** | Cài đặt & Bảo trì | 4 module `cdpy_*` cài đặt/nâng cấp/gỡ sạch trên Odoo `18.0` Community qua `__manifest__.py`; tuân thủ PEP 8 và Odoo 18 XML (`<list>`, `discuss.channel`). |
+| **`NFR-04`** | Cài đặt & Bảo trì | 4 module `cdpy_*` cài đặt/nâng cấp/gỡ sạch trên Odoo `19.0` Community qua `__manifest__.py`; tuân thủ PEP 8 và Odoo 19 XML (`<list>`, `discuss.channel`). |
 
 ---
 
@@ -249,7 +249,7 @@ Hệ thống AI Chatbot chỉ đạt chuẩn đưa vào sử dụng khi vượt 
 
 ### Điều kiện nghiệm thu sản phẩm
 1. **100% yêu cầu cốt lõi (`FR-01`..`FR-08`)** vượt qua toàn bộ Acceptance Criteria & 5 tiêu chí kiểm chứng AI.
-2. **4 module `cdpy_*`** cài đặt, nâng cấp và gỡ sạch trên môi trường Odoo `18.0` Community Docker (`ODOO-15`).
+2. **4 module `cdpy_*`** cài đặt, nâng cấp và gỡ sạch trên môi trường Odoo `19.0` Community Docker (`ODOO-15`).
 3. Không còn lỗi **Critical / High** chưa xử lý; các giới hạn còn lại ghi rõ trong `docs/known-issues/known-issues.md`.
 4. Đầy đủ bằng chứng kiểm thử (`test-report.md`) và bộ tài liệu hướng dẫn (`README.md`, `installation-guide.md`, `user-guide.md`).
 
