@@ -63,7 +63,7 @@ Tài liệu SRS này là nguồn chuẩn duy nhất (*Single Source of Truth*) v
 3. `cdpy_ai_livechat` *(`depends`: `cdpy_core_ai`, `event`, `website_event`, `event_sale`, `im_livechat`, `website_livechat`, `mail`)*: Chatbot công khai `/event`, gắn cứng `cdpy_event_id`, đọc ORM công khai theo lô, Human Handover.
 4. `cdpy_crm_automation` *(`depends`: `cdpy_core_ai`, `cdpy_ai_livechat`, `crm`, `event_crm`, `mail`)*: Trích xuất Lead đủ điều kiện (`BR-02`), phân tích cảm xúc `☹️`, soạn nháp tin khuyến mãi có duyệt (`BR-04`).
 
-*(Lưu ý chuẩn Odoo 19 từ `ODOO-6`: dùng thẻ `<list>` thay `<tree>`, model vé là `event.event.ticket`, model kênh chat là `discuss.channel`.)*
+*(Lưu ý chuẩn Odoo 19 từ `ODOO-6` & `ODOO-19-compat-check.md`: dùng thẻ `<list>` thay `<tree>`, model vé là `event.event.ticket`, model kênh chat là `discuss.channel`, và `crm.lead` trên Odoo 19 chỉ dùng trường `phone` — không còn trường `mobile`.)*
 
 ### 2.2. Đối tượng người dùng & Phân quyền (`Actors & Roles`)
 | Vai trò (`Actor`) | Mô tả | Quyền hạn chính trên hệ thống |
