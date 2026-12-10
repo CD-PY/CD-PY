@@ -9,14 +9,14 @@
 | :--- | :--- | :--- |
 | **Odoo Community** | `18.0-20261203` (`odoo:18.0`) | Chạy qua Docker, cổng `8069:8069` |
 | **PostgreSQL** | `16.15` (`postgres:16`) | Database `odoo18`, user dev `odoo` |
-| **Custom Module** | `event_ai_assistant` (`18.0.1.0.0`) | Mount tại `./odoo_addons:/mnt/extra-addons` |
+| **Custom Module** | `event_ai_assistant` (`18.0.1.0.0`) | Mount tại `./addons:/mnt/extra-addons` *(từ ODOO-15; ban đầu là `./odoo_addons`)* |
 
 ## 2. Các bước chạy từ đầu (PowerShell / Windows)
 
 1. **Khởi tạo cấu hình & khung module:**
    - Tạo `docker-compose.yml` (2 service `db` và `odoo`, volume `db-data`, `odoo-data`).
    - Tạo `config/odoo.conf` với `addons_path = /mnt/extra-addons,/usr/lib/python3/dist-packages/odoo/addons`.
-   - Tạo khung module `odoo_addons/event_ai_assistant/` (`__init__.py`, `__manifest__.py`, `models/`, `security/ir.model.access.csv`, `views/event_ai_assistant_views.xml`).
+   - Tạo khung module `addons/event_ai_assistant/` *(ban đầu là `odoo_addons/event_ai_assistant/`)* (`__init__.py`, `__manifest__.py`, `models/`, `security/ir.model.access.csv`, `views/event_ai_assistant_views.xml`).
 
 2. **Khởi chạy Docker Compose và chờ PostgreSQL sẵn sàng:**
    ```powershell
