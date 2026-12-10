@@ -1,4 +1,4 @@
-# Release Notes — CD-PY (Odoo 18 Event & CRM AI Chatbot)
+# Release Notes — CD-PY (Odoo 19 Event & CRM AI Chatbot)
 
 Tài liệu theo dõi lịch sử phát hành qua 5 mốc dự án (**M1–M5**) theo kế hoạch 19 buổi (`report/Buoi3/KeHoach_PhatTrien_DuAn_Buoi3.md`).
 
@@ -18,13 +18,14 @@ Tài liệu theo dõi lịch sử phát hành qua 5 mốc dự án (**M1–M5**)
 
 ---
 
-## 2. Ghi chú đã biết (Các thẻ Jira đã hoàn thành trên repo)
+## 2. Ghi chú đã biết (Các thẻ Jira & thay đổi đã hoàn thành trên repo)
 - **ODOO-3:** Bổ sung bộ slide & tài liệu thuyết trình Buổi 3 tại `report/Buoi3/` (đã merge PR #2).
-- **ODOO-5:** Dựng môi trường Docker Odoo 18 Community + PostgreSQL 16 và khung module thử nghiệm `event_ai_assistant`.
-- **ODOO-6:** Khảo sát 4 model/view Odoo 18 (`event.event`, `event.event.ticket`, `event.registration`, `crm.lead`), thử `_inherit` và tổng hợp `docs/ODOO-6-summary.md` (đã merge PR #4).
+- **ODOO-5:** Dựng môi trường Docker Odoo Community + PostgreSQL 16 và khung module thử nghiệm `event_ai_assistant`.
+- **ODOO-6:** Khảo sát 4 model/view (`event.event`, `event.event.ticket`, `event.registration`, `crm.lead`), thử `_inherit` và tổng hợp `docs/ODOO-6-summary.md` (đã merge PR #4).
 - **ODOO-7:** Chuẩn hóa quy tắc Agent (`AGENTS.md`), mẫu kế hoạch và sơ đồ thư mục kiến trúc `docs/architecture/ODOO-7_directory-map.md` (đã merge PR #1).
-- **ODOO-15:** Gom thư mục `addons/`, cài `website_event` + `event_sale`, dựng và verify cài/cập nhật/gỡ 4 skeleton `cdpy_*` (đang ở nhánh `core-ai-ODOO-15-addons-skeleton`).
-- **ODOO-16:** Tạo khung tài liệu Cài đặt (`docs/deployment/installation-guide.md`), Triển khai (`docs/deployment/deployment-guide.md`) và `docs/release-notes.md`.
+- **ODOO-15:** Gom thư mục `addons/`, cài `website_event` + `event_sale`, dựng và verify cài/cập nhật/gỡ 4 skeleton `cdpy_*` (nhánh `core-ai-ODOO-15-addons-skeleton`).
+- **Nâng nền tảng lên Odoo 19 Community (`odoo:19.0`):** Chuyển image sang `odoo:19.0` (`19.0-20261203`), nâng manifest lên `19.0.1.0.0`, kiểm chứng cài/nâng cấp/gỡ sạch trên DB `odoo19` và ghi nhận tương thích tại `docs/ODOO-19-compat-check.md` (lưu ý `crm.lead.mobile` đã bị loại bỏ trong Odoo 19).
+- **ODOO-16:** Tạo và cập nhật khung tài liệu Cài đặt (`docs/deployment/installation-guide.md`), Triển khai (`docs/deployment/deployment-guide.md`) và `docs/release-notes.md` theo Odoo 19 Community.
 
 ---
 
