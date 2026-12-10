@@ -1,6 +1,6 @@
 {
     "name": "Event AI Assistant",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "category": "Marketing/Events",
     "summary": "AI Assistant integration for Event management and CRM on Odoo 18",
     "license": "LGPL-3",

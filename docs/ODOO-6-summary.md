@@ -1,7 +1,7 @@
 # ODOO-6: Khảo sát Model/View Odoo 18 Community & Thử nghiệm `_inherit`
 
 ## 1. Mục tiêu và phạm vi
-- **Mục tiêu:** Khảo sát trực tiếp model, form view trên **Odoo 18 Community** (`18.0-20261203`, DB `odoo18` trong Docker) và thử kế thừa `_inherit` cho `odoo_addons/event_ai_assistant`.
+- **Mục tiêu:** Khảo sát trực tiếp model, form view trên **Odoo 18 Community** (`18.0-20261203`, DB `odoo18` trong Docker) và thử kế thừa `_inherit` cho `addons/event_ai_assistant` *(đã chuẩn hóa từ `odoo_addons/` ở ODOO-15)*.
 - **Hiện trạng DB `odoo18`** *(nguồn: `docker compose exec -T db psql -U odoo -d odoo18 -c "select name, state from ir_module_module ..."`)*:
   - Đã cài: `mail`, `event`, `crm`, `website`, `im_livechat`, `event_crm`, `website_livechat`, `event_ai_assistant`.
   - Chưa cài: `website_event`, `event_sale`.
@@ -50,7 +50,7 @@
 | `event.event.ticket` | `event.event_event_ticket_form_view` | Không có `<header>`/`<notebook>`; chèn nhóm mới sau `<group>` trong `<sheet>` | `//sheet/group` (`after`) | **Đã xác nhận xpath, chưa cài thử** |
 
 ## 4. Kết quả thử `_inherit`
-- **Code trong `odoo_addons/event_ai_assistant/`:** Thêm `_inherit` cho `event.event`, `crm.lead`, `event.registration` với trường `ai_summary = fields.Text(string="AI Summary", readonly=True)` (`models/event_event.py`, `models/crm_lead.py`, `models/event_registration.py`) và 3 view kế thừa chèn `<page name="ai_assistant" string="AI Assistant">` vào `//notebook`.
+- **Code trong `addons/event_ai_assistant/`:** Thêm `_inherit` cho `event.event`, `crm.lead`, `event.registration` với trường `ai_summary = fields.Text(string="AI Summary", readonly=True)` (`models/event_event.py`, `models/crm_lead.py`, `models/event_registration.py`) và 3 view kế thừa chèn `<page name="ai_assistant" string="AI Assistant">` vào `//notebook`.
 - **Nâng cấp:** `docker compose run --rm odoo odoo -d odoo18 -u event_ai_assistant --stop-after-init` → **Thành công** (`1.38s`, 0 lỗi).
 - **Verify qua `odoo shell`:** Cả 3 model trả về `ai_summary` (`type='text'`, `store=True`, `readonly=True`) và `get_view(view_type='form')['arch']` đều chứa `ai_assistant` và `ai_summary`. Với `event.event_event_ticket_form_view` (`id=578`), `arch` xác nhận `has_sheet=True`, `has_sheet_group=True`, `has_header=False`, `has_notebook=False`.
 

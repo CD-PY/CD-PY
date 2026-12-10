@@ -9,7 +9,7 @@ services:
       - db-data:/var/lib/postgresql/data
 
   odoo:
-    image: odoo:18.0
+    image: odoo:19.0
     depends_on:
       - db
     ports:
@@ -21,7 +21,7 @@ services:
     volumes:
       - odoo-data:/var/lib/odoo
       - ./config:/etc/odoo
-      - ./odoo_addons:/mnt/extra-addons
+      - ./addons:/mnt/extra-addons
 
 volumes:
   db-data:
