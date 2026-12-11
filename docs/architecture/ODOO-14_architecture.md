@@ -2,13 +2,15 @@
 
 - **Mã Jira:** `ODOO-14` (`[D4-D6] Thiết kế Kiến trúc tổng thể 4 module cdpy_* & Contract tích hợp AI ↔ Odoo ORM`)
 - **Trạng thái:** `Approved` *(chuẩn triển khai cho Giai đoạn 3)*
-- **Nền tảng mục tiêu:** Odoo 18 Community (`18.0`), PostgreSQL `16+`, Python `3.10–3.12`
+- **Nền tảng mục tiêu:** Odoo 19 Community (`19.0`), PostgreSQL `16+`, Python `3.10–3.12` *(nâng từ Odoo 18 theo `ADR-003` tại [decisions.md](decisions.md) và [ODOO-19-compat-check.md](../ODOO-19-compat-check.md))*
 - **Tài liệu liên quan:**
   - Sơ đồ thư mục & ranh giới module (Approved): [ODOO-7_directory-map.md](ODOO-7_directory-map.md)
   - Sơ đồ kiến trúc Archify (SVG): [odoo14-modules-architecture.svg](img/odoo14-modules-architecture.svg) · [odoo14-ai-orm-sequence.svg](img/odoo14-ai-orm-sequence.svg)
   - Sơ đồ kiến trúc Draw.io (2 tab): [ODOO-14_architecture.drawio](ODOO-14_architecture.drawio)
-  - Ghi chú Docker Odoo 18 Community: [ODOO-5-notes.md](../ODOO-5-notes.md)
-  - Khảo sát model/view thực tế Odoo 18: [ODOO-6-summary.md](../ODOO-6-summary.md)
+  - Ghi chú Docker ban đầu (Odoo 18 Community): [ODOO-5-notes.md](../ODOO-5-notes.md)
+  - Khảo sát model/view gốc (Odoo 18 Community): [ODOO-6-summary.md](../ODOO-6-summary.md)
+  - Kiểm chứng tương thích Odoo 19 Community (`odoo:19.0`): [ODOO-19-compat-check.md](../ODOO-19-compat-check.md)
+  - Quyết định kiến trúc (`ADR-001`..`ADR-003`): [decisions.md](decisions.md)
   - Quy trình Git & Quy tắc AI Agent: [GIT_FLOW.md](../GIT_FLOW.md) · [AGENTS.md](../../AGENTS.md)
 
 ---
@@ -20,7 +22,7 @@ Tài liệu này chốt kiến trúc kỹ thuật cho 4 module cài đặt trong
 1. **Odoo ORM là System of Record (`BR-01`):** Cấm LLM tự đoán hoặc bịa số liệu vé, giá vé, tồn chỗ, lịch sự kiện hay doanh thu. Mọi số liệu phải truy vấn trực tiếp từ Odoo ORM theo `event_id` gắn chặt với phiên làm việc.
 2. **Không sửa core Odoo — Đóng gói Installable Module trong `addons/`:** Mọi mở rộng dùng `_inherit`, XML view `xpath` và QWeb inherit.
    - Ghi chú chuyển tiếp từ Giai đoạn 1–2: ở `ODOO-5` và `ODOO-6`, nhóm đã dựng module thử nghiệm khả thi tạm thời tại `odoo_addons/event_ai_assistant/`. Khi sang Giai đoạn 3 (`ODOO-15`), cấu trúc module chính thức được chuẩn hóa vào `addons/cdpy_*` (đổi mount `docker-compose.yml` sang `./addons:/mnt/extra-addons`, gỡ `event_ai_assistant` khỏi DB `odoo18` rồi dọn `odoo_addons/`, và dựng sẵn skeleton tối thiểu cho 4 module `cdpy_*`).
-   - Chuẩn Odoo 18: dùng thẻ `<list>` thay cho `<tree>`, model trò chuyện là `discuss.channel` (thay cho `mail.channel` ở các bản cũ), và model vé là `event.event.ticket` (đã xác nhận qua `ODOO-6-summary.md`, không tồn tại `event.ticket`).
+   - Chuẩn Odoo 19 (kế thừa từ Odoo 18): dùng thẻ `<list>` thay cho `<tree>`, model trò chuyện là `discuss.channel` (thay cho `mail.channel` ở các bản cũ), và model vé là `event.event.ticket` (đã xác nhận qua `ODOO-6-summary.md` và kiểm chứng lại trên Odoo 19 tại `ODOO-19-compat-check.md`, không tồn tại `event.ticket`).
 3. **Tách lớp AI Client (`cdpy_core_ai`) & Phụ thuộc 1 chiều (DAG):** Tách biệt hoàn toàn giao tiếp HTTP với nhà cung cấp AI (Gemini / OpenAI-compatible) khỏi logic nghiệp vụ Event/Livechat/CRM; nghiêm cấm phụ thuộc vòng.
 4. **Defense in Depth chống Prompt Injection & Bảo mật PII (`BR-03`):** Tin nhắn khách, văn bản tự do từ DB và output của LLM đều là **untrusted data**. Tách bạch tuyệt đối luồng Public (`/event`) với Internal (`base.group_user`), không lạm dụng `sudo()`.
 5. **Human-in-the-loop (`BR-02`, `BR-04`) & Fail-safe Handover (`BR-05`):** AI không tự cấp vé, đổi lịch, hoàn tiền hay gửi khuyến mãi hàng loạt; chỉ tạo `crm.lead` khi đủ `Tên thật + (Email hoặc SĐT) + nhu cầu rõ ràng`. Khi AI API lỗi, timeout hoặc hết quota, hệ thống bắt ngoại lệ an toàn và chuyển phiên chat sang nhân viên trực Thảo luận.
@@ -40,7 +42,7 @@ Tài liệu này chốt kiến trúc kỹ thuật cho 4 module cài đặt trong
 
 ```mermaid
 flowchart TD
-    subgraph UI["Tầng Kênh Giao Tiếp (Odoo 18 Web & Backend)"]
+    subgraph UI["Tầng Kênh Giao Tiếp (Odoo 19 Web & Backend)"]
         U1["Website /event & Bong bóng Live Chat"]
         U2["Backend /odoo/events & Chatter BTC"]
         U3["Backend /odoo/crm & Marketing Review"]
@@ -53,7 +55,7 @@ flowchart TD
         CA["cdpy_core_ai (feature/core-ai)"]
     end
 
-    subgraph ODOO["Tầng Odoo 18 Community Core & PostgreSQL 16"]
+    subgraph ODOO["Tầng Odoo 19 Community Core & PostgreSQL 16"]
         O_BASE["base / mail"]
         O_EVT["event / website_event / mail"]
         O_CHAT["event / website_event / event_product / im_livechat / website_livechat / mail"]
@@ -94,15 +96,15 @@ Bảng dưới đây chốt phụ thuộc trực tiếp cho bản nền `ODOO-15
 | `cdpy_ai_livechat` | `feature/ai-livechat` | `cdpy_core_ai`, `event`, `website_event`, `event_product`, `im_livechat`, `website_livechat`, `mail` | `discuss.channel`, `im_livechat.channel`, `im_livechat.channel.rule` *(khi cần bind route `/event`)* | Chatbot trực 24/7 trên `/event`, gắn cứng `cdpy_event_id` vào phiên, đọc ORM công khai theo lô, ẩn sự kiện nháp & PII, Human Handover sang Thảo luận. | Không tự cấp vé, đổi lịch, hoàn tiền; không đọc `event.registration` hay `crm.lead` cho khách công khai; không tự ý gửi email/tin khuyến mãi. |
 | `cdpy_crm_automation` | `feature/crm-automation` | `cdpy_core_ai`, `cdpy_ai_livechat`, `crm`, `event_crm`, `event`, `event_product`, `mail` | `crm.lead`, `discuss.channel` *(mở rộng trạng thái trích xuất Lead / nhãn `☹️`)* | Đọc ngữ cảnh phiên chat & `cdpy_event_id` từ `cdpy_ai_livechat`, kiểm tra điều kiện chống Lead rác (`BR-02`), phân tích cảm xúc chat `☹️`, đọc hạng vé và giá tham chiếu để soạn nháp tin khuyến mãi chờ duyệt (`BR-04`). | Không sửa logic Q&A hay luồng Live Chat công khai của `cdpy_ai_livechat`; không tự động gửi tin khuyến mãi hàng loạt khi chưa có xác nhận của nhân viên. |
 
-Live Chat và CRM dùng model `event.event.ticket` của `event` và trường `price` của `event_product`. Event Workflow đọc số liệu tồn vé từ `event` để kiểm tra cổng `G1–G5`. `event_sale` kéo theo `sale_management` và chỉ được thêm vào `depends` của addon sử dụng trực tiếp luồng đơn bán hàng cho vé. [Định nghĩa trường giá trong Odoo 18](https://github.com/odoo/odoo/blob/18.0/addons/event_product/models/event_type_ticket.py#L24) · [Manifest event_sale](https://github.com/odoo/odoo/blob/18.0/addons/event_sale/__manifest__.py#L21)
+Live Chat và CRM dùng model `event.event.ticket` của `event` và trường `price` của `event_product`. Event Workflow đọc số liệu tồn vé từ `event` để kiểm tra cổng `G1–G5`. `event_sale` kéo theo `sale_management` và chỉ được thêm vào `depends` của addon sử dụng trực tiếp luồng đơn bán hàng cho vé. [Định nghĩa trường giá (tham chiếu nguồn Odoo 18)](https://github.com/odoo/odoo/blob/18.0/addons/event_product/models/event_type_ticket.py#L24) · [Manifest event_sale (tham chiếu nguồn Odoo 18)](https://github.com/odoo/odoo/blob/18.0/addons/event_sale/__manifest__.py#L21); trường `price` trên `event.event.ticket` đã được xác nhận tồn tại (`float`, `store=True`) trên Odoo 19 trong [ODOO-19-compat-check.md](../ODOO-19-compat-check.md).
 
 ### 2.3. Giải thích quy tắc DAG & Thứ tự cài đặt
 
 1. **Lý do `cdpy_crm_automation → cdpy_ai_livechat` là 1 chiều:**
    - Nghiệp vụ CRM (`BR-02`, phân tích đánh giá `☹️`, tóm tắt hội thoại để cá nhân hóa bản nháp khuyến mãi) cần đọc `cdpy_event_id`, nội dung phiên chat và trạng thái đánh giá trên `discuss.channel` do `cdpy_ai_livechat` quản lý.
    - Chiều phụ thuộc chỉ đi từ `cdpy_crm_automation` xuống `cdpy_ai_livechat`. Ngược lại, `cdpy_ai_livechat` **tuyệt đối không** khai báo phụ thuộc, không import Python, và không ghi trực tiếp vào `crm.lead`. Khi một phiên chat đủ điều kiện tạo Lead, `cdpy_crm_automation` lắng nghe/đọc từ kênh chat hoặc mở rộng hook trên `discuss.channel` để xử lý ở tầng CRM.
-2. **Thứ tự cài đặt / nâng cấp module trên Odoo 18:**
-   - **Bước 1:** Cài các module nền Odoo 18 (`base`, `mail`, `event`, `website_event`, `event_product`, `im_livechat`, `website_livechat`, `crm`, `event_crm`) trong `ODOO-15`.
+2. **Thứ tự cài đặt / nâng cấp module trên Odoo 19:**
+   - **Bước 1:** Cài các module nền Odoo 19 (`base`, `mail`, `event`, `website_event`, `event_product`, `im_livechat`, `website_livechat`, `crm`, `event_crm`) trong `ODOO-15`.
    - **Bước 2:** Cài `cdpy_core_ai`.
    - **Bước 3:** Cài `cdpy_event_workflow` và `cdpy_ai_livechat` (độc lập nhau, có thể phát triển song song).
    - **Bước 4:** Cài `cdpy_crm_automation`.
@@ -214,7 +216,7 @@ sequenceDiagram
     actor User as Khách (/event) hoặc BTC/Sales
     participant Entry as Odoo Entry Point (Livechat / Chatter / CRM)
     participant Guard as Scope & Auth Guardrail
-    participant ORM as Batch ORM Reader (Odoo 18)
+    participant ORM as Batch ORM Reader (Odoo 19)
     participant Core as cdpy_core_ai (Prompt Guard + Client)
     participant LLM as External AI Provider
     participant Action as Output Validator & Action Whitelist
@@ -256,21 +258,21 @@ sequenceDiagram
 
 </details>
 
-### 4.2. Ma trận phân quyền đọc/ghi theo Model Odoo 18
+### 4.2. Ma trận phân quyền đọc/ghi theo Model Odoo 19
 
-*(Các tên model và trường dưới đây căn cứ trực tiếp theo khảo sát trên Odoo 18 Community ở [ODOO-6-summary.md](../ODOO-6-summary.md). Xác nhận lại các trường phụ thuộc `website_event` và `event_product` khi cài bản nền ở `ODOO-15`.)*
+*(Các tên model và trường dưới đây căn cứ theo khảo sát ban đầu trên Odoo 18 Community ở [ODOO-6-summary.md](../ODOO-6-summary.md) và đã được kiểm chứng tương thích trên Odoo 19.0 Community tại [ODOO-19-compat-check.md](../ODOO-19-compat-check.md).)*
 
-| Model Odoo 18 | Luồng Public (`cdpy_ai_livechat` trên `/event`) | Luồng Internal BTC (`cdpy_event_workflow`) | Luồng CRM (`cdpy_crm_automation`) | Ghi chú bảo mật (`BR-01`, `BR-03`) |
+| Model Odoo 19 | Luồng Public (`cdpy_ai_livechat` trên `/event`) | Luồng Internal BTC (`cdpy_event_workflow`) | Luồng CRM (`cdpy_crm_automation`) | Ghi chú bảo mật (`BR-01`, `BR-03`) |
 | :--- | :--- | :--- | :--- | :--- |
 | `event.event` | **Chỉ đọc** sự kiện đã xuất bản (`website_published=True`, `active=True`) theo `event_id` của phiên. Chỉ đọc whitelist: `id`, `name`, `date_begin`, `date_end`, `date_tz`, `address_inline`, `description` (strip HTML), `ticket_instructions`, `seats_available`, `event_registrations_open`, `event_registrations_sold_out`. | **Đọc/Ghi có kiểm soát** trạng thái giai đoạn/cổng `G1–G5` và tóm tắt AI trên Chatter theo quyền `event.group_event_user` / `manager`. | **Chỉ đọc** thông tin cơ bản của sự kiện đang quảng bá (`id`, `name`, `date_begin`, `website_url`). | **Cấm tuyệt đối** luồng Public đọc `note` (ghi chú nội bộ BTC), `registration_ids`, `lead_ids`. |
 | `event.event.ticket` | **Chỉ đọc** các vé thuộc đúng `event_id` đó: `id`, `name`, `description`, `start_sale_datetime`, `end_sale_datetime`, `seats_available`, `sale_available`, `is_launched`, `is_expired`, `is_sold_out`, và trường giá (`price` từ `event_product`). | **Chỉ đọc** thống kê tồn vé phục vụ kiểm tra cổng `G1–G5` và trả lời Chatter. | **Chỉ đọc** tên hạng vé & giá tham chiếu khi soạn nháp khuyến mãi. | **Cấm** luồng Public đọc `registration_ids` trên vé; mọi trường `seats_available`, `is_sold_out`, `sale_available` là `store=False` nên phải đọc theo lô. |
 | `event.registration` | **CẤM TRUY CẬP TUYỆT ĐỐI** (kể cả qua `sudo()`). | **Chỉ đọc tổng hợp** (qua `_read_group` theo `state` / `event_id`) hoặc theo đúng quyền user nội bộ; không bơm danh sách SĐT/Email/Barcode thô vào LLM. | **Chỉ đọc có chọn lọc** theo quyền user khi đối chiếu khách đã đăng ký tránh spam khuyến mãi (redact trước khi đưa vào prompt nếu không cần thiết). | Chứa **PII nhạy cảm** (`name`, `email`, `phone`, `barcode` — `BR-03`). |
 | `discuss.channel` | Đọc/ghi tin nhắn trong đúng phiên `channel_id` của visitor hiện tại, gắn `cdpy_event_id`, bật cờ chuyển nhân viên khi Handover. | Đọc tóm tắt hội thoại (nếu được phép) trong context sự kiện nội bộ. | Đọc lịch sử hội thoại, `cdpy_event_id` và đánh giá `☹️` (`rating_ids` / phản hồi kênh) để phân tích & trích xuất Lead. | Không cho visitor đọc phiên `discuss.channel` của visitor khác. |
-| `crm.lead` | **CẤM TRUY CẬP**. Không cho luồng chat công khai tự đọc Lead cũ để lộ thông tin khách khác. | Không thao tác trực tiếp. | **Đọc/Tạo mới** vào cột `Mới` (`stage_id`) chỉ khi vượt qua validator của `BR-02` (`contact_name` + `email_from` hoặc `phone` hợp lệ + nhu cầu rõ ràng). | Không cho AI sửa Lead đã chốt hoặc tự gửi email hàng loạt từ Lead. |
+| `crm.lead` | **CẤM TRUY CẬP**. Không cho luồng chat công khai tự đọc Lead cũ để lộ thông tin khách khác. | Không thao tác trực tiếp. | **Đọc/Tạo mới** vào cột `Mới` (`stage_id`) chỉ khi vượt qua validator của `BR-02` (`contact_name` + `email_from` hoặc `phone` hợp lệ + nhu cầu rõ ràng; **Odoo 19 đã bỏ trường `mobile`**, chỉ dùng `phone`). | Không cho AI sửa Lead đã chốt hoặc tự gửi email hàng loạt từ Lead. |
 
 ### 4.3. Quy tắc Đọc Batch chống N+1 Query (`AGENTS.md` mục 6.6)
 
-Vì các trường tồn chỗ của Odoo 18 (`seats_available`, `seats_reserved`, `seats_used`, `sale_available`, `is_sold_out`, `event_registrations_open`) là **computed `store=False`**, việc duyệt vòng lặp và gọi ORM từng dòng sẽ gây bùng nổ N+1 query và làm chậm Live Chat. Mọi repository ORM phải tuân thủ 3 quy tắc:
+Vì các trường tồn chỗ của Odoo 19 (`seats_available`, `seats_reserved`, `seats_used`, `sale_available`, `is_sold_out`, `event_registrations_open` — đã khảo sát là **computed `store=False`** trên Odoo 18 và giữ nguyên kiểu trên Odoo 19), việc duyệt vòng lặp và gọi ORM từng dòng sẽ gây bùng nổ N+1 query và làm chậm Live Chat. Mọi repository ORM phải tuân thủ 3 quy tắc:
 
 1. **Dùng `search_read()` với `fields` whitelist & `limit`:** Chỉ lấy đúng các cột cần cho tác vụ và phân loại theo mức tin cậy trước khi tạo ngữ cảnh.
 2. **Đọc vé & record liên quan theo 1 batch duy nhất:** Lấy danh sách `event_ticket_ids`, sau đó gọi `.read(TICKET_PUBLIC_FIELDS)` một lần cho cả recordset thay vì truy cập từng phần tử trong vòng lặp.
