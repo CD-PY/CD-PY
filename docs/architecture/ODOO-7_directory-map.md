@@ -1,7 +1,7 @@
 # CD-PY | Sơ đồ thư mục Repository và Kiến trúc Odoo
 
 **Thẻ Jira:** `ODOO-7` (Phê duyệt bởi `ODOO-14`) · **Phiên bản:** `V4` · **Trạng thái:** **`Approved` (Đã phê duyệt)**.\
-**Phạm vi:** Cấu trúc thư mục, phân quyền sở hữu, hướng phụ thuộc 1 chiều và ranh giới tích hợp đã được phê duyệt cho dự án Chatbot AI hỗ trợ quản lý Sự kiện & CRM trên **Odoo 18 Community** (chuẩn triển khai Giai đoạn 3). Tài liệu đặc tả kỹ thuật đi kèm: [ODOO-14_architecture.md](ODOO-14_architecture.md), sơ đồ SVG Archify trong `img/`, và sơ đồ [ODOO-14_architecture.drawio](ODOO-14_architecture.drawio).
+**Phạm vi:** Cấu trúc thư mục, phân quyền sở hữu, hướng phụ thuộc 1 chiều và ranh giới tích hợp đã được phê duyệt cho dự án Chatbot AI hỗ trợ quản lý Sự kiện & CRM trên **Odoo 19 Community** (chuẩn triển khai Giai đoạn 3; đồng bộ từ Odoo 18 theo `ADR-003` tại [decisions.md](decisions.md) và [ODOO-19-compat-check.md](../ODOO-19-compat-check.md)). Tài liệu đặc tả kỹ thuật đi kèm: [ODOO-14_architecture.md](ODOO-14_architecture.md), sơ đồ SVG Archify trong `img/`, và sơ đồ [ODOO-14_architecture.drawio](ODOO-14_architecture.drawio).
 
 **Tóm tắt bản cập nhật đối chiếu**
 
@@ -10,6 +10,7 @@
 - **Mục 4 & 5:** Chốt `addons/cdpy_core_ai/models/ai_client.py` (`models.AbstractModel`, `_name = cdpy.ai.client`) là điểm vào duy nhất qua `env[...]`. Thư mục `services/` dành cho helper/adapter Python thuần. Ghi chú tùy chọn `models/promo_draft.py` + `security/ir.model.access.csv` nếu tách model nháp khuyến mãi.
 - **Mục 8 & 10:** Đưa `docker-compose.yml` và `report/` vào cột Git-tracked. Ghi rõ quy tắc bỏ qua `.archify/` và hai ảnh SVG thuộc PR #5. Đồng bộ tên biến `AI_*` theo `.env.example` và cập nhật phần việc `ODOO-15`.
 - **Liên kết tài liệu:** Bản Markdown dùng đường dẫn tương đối trong repo. Bản Google Docs dùng URL GitHub tương ứng.
+- **Đồng bộ phiên bản Odoo 19 (`ODOO-18` / PR #9):** Cập nhật nhãn nền tảng mục tiêu từ Odoo 18 sang **Odoo 19 Community** (`odoo:19.0`) theo `ADR-003` ([decisions.md](decisions.md)) và kết quả kiểm chứng tương thích ở PR #6 ([ODOO-19-compat-check.md](../ODOO-19-compat-check.md)); giữ nguyên các ghi chú lịch sử `ODOO-5`, `ODOO-6` trên mốc Odoo 18 ban đầu.
 
 ---
 
@@ -94,7 +95,7 @@ CD-PY/
 ├── .gitignore                          [E] Loại trừ file tạm/cục bộ khỏi Git (quy tắc .archify/ thuộc PR #5 [P])
 ├── AGENTS.md                           [E] Quy tắc đang hiệu lực cho AI Agent
 ├── CONTRIBUTING.md                     [E] Quy tắc đóng góp mã nguồn của nhóm
-├── docker-compose.yml                  [E] Môi trường dev Odoo 18 + PostgreSQL 16 (đổi mount sang ./addons ở ODOO-15)
+├── docker-compose.yml                  [E] Môi trường dev Odoo 19 + PostgreSQL 16 (nâng lên odoo:19.0 & mount ./addons ở PR #6)
 ├── README.md                           [E] Điểm vào dự án & hướng dẫn chạy cục bộ
 └── requirements.txt                    [E] Các thư viện Python bổ sung
 ```
@@ -120,7 +121,7 @@ flowchart TD
     CA --> API["Nhà cung cấp AI bên ngoài (đã cấu hình)"]
 ```
 
-| Addon đã phê duyệt | Nhánh chính | `depends` trực tiếp (Odoo 18 + `cdpy_*`) | Trách nhiệm / Ranh giới |
+| Addon đã phê duyệt | Nhánh chính | `depends` trực tiếp (Odoo 19 + `cdpy_*`) | Trách nhiệm / Ranh giới |
 | --- | --- | --- | --- |
 | `cdpy_core_ai` | `feature/core-ai` | `base`, `mail` | AI Client dùng chung, đọc cấu hình an toàn, timeout, che PII khi ghi log, chuẩn hóa lỗi và contract Fallback. Không chứa nghiệp vụ Event/CRM. |
 | `cdpy_event_workflow` | `feature/event-workflow` | `cdpy_core_ai`, `event`, `website_event`, `mail` | Quy trình 6 giai đoạn, 5 cổng kiểm soát `G1–G5`, Dashboard đa sự kiện và AI trợ lý Chatter nội bộ. Model Odoo nắm trạng thái nghiệp vụ. |
@@ -130,15 +131,15 @@ flowchart TD
 Bảng trên chốt phụ thuộc trực tiếp cho bản nền `ODOO-15`. Trường `depends` trong `__manifest__.py` phải phản ánh đúng các câu lệnh `import`, kế thừa model (`_inherit`), tham chiếu XML và assets thực tế. Theo DAG 1 chiều của `ODOO-14`, hai chuỗi `cdpy_crm_automation → cdpy_ai_livechat → cdpy_core_ai` và `cdpy_event_workflow → cdpy_core_ai` tuyệt đối 1 chiều; **nghiêm cấm** phụ thuộc vòng và cấm `cdpy_core_ai` import ngược lên các addon nghiệp vụ cấp trên. **Thứ tự cài đặt:** `cdpy_core_ai` trước → `cdpy_event_workflow` và `cdpy_ai_livechat` → `cdpy_crm_automation`.
 
 **Lưu ý triển khai phụ thuộc (`ODOO-15`):**
-- Live Chat đọc giá vé trả lời khách theo `BR-01`. CRM đọc trực tiếp hạng vé và giá tham chiếu cho bản nháp khuyến mãi. Hai addon khai báo `event` cho model `event.event.ticket` và `event_product` cho trường `price`. Event Workflow dùng số liệu tồn vé từ `event` để kiểm tra cổng `G1–G5`. [Định nghĩa trường giá trong mã nguồn Odoo 18](https://github.com/odoo/odoo/blob/18.0/addons/event_product/models/event_type_ticket.py#L24).
-- `event_sale` phục vụ tích hợp đơn bán hàng cho vé và kéo theo `sale_management`. Chỉ thêm `event_sale` vào `depends` của addon có tính năng dùng trực tiếp luồng bán hàng này. [Manifest event_sale của Odoo 18](https://github.com/odoo/odoo/blob/18.0/addons/event_sale/__manifest__.py#L21).
-- Để nhánh `feature/crm-automation` không bị nghẽn đầu Sprint do phụ thuộc cứng vào `cdpy_core_ai` và `cdpy_ai_livechat`, nên dựng sẵn skeleton tối thiểu của 4 module (`__init__.py`, `__manifest__.py`, contract `cdpy.ai.client`, trường `cdpy_event_id` trên `discuss.channel`) trong `ODOO-15`, merge vào `develop` rồi đồng bộ xuống 4 nhánh `feature/*`. Bản nền `ODOO-15` được xác nhận khi Docker nạp từ `./addons` và cả bốn addon cài được trên cơ sở dữ liệu Odoo 18 mới.
+- Live Chat đọc giá vé trả lời khách theo `BR-01`. CRM đọc trực tiếp hạng vé và giá tham chiếu cho bản nháp khuyến mãi. Hai addon khai báo `event` cho model `event.event.ticket` và `event_product` cho trường `price`. Event Workflow dùng số liệu tồn vé từ `event` để kiểm tra cổng `G1–G5`. [Định nghĩa trường giá (tham chiếu nguồn Odoo 18)](https://github.com/odoo/odoo/blob/18.0/addons/event_product/models/event_type_ticket.py#L24); trường `price` trên `event.event.ticket` đã được xác nhận tồn tại (`float`, `store=True`) trên Odoo 19 tại [ODOO-19-compat-check.md](../ODOO-19-compat-check.md).
+- `event_sale` phục vụ tích hợp đơn bán hàng cho vé và kéo theo `sale_management`. Chỉ thêm `event_sale` vào `depends` của addon có tính năng dùng trực tiếp luồng bán hàng này. [Manifest event_sale (tham chiếu nguồn Odoo 18)](https://github.com/odoo/odoo/blob/18.0/addons/event_sale/__manifest__.py#L21).
+- Để nhánh `feature/crm-automation` không bị nghẽn đầu Sprint do phụ thuộc cứng vào `cdpy_core_ai` và `cdpy_ai_livechat`, nên dựng sẵn skeleton tối thiểu của 4 module (`__init__.py`, `__manifest__.py`, contract `cdpy.ai.client`, trường `cdpy_event_id` trên `discuss.channel`) trong `ODOO-15`, merge vào `develop` rồi đồng bộ xuống 4 nhánh `feature/*`. Bản nền `ODOO-15` được xác nhận khi Docker nạp từ `./addons` và cả bốn addon cài được trên cơ sở dữ liệu Odoo 19 mới.
 
 ---
 
-## 4. Cấu trúc chuẩn của một Installable Addon (Odoo 18)
+## 4. Cấu trúc chuẩn của một Installable Addon (Odoo 19)
 
-Cấu trúc tham chiếu theo chuẩn module Odoo 18; chỉ tạo các thư mục có điều kiện khi tính năng đã duyệt thực sự cần. Mọi package Python phải khai báo đầy đủ import trong `__init__.py`. Tên file ví dụ chỉ mang tính minh họa, không ép buộc thành tên model/API cố định.
+Cấu trúc tham chiếu theo chuẩn module Odoo 19; chỉ tạo các thư mục có điều kiện khi tính năng đã duyệt thực sự cần. Mọi package Python phải khai báo đầy đủ import trong `__init__.py`. Tên file ví dụ chỉ mang tính minh họa, không ép buộc thành tên model/API cố định.
 
 ```text
 addons/<technical_addon_name>/
@@ -267,7 +268,7 @@ Dùng cơ chế tự phát hiện test và test tag phù hợp của Odoo. CI hi
 | `requirements.txt` cho các gói Python bổ sung | `.venv/`, `__pycache__/`, `*.pyc`, file log cục bộ |
 | Tài liệu Markdown (yêu cầu, kiến trúc, minh chứng) và `report/` không chứa PII | `.archify/` (quy tắc Git ignore thuộc PR #5 `[P]`), hội thoại thô, file export thật, bản sao lưu cục bộ và minh chứng riêng tư |
 
-Môi trường phát triển chuẩn hiện dùng `docker-compose.yml` (Odoo 18 + PostgreSQL 16 từ `ODOO-5`, kèm biến môi trường theo `.env.example`: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_SECONDS`, `AI_MAX_TOKENS`, `AI_CHATBOT_ENABLED`, `AI_HANDOVER_FALLBACK_ENABLED`). Trong `ODOO-15`, cần chuyển volume Docker sang `./addons:/mnt/extra-addons`, gắn nạp `.env` (`env_file`) và quyết định rõ cách cài gói trong `requirements.txt` nếu dùng thư viện ngoài image `odoo:18.0` (chưa có `Dockerfile`). Hạ tầng phát hành/production ngoài phạm vi `docker-compose.yml` này không tự ý thêm khi chưa có thẻ Jira phê duyệt. Kiểm tra `.gitignore` trước khi tạo loại file cục bộ mới.
+Môi trường phát triển chuẩn hiện dùng `docker-compose.yml` (khởi tạo ban đầu trên Odoo 18 ở `ODOO-5`, đã nâng lên **Odoo 19 Community** `odoo:19.0` + PostgreSQL 16 và mount `./addons:/mnt/extra-addons` ở `ODOO-15` / PR #6, kèm biến môi trường theo `.env.example`: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_SECONDS`, `AI_MAX_TOKENS`, `AI_CHATBOT_ENABLED`, `AI_HANDOVER_FALLBACK_ENABLED`). Cần đối chiếu cấu hình nạp `.env` (`env_file`) và cách cài gói trong `requirements.txt` nếu dùng thư viện ngoài image `odoo:19.0` (chưa có `Dockerfile`). Hạ tầng phát hành/production ngoài phạm vi `docker-compose.yml` này không tự ý thêm khi chưa có thẻ Jira phê duyệt. Kiểm tra `.gitignore` trước khi tạo loại file cục bộ mới.
 
 ---
 
@@ -302,8 +303,10 @@ Mỗi nhánh con tương ứng 1 thẻ Jira và 1 file kế hoạch đã duyệt
 | [Sơ đồ kiến trúc (SVG)](img/odoo14-modules-architecture.svg) (thuộc PR #5 `[P]`) | Sơ đồ SVG xuất từ Archify — 4 module `cdpy_*` & DAG 1 chiều |
 | [Sơ đồ tuần tự (SVG)](img/odoo14-ai-orm-sequence.svg) (thuộc PR #5 `[P]`) | Sơ đồ SVG xuất từ Archify — Luồng Contract `AI ↔ Odoo ORM` |
 | [Sơ đồ Draw.io](ODOO-14_architecture.drawio) | File sơ đồ kiến trúc & Contract `AI ↔ Odoo ORM` (2 tab) |
-| [Ghi chú ODOO-5](../ODOO-5-notes.md) | Ghi chú cài đặt Docker Odoo 18 Community |
-| [Tổng kết ODOO-6](../ODOO-6-summary.md) | Khảo sát model/view Odoo 18 & kiểm chứng `_inherit` |
+| [Ghi chú ODOO-5](../ODOO-5-notes.md) | Ghi chú cài đặt Docker ban đầu (Odoo 18 Community) |
+| [Tổng kết ODOO-6](../ODOO-6-summary.md) | Khảo sát model/view gốc (Odoo 18 Community) & kiểm chứng `_inherit` |
+| [Tương thích Odoo 19](../ODOO-19-compat-check.md) | Đối chiếu & kiểm chứng tương thích Odoo 18 vs Odoo 19 Community (`odoo:19.0`) |
+| [Quyết định kiến trúc](decisions.md) | Các bản ghi ADR (`ADR-001`..`ADR-003`), gồm quyết định nâng lên Odoo 19 |
 | [CONTRIBUTING.md](../../CONTRIBUTING.md) | Quy tắc đóng góp mã nguồn |
 | [Git Flow](../GIT_FLOW.md) | Quy trình nhánh và review PR |
 | [Mẫu kế hoạch](../KeHoach/README.md) | Định dạng chuẩn cho file Plan Jira |
@@ -313,6 +316,6 @@ Mỗi nhánh con tương ứng 1 thẻ Jira và 1 file kế hoạch đã duyệt
 | [.env.example](../../.env.example) / [odoo.conf.example](../../config/odoo.conf.example) | Mẫu cấu hình an toàn không chứa bí mật |
 | [requirements.txt](../../requirements.txt) | Thư viện Python bổ sung |
 
-Tài liệu chính thức của Odoo 18: [coding guidelines](https://www.odoo.com/documentation/18.0/contributing/development/coding_guidelines.html), [module manifests](https://www.odoo.com/documentation/18.0/developer/reference/backend/module.html), [security](https://www.odoo.com/documentation/18.0/developer/reference/backend/security.html), [unit tests](https://www.odoo.com/documentation/18.0/developer/tutorials/unit_tests.html).
+Tài liệu tham chiếu chính thức của Odoo (bản gốc đối chiếu 18.0; áp dụng tương ứng cho Odoo 19 Community): [coding guidelines](https://www.odoo.com/documentation/18.0/contributing/development/coding_guidelines.html), [module manifests](https://www.odoo.com/documentation/18.0/developer/reference/backend/module.html), [security](https://www.odoo.com/documentation/18.0/developer/reference/backend/security.html), [unit tests](https://www.odoo.com/documentation/18.0/developer/tutorials/unit_tests.html).
 
 **Trạng thái phê duyệt (`ODOO-14`):** Tên 4 addon (`cdpy_core_ai`, `cdpy_event_workflow`, `cdpy_ai_livechat`, `cdpy_crm_automation`), hướng phụ thuộc 1 chiều (DAG) và Contract `AI ↔ Odoo ORM` đã được **phê duyệt (`Approved`)** làm chuẩn triển khai cho Giai đoạn 3. Các công việc tiếp nối trước khi code tính năng gồm: chốt SRS và bộ Ca nghiệm thu (`ODOO-13`); hoàn tất `ODOO-15` (chuyển mount Docker sang `./addons`, gỡ `event_ai_assistant` khỏi DB rồi dọn `odoo_addons/`, chuẩn hóa `config/odoo.conf.example`, nạp `.env`/xử lý `requirements.txt` cho Docker, dựng skeleton 4 module `cdpy_*` và kiểm tra cài đặt trên DB mới với các phụ thuộc ở mục 3).
