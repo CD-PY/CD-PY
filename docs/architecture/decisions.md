@@ -1,8 +1,10 @@
 # ODOO-18 · Quyết định kiến trúc
 
-Hai bản ghi quyết định kiến trúc (ADR) dưới đây tóm lược kiến trúc mà tài liệu ODOO-14 ghi nhận ở trạng thái `Approved` cho Giai đoạn 3. [Thẻ bàn giao ODOO-18](https://chuyende-python-odoo.atlassian.net/browse/ODOO-18) · [Phiên bản kiến trúc dùng làm căn cứ](https://github.com/CD-PY/CD-PY/blob/e0cdc6f5c3057382d731d7700085b82656f7a906/docs/architecture/ODOO-14_architecture.md)
+Các bản ghi quyết định kiến trúc (ADR) dưới đây ghi lại kiến trúc từ ODOO-14 và cập nhật phiên bản nền tảng theo yêu cầu của ChauKiet trên ODOO-18. Nền tảng mục tiêu hiện tại là **Odoo 19 Community** theo ADR-003. [Thẻ bàn giao ODOO-18](https://chuyende-python-odoo.atlassian.net/browse/ODOO-18) · [Phiên bản kiến trúc dùng làm căn cứ ban đầu](https://github.com/CD-PY/CD-PY/blob/e0cdc6f5c3057382d731d7700085b82656f7a906/docs/architecture/ODOO-14_architecture.md)
 
 ## ADR-001 · Chọn Odoo 18 Community và bốn addon cài đặt được
+
+**Trạng thái.** Lựa chọn phiên bản Odoo 18 được thay thế bởi ADR-003. Bản ghi này lưu quyết định ban đầu cùng cách phân chia bốn addon.
 
 **Bối cảnh.** Nhóm cần bổ sung trợ lý AI cho khách và ban tổ chức trong khi vẫn sử dụng luồng sự kiện, đăng ký vé, thảo luận và CRM sẵn có của Odoo.
 
@@ -29,6 +31,18 @@ Hai bản ghi quyết định kiến trúc (ADR) dưới đây tóm lược ki�
 - **Khuyến mãi (BR-04).** AI đề xuất nội dung. Backend lưu bản nháp để người phụ trách duyệt trước khi gửi.
 
 Khi nhà cung cấp AI lỗi hoặc hết quota trong luồng công khai, Livechat chuyển phiên sang nhân viên theo BR-05. Đăng ký vé và check-in tiếp tục dùng luồng Odoo hiện có. [Quy tắc xử lý lỗi](https://github.com/CD-PY/CD-PY/blob/e0cdc6f5c3057382d731d7700085b82656f7a906/docs/architecture/ODOO-14_architecture.md#L184-L192) · [Kiểm tra đầu ra và quyền thực hiện thao tác](https://github.com/CD-PY/CD-PY/blob/e0cdc6f5c3057382d731d7700085b82656f7a906/docs/architecture/ODOO-14_architecture.md#L338-L347)
+
+## ADR-003 · Nâng nền tảng từ Odoo 18 lên Odoo 19 Community
+
+**Trạng thái.** Đã ghi nhận quyết định nâng phiên bản theo comment của ChauKiet trên ODOO-18. Việc triển khai và kiểm thử tương thích cần được xác nhận trong các task kỹ thuật liên quan.
+
+**Bối cảnh.** ADR-001 ghi nhận nền tảng ban đầu là Odoo 18 Community. ChauKiet yêu cầu bổ sung quyết định nâng lên Odoo 19 Community trong phần bình luận của thẻ ODOO-18.
+
+**Quyết định.** Chọn Odoo 19 Community làm nền tảng mục tiêu của dự án, thay thế lựa chọn phiên bản Odoo 18 tại ADR-001. Cấu trúc bốn addon `cdpy_*` và ranh giới quyền ghi theo ADR-002 tiếp tục là căn cứ khi triển khai trên phiên bản mới.
+
+**Lý do và hệ quả.** Bản ghi này đồng bộ lựa chọn phiên bản với yêu cầu cập nhật của ChauKiet. Comment cung cấp quyết định nâng phiên bản, chưa nêu lý do kỹ thuật chi tiết. Các task triển khai cần đối chiếu môi trường chạy, phụ thuộc Python/PostgreSQL, manifest, model và view kế thừa với Odoo 19 trước khi xác nhận tương thích. Cần kiểm thử cài đặt/nâng cấp addon và hồi quy các luồng sự kiện, đăng ký vé, check-in, Livechat, Chatter và CRM. Kết quả chạy trên Odoo 18 cần được kiểm chứng lại trên Odoo 19.
+
+**Nguồn.** Comment của ChauKiet yêu cầu ghi nhận việc nâng từ Odoo 18 lên Odoo 19 Community trên [thẻ ODOO-18](https://chuyende-python-odoo.atlassian.net/browse/ODOO-18).
 
 ## Mẫu ADR cho quyết định tiếp theo
 
