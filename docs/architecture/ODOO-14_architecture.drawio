@@ -1,0 +1,253 @@
+<mxfile host="Electron">
+  <diagram id="cdpy_arch_4mod" name="1-Kien-Truc-4-Module-cdpy">
+    <mxGraphModel dx="1422" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Banner -->
+        <mxCell id="t1_title" value="KIẾN TRÚC TỔNG THỂ 4 MODULE cdpy_* &amp; HƯỚNG PHỤ THUỘC 1 CHIỀU (DAG — ODOO-14)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#0F172A;fontColor=#FFFFFF;fontStyle=1;fontSize=15;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1320" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 1: UI / Channels -->
+        <mxCell id="layer_ui" value="TẦNG 1: KÊNH GIAO TIẾP (ODOO 18 WEB &amp; BACKEND)" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fillColor=#F8FAFC;strokeColor=#64748B;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;align=left;spacingLeft=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="85" width="970" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_web" value="Website /event&#xa;Bong bóng Live Chat (Khách công khai)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontStyle=1;fontSize=12;" vertex="1" parent="layer_ui">
+          <mxGeometry x="30" y="45" width="280" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_crm" value="Backend /odoo/crm&#xa;Pipeline Lead &amp; Duyệt khuyến mãi" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontStyle=1;fontSize=12;" vertex="1" parent="layer_ui">
+          <mxGeometry x="345" y="45" width="280" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="ui_evt" value="Backend /odoo/events&#xa;Chatter BTC, Dashboard &amp; Cổng G1–G5" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontStyle=1;fontSize=12;" vertex="1" parent="layer_ui">
+          <mxGeometry x="660" y="45" width="280" height="62" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 2: Custom Addons (4 modules cdpy_*) -->
+        <mxCell id="layer_addons" value="TẦNG 2: CUSTOM INSTALLABLE ADDONS (addons/cdpy_*) — PHỤ THUỘC 1 CHIỀU (DAG)" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fillColor=#FFFFFF;strokeColor=#1E293B;strokeWidth=2;fontStyle=1;fontSize=12;fontFamily=Helvetica;align=left;spacingLeft=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="235" width="970" height="365" as="geometry" />
+        </mxCell>
+        <mxCell id="mod_lc" value="cdpy_ai_livechat (feature/ai-livechat)&#xa;• Chatbot 24/7 trên /event, gắn event_id&#xa;• Batch ORM công khai, ẩn nháp &amp; PII&#xa;• Human Handover sang Thảo luận" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#CA8A04;strokeWidth=1.5;fontSize=11.5;align=center;" vertex="1" parent="layer_addons">
+          <mxGeometry x="30" y="50" width="280" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="mod_crm" value="cdpy_crm_automation (feature/crm-automation)&#xa;• Đọc session event_id &amp; ☹️ từ cdpy_ai_livechat&#xa;• Tạo Lead: tên thật + Email/SĐT + nhu cầu rõ (BR-02)&#xa;• Soạn nháp khuyến mãi chờ duyệt (BR-04)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE7F3;strokeColor=#BE185D;strokeWidth=1.5;fontSize=11.5;align=center;" vertex="1" parent="layer_addons">
+          <mxGeometry x="345" y="50" width="280" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="mod_ew" value="cdpy_event_workflow (feature/event-workflow)&#xa;• Quy trình 6 giai đoạn &amp; 5 cổng G1–G5&#xa;• Dashboard đa sự kiện cho BTC&#xa;• AI trợ lý nội bộ trong Chatter" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;strokeWidth=1.5;fontSize=11.5;align=center;" vertex="1" parent="layer_addons">
+          <mxGeometry x="660" y="50" width="280" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="mod_ca" value="cdpy_core_ai (feature/core-ai) — Lớp Nền Dùng Chung&#xa;• AI Client (AIRequest ↔ AIResult) • Đọc .env / ir.config_parameter an toàn&#xa;• Timeout / Retry • Redact PII trong log • Ép JSON Schema • Chuẩn hóa Fallback (BR-05)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;strokeWidth=2;fontStyle=1;fontSize=12;align=center;" vertex="1" parent="layer_addons">
+          <mxGeometry x="125" y="218" width="720" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="rule_dag" value="NGUYÊN TẮC BẮT BUỘC: Cấm phụ thuộc vòng (Circular) • Cấm cdpy_core_ai import ngược module nghiệp vụ" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontColor=#991B1B;fontStyle=1;fontSize=11.5;" vertex="1" parent="layer_addons">
+          <mxGeometry x="125" y="318" width="720" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- One-way DAG edges inside Layer 2 -->
+        <mxCell id="e_crm_lc" value="depends" style="endArrow=classic;html=1;strokeColor=#BE185D;strokeWidth=2;fontSize=10.5;fontStyle=1;" edge="1" parent="layer_addons" source="mod_crm" target="mod_lc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_lc_ca" value="depends" style="endArrow=classic;html=1;strokeColor=#1D4ED8;strokeWidth=1.8;fontSize=10.5;" edge="1" parent="layer_addons" source="mod_lc" target="mod_ca">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_crm_ca" value="depends" style="endArrow=classic;html=1;strokeColor=#1D4ED8;strokeWidth=1.8;fontSize=10.5;" edge="1" parent="layer_addons" source="mod_crm" target="mod_ca">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ew_ca" value="depends" style="endArrow=classic;html=1;strokeColor=#1D4ED8;strokeWidth=1.8;fontSize=10.5;" edge="1" parent="layer_addons" source="mod_ew" target="mod_ca">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Layer 3: Odoo 18 Core & PostgreSQL -->
+        <mxCell id="layer_odoo" value="TẦNG 3: ODOO 18 COMMUNITY CORE &amp; POSTGRESQL 16 (SYSTEM OF RECORD)" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;align=left;spacingLeft=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="630" width="970" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="o_chat" value="event / website_event / mail&#xa;event_product / im_livechat&#xa;website_livechat&#xa;discuss.channel, rating" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;fontSize=11.5;fontStyle=1;" vertex="1" parent="layer_odoo">
+          <mxGeometry x="25" y="50" width="215" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="o_crm" value="crm / event_crm / mail&#xa;event / event_product&#xa;crm.lead, crm.stage" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;fontSize=11.5;fontStyle=1;" vertex="1" parent="layer_odoo">
+          <mxGeometry x="260" y="50" width="215" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="o_base" value="base / mail&#xa;ir.config_parameter,&#xa;Chatter &amp; Security ACL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;fontSize=11.5;fontStyle=1;" vertex="1" parent="layer_odoo">
+          <mxGeometry x="495" y="50" width="215" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="o_evt" value="event / website_event / mail&#xa;event.event, event.event.ticket,&#xa;event.registration" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#64748B;fontSize=11.5;fontStyle=1;" vertex="1" parent="layer_odoo">
+          <mxGeometry x="730" y="50" width="215" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="o_pg" value="PostgreSQL 16 (Database odoo18) — Nguồn dữ liệu sự thật duy nhất (BR-01)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E2E8F0;strokeColor=#334155;fontStyle=1;fontSize=12;" vertex="1" parent="layer_odoo">
+          <mxGeometry x="25" y="168" width="920" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pg1" style="endArrow=classic;html=1;strokeColor=#475569;" edge="1" parent="layer_odoo" source="o_chat" target="o_pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pg2" style="endArrow=classic;html=1;strokeColor=#475569;" edge="1" parent="layer_odoo" source="o_crm" target="o_pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pg3" style="endArrow=classic;html=1;strokeColor=#475569;" edge="1" parent="layer_odoo" source="o_base" target="o_pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pg4" style="endArrow=classic;html=1;strokeColor=#475569;" edge="1" parent="layer_odoo" source="o_evt" target="o_pg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Cross-layer connections -->
+        <mxCell id="e_u_lc" style="endArrow=classic;html=1;strokeColor=#0284C7;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="ui_web" target="mod_lc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u_crm" style="endArrow=classic;html=1;strokeColor=#0284C7;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="ui_crm" target="mod_crm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_u_ew" style="endArrow=classic;html=1;strokeColor=#0284C7;strokeWidth=1.5;dashed=1;" edge="1" parent="1" source="ui_evt" target="mod_ew">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_lc_ochat" value="depends" style="endArrow=classic;html=1;strokeColor=#475569;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="mod_lc" target="o_chat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_crm_ocrm" value="depends" style="endArrow=classic;html=1;strokeColor=#475569;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="mod_crm" target="o_crm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ca_obase" value="depends" style="endArrow=classic;html=1;strokeColor=#475569;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="mod_ca" target="o_base">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_ew_oevt" value="depends" style="endArrow=classic;html=1;strokeColor=#475569;strokeWidth=1.5;fontSize=10;" edge="1" parent="1" source="mod_ew" target="o_evt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Right Panel: External AI Provider & Governance Notes -->
+        <mxCell id="panel_right" value="BÊN NGOÀI ODOO &amp; QUY ƯỚC TRIỂN KHAI" style="swimlane;whiteSpace=wrap;html=1;startSize=32;fillColor=#F8FAFC;strokeColor=#475569;strokeWidth=1.5;fontStyle=1;fontSize=12;fontFamily=Helvetica;align=left;spacingLeft=12;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="85" width="320" height="795" as="geometry" />
+        </mxCell>
+        <mxCell id="box_order" value="Thứ tự cài đặt (Installation Order):&#xa;1. Module nền Odoo ở tầng 3&#xa;2. cdpy_core_ai&#xa;3. cdpy_ai_livechat &amp; cdpy_event_workflow&#xa;4. cdpy_crm_automation&#xa;&#xa;Mọi lời gọi LLM từ 3 module nghiệp vụ&#xa;BẮT BUỘC đi qua AIRequest ↔ AIResult&#xa;của cdpy_core_ai." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#94A3B8;fontSize=11.5;align=left;spacingLeft=12;spacingRight=10;" vertex="1" parent="panel_right">
+          <mxGeometry x="20" y="55" width="280" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_api" value="External AI Provider&#xa;(Gemini / OpenAI-compatible API)&#xa;&#xa;• Chỉ kết nối duy nhất từ cdpy_core_ai&#xa;• API Key lưu trong .env / ir.config_parameter&#xa;• Timeout + Quota Fallback (BR-05)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;fontStyle=1;fontSize=12;align=center;" vertex="1" parent="panel_right">
+          <mxGeometry x="20" y="340" width="280" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="box_legend" value="CHÚ THÍCH MŨI TÊN:&#xa;&#xa;───▶  depends (__manifest__.py, 1 chiều DAG)&#xa;- - ▶   HTTPS / Tương tác giao diện Runtime&#xa;&#xa;Chuyển tiếp Giai đoạn 2 → 3:&#xa;Prototype odoo_addons/event_ai_assistant&#xa;(ODOO-5/6) sẽ chuẩn hóa về addons/cdpy_*&#xa;tại thẻ ODOO-15." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#94A3B8;fontSize=11.5;align=left;spacingLeft=12;spacingRight=10;" vertex="1" parent="panel_right">
+          <mxGeometry x="20" y="575" width="280" height="185" as="geometry" />
+        </mxCell>
+
+        <!-- Core AI to External API -->
+        <mxCell id="e_ca_api" value="HTTPS + Timeout + Fallback" style="endArrow=classic;startArrow=classic;html=1;strokeColor=#059669;strokeWidth=2;dashed=1;fontSize=10.5;fontStyle=1;" edge="1" parent="1" source="mod_ca" target="ext_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+
+  <diagram id="cdpy_contract_orm" name="2-Contract-AI-Odoo-ORM">
+    <mxGraphModel dx="1422" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="920" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title Banner -->
+        <mxCell id="t2_title" value="CONTRACT GIAO TIẾP AI ↔ ODOO ORM (BATCH QUERY CHỐNG N+1, PROMPT GUARD &amp; FALLBACK — ODOO-14)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#0F172A;strokeColor=#0F172A;fontColor=#FFFFFF;fontStyle=1;fontSize=15;fontFamily=Helvetica;align=center;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1320" height="46" as="geometry" />
+        </mxCell>
+
+        <!-- Entry actors -->
+        <mxCell id="c_in_pub" value="Khách công khai&#xa;(Website /event Live Chat)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="105" width="205" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="c_in_int" value="BTC / Sales nội bộ&#xa;(Chatter Sự kiện &amp; CRM)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="220" width="205" height="75" as="geometry" />
+        </mxCell>
+
+        <!-- Step 1: Scope & Auth Guardrail -->
+        <mxCell id="c_guard" value="1. Scope &amp; Auth Guardrail&#xa;• Phân tách Public vs Internal&#xa;• Gắn cứng event_id (BR-01)&#xa;• Lọc website_published=True (BR-03)&#xa;• Cấm lạm dụng sudo()" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF9C3;strokeColor=#CA8A04;strokeWidth=1.5;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="290" y="130" width="235" height="140" as="geometry" />
+        </mxCell>
+
+        <!-- Step 2: Batch ORM Reader -->
+        <mxCell id="c_orm" value="2. Batch ORM Reader (Odoo 18)&#xa;• search_read() + Field Whitelist&#xa;• read() theo lô event_ticket_ids&#xa;  (seats_available, is_sold_out)&#xa;• _read_group() cho thống kê&#xa;• Cấm N+1; cấm PII ở Public" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;strokeWidth=1.5;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="570" y="120" width="245" height="160" as="geometry" />
+        </mxCell>
+
+        <!-- Step 3: Prompt Builder & Injection Guard -->
+        <mxCell id="c_prompt" value="3. Prompt Injection Guard&#xa;• Tách System | TRUSTED_ODOO_DATA&#xa;• Tách mô tả và lịch sử chat vào khối untrusted&#xa;• Strip HTML &amp; Redact PII log&#xa;• Ép Output JSON Schema" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE7F3;strokeColor=#BE185D;strokeWidth=1.5;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="860" y="125" width="235" height="150" as="geometry" />
+        </mxCell>
+
+        <!-- Step 4: cdpy_core_ai -->
+        <mxCell id="c_core" value="4. cdpy_core_ai&#xa;(AIRequest ↔ AIResult)&#xa;• Timeout (2–25s) &amp; Max Tokens&#xa;• Công tắc cdpy.ai.enabled&#xa;• Chuẩn hóa status &amp; Fallback" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1E40AF;strokeWidth=2;fontStyle=1;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="1140" y="130" width="220" height="140" as="geometry" />
+        </mxCell>
+
+        <!-- Middle row: PostgreSQL & External AI Provider -->
+        <mxCell id="c_db" value="Odoo 18 ORM &amp; PostgreSQL 16&#xa;event.event • event.event.ticket • event.registration (cấm Public)&#xa;discuss.channel • crm.lead" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=1.5;fontStyle=1;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="485" y="365" width="415" height="90" as="geometry" />
+        </mxCell>
+
+        <mxCell id="c_llm" value="External AI Provider&#xa;(Gemini / OpenAI-compatible API)&#xa;Trả Structured JSON hoặc Timeout/Error" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#059669;strokeWidth=2;fontStyle=1;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="1115" y="365" width="245" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- Step 5: Output Validator & Action Whitelist -->
+        <mxCell id="c_val" value="5. Output Schema Validator &amp; Action Whitelist&#xa;• Kiểm tra AIResult.ok &amp; khớp output_schema &amp; đối chiếu event_id&#xa;• CHỈ cho phép gọi các hàm Python cố định (CẤM dynamic SQL / eval / ORM tự do)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=2;fontStyle=1;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="430" y="520" width="660" height="95" as="geometry" />
+        </mxCell>
+
+        <!-- Bottom row: 4 Controlled Outcomes -->
+        <mxCell id="out_qa" value="A. Trả lời chuẩn ORM (BR-01)&#xa;• Đăng lên discuss.channel hoặc Chatter&#xa;• Chỉ dữ liệu thật theo event_id&#xa;• Không lộ sự kiện nháp / PII (BR-03)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0F2FE;strokeColor=#0284C7;strokeWidth=1.5;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="40" y="705" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="out_lead" value="B. Tạo CRM Lead cột Mới (BR-02)&#xa;• Bắt buộc đủ Tên thật + (Email hoặc SĐT)&#xa;  + nhu cầu rõ ràng (validate regex/Odoo)&#xa;• Lưu tóm tắt chat, chống tạo Lead rác" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FCE7F3;strokeColor=#BE185D;strokeWidth=1.5;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="380" y="705" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="out_draft" value="C. Tạo Bản nháp chờ duyệt (BR-04)&#xa;• Soạn nháp khuyến mãi / nhắc lịch&#xa;• NHÂN VIÊN kiểm tra &amp; bấm Xác nhận&#xa;• Cấm tự cấp vé / hoàn tiền / auto-send" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#15803D;strokeWidth=1.5;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="720" y="705" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="out_fb" value="D. Fallback theo kênh (BR-05)&#xa;Live Chat: bàn giao khi AI-off, lỗi hoặc cần nhân viên&#xa;Chatter/CRM: thông báo, giữ thao tác gốc&#xa;Blocked policy: từ chối và log đã che dữ liệu&#xa;Chuyển nhân viên nếu khách khiếu nại" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=2;fontStyle=1;fontSize=11.5;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="705" width="300" height="120" as="geometry" />
+        </mxCell>
+
+        <!-- Connections -->
+        <mxCell id="ce_pub_g" style="endArrow=classic;html=1;strokeColor=#0284C7;strokeWidth=1.5;" edge="1" parent="1" source="c_in_pub" target="c_guard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_int_g" style="endArrow=classic;html=1;strokeColor=#15803D;strokeWidth=1.5;" edge="1" parent="1" source="c_in_int" target="c_guard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_g_orm" style="endArrow=classic;html=1;strokeColor=#334155;strokeWidth=1.8;" edge="1" parent="1" source="c_guard" target="c_orm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_orm_db" value="Batch Query" style="endArrow=classic;startArrow=classic;html=1;strokeColor=#1D4ED8;strokeWidth=1.8;fontSize=10.5;fontStyle=1;" edge="1" parent="1" source="c_orm" target="c_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_orm_p" value="TRUSTED JSON" style="endArrow=classic;html=1;strokeColor=#334155;strokeWidth=1.8;fontSize=10;" edge="1" parent="1" source="c_orm" target="c_prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_p_core" value="AIRequest" style="endArrow=classic;html=1;strokeColor=#1E40AF;strokeWidth=1.8;fontSize=10.5;fontStyle=1;" edge="1" parent="1" source="c_prompt" target="c_core">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_core_llm" value="HTTPS + JSON Schema" style="endArrow=classic;startArrow=classic;html=1;strokeColor=#059669;strokeWidth=2;dashed=1;fontSize=10.5;fontStyle=1;" edge="1" parent="1" source="c_core" target="c_llm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_core_val" value="AIResult" style="endArrow=classic;html=1;strokeColor=#1E40AF;strokeWidth=2;fontSize=10.5;fontStyle=1;" edge="1" parent="1" source="c_core" target="c_val">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_guard_fb" value="AI tắt / không rõ event_id" style="endArrow=classic;html=1;strokeColor=#D97706;strokeWidth=1.5;dashed=1;fontSize=10.5;" edge="1" parent="1" source="c_guard" target="out_fb">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="370" y="655" />
+              <mxPoint x="1210" y="655" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ce_val_qa" value="ok=True, không cần bàn giao" style="endArrow=classic;html=1;strokeColor=#0284C7;strokeWidth=1.8;fontSize=10;" edge="1" parent="1" source="c_val" target="out_qa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_val_lead" value="ok=True + Đủ chuẩn" style="endArrow=classic;html=1;strokeColor=#BE185D;strokeWidth=1.8;fontSize=10;" edge="1" parent="1" source="c_val" target="out_lead">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_val_draft" value="ok=True + Nháp" style="endArrow=classic;html=1;strokeColor=#15803D;strokeWidth=1.8;fontSize=10;" edge="1" parent="1" source="c_val" target="out_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ce_val_fb" value="Lỗi / blocked_policy / cần bàn giao" style="endArrow=classic;html=1;strokeColor=#D97706;strokeWidth=2;fontSize=10.5;fontStyle=1;" edge="1" parent="1" source="c_val" target="out_fb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
