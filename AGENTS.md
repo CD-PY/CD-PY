@@ -1,8 +1,8 @@
-# AGENTS.md — Quy tắc cho AI Agent (CD-PY / Odoo 18)
+# AGENTS.md — Quy tắc cho AI Agent (CD-PY / Odoo 19)
 
 ## 1. Tổng quan
 - **Dự án:** Tích Hợp AI Chatbot Hỗ Trợ Quản Lý Sự Kiện & CRM Trên Odoo (Mã Jira: `ODOO`).
-- **Stack:** Odoo 18 Community, Python 3.10–3.12, PostgreSQL 16+, đóng gói thành **Installable Module** trong `addons/` (tuyệt đối **không** sửa core Odoo).
+- **Stack:** Odoo 19 Community, Python 3.10–3.12, PostgreSQL 16+, đóng gói thành **Installable Module** trong `addons/` (tuyệt đối **không** sửa core Odoo).
 - **Module kế thừa chính:** `event`, `website_event`, `im_livechat`, `mail` (Chatter/Thảo luận), `crm`.
 - **Đọc trước khi làm:** `CONTRIBUTING.md`, `docs/GIT_FLOW.md`, `docs/KeHoach/README.md`, `docs/known-issues/`.
 

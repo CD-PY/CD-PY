@@ -1,0 +1,68 @@
+name: Sync Docs to Main
+
+on:
+  push:
+    branches: [ develop ]
+    paths:
+      - "**/*.md"
+      - "**/*.txt"
+      - "**/*.doc"
+      - "**/*.docx"
+      - "docs/**"
+      - "report/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync-docs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create or update docs sync branch from main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git checkout -B chore/sync-docs-to-main origin/main
+
+          # Chỉ lấy các file tài liệu từ origin/develop, tuyệt đối không lấy code
+          git ls-tree -r --name-only origin/develop \
+            | grep -E '(\.(md|txt|docx?)$|^(docs|report)/)' \
+            | tr '\n' '\0' \
+            | xargs -0 -r git checkout origin/develop --
+
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "Không có thay đổi tài liệu nào cần đồng bộ sang main."
+            echo "HAS_CHANGES=false" >> "$GITHUB_ENV"
+          else
+            git add -A
+            git commit -m "docs: đồng bộ tài liệu từ develop sang main"
+            git push --force-with-lease origin chore/sync-docs-to-main
+            echo "HAS_CHANGES=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Open Pull Request to main
+        if: env.HAS_CHANGES == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          EXISTING_PR=$(gh pr list --repo "${{ github.repository }}" --base main --head chore/sync-docs-to-main --state open --json number --jq '.[0].number // empty')
+          if [ -z "$EXISTING_PR" ]; then
+            gh pr create \
+              --repo "${{ github.repository }}" \
+              --base main \
+              --head chore/sync-docs-to-main \
+              --title "docs: đồng bộ tài liệu từ develop sang main" \
+              --body "PR tự động đồng bộ các file tài liệu (\`*.md\`, \`*.txt\`, \`*.doc\`, \`*.docx\`, \`docs/\`, \`report/\`) từ \`develop\` sang \`main\`. Không chứa code trong \`addons/\`."
+          else
+            echo "Đã cập nhật nhánh cho PR #$EXISTING_PR."
+          fi
+
