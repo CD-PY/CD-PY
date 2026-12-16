@@ -117,12 +117,14 @@ Live Chat và CRM dùng model `event.event.ticket` của `event` và trường `
 
 ## 3. Contract giao tiếp nội bộ với `cdpy_core_ai` (`AIRequest` ↔ `AIResult`)
 
-Mọi lời gọi AI từ `cdpy_event_workflow`, `cdpy_ai_livechat`, `cdpy_crm_automation` phải đi qua một điểm vào duy nhất là `models.AbstractModel` đặt tại `addons/cdpy_core_ai/models/ai_client.py` (các adapter HTTP thuần theo nhà cung cấp đặt trong `services/` và chỉ được gọi nội bộ từ `cdpy.ai.client`):
+Mọi lời gọi AI từ `cdpy_event_workflow`, `cdpy_ai_livechat`, `cdpy_crm_automation` phải đi qua một điểm vào duy nhất là `models.AbstractModel` đặt tại `addons/cdpy_core_ai/models/ai_client.py` (ủy quyền cho HTTP adapter tại `addons/cdpy_core_ai/services/ai_client.py` / `ai_provider.py` — các module nghiệp vụ tuyệt đối không gọi trực tiếp HTTP):
 
 ```python
 # addons/cdpy_core_ai/models/ai_client.py (_name = "cdpy.ai.client")
 result = env["cdpy.ai.client"].generate_structured(request_payload)
 ```
+
+> **Đồng bộ Contract giữa 3 tài liệu kiến trúc (`16/12/2026`):** `env["cdpy.ai.client"].generate_structured(...)` là lớp facade Odoo ORM bọc quanh `services/ai_client.py`; payload chi tiết, JSON Schema và 5 trạng thái chuẩn lưu vào `cdpy.ai.log` (`status ∈ {success, timeout, api_error, invalid_output, disabled}`, `fallback_required`, `structured_data`, `AI_TIMEOUT_SECONDS=15`, `AI_MAX_TOKENS=1024`) áp dụng thống nhất theo [ai-schema-contract.md](ai-schema-contract.md), [api-integration.md](api-integration.md) và [database-schema.md](database-schema.md).
 
 ### 3.1. Đặc tả `AIRequest` (Đầu vào chuẩn)
 
@@ -136,8 +138,8 @@ result = env["cdpy.ai.client"].generate_structured(request_payload)
 | `untrusted_user_input` | `str` | Có | Tin nhắn thô từ khách/nhân viên; `cdpy_core_ai` tự động bọc trong thẻ phân cách `<untrusted_user_input>` trước khi gửi LLM. |
 | `history_window` | `list[dict]` | Không | Tối đa `N` lượt hội thoại gần nhất (mặc định ≤ 6 lượt, đã cắt ngắn & loại bỏ metadata nhạy cảm). |
 | `output_schema` | `dict` | Có | JSON Schema mô tả cấu trúc kết quả kỳ vọng (buộc LLM trả JSON hợp lệ để validator kiểm tra). |
-| `timeout_sec` | `float` | Không | Mặc định `10.0` giây (đọc từ `ir.config_parameter` / `.env`, giới hạn cứng `[2.0, 25.0]`). |
-| `max_tokens` | `int` | Không | Giới hạn độ dài phản hồi (mặc định `600`, tối đa `1500`). |
+| `timeout_sec` | `float` | Không | Mặc định **`15.0` giây** (đọc từ `AI_TIMEOUT_SECONDS` trong `.env` / `ir.config_parameter`, giới hạn cứng `[3.0, 30.0]`, khớp `SRS.md v2.2` & `api-integration.md`). |
+| `max_tokens` | `int` | Không | Giới hạn độ dài phản hồi (mặc định **`1024`**, đọc từ `AI_MAX_TOKENS`, khớp `.env.example` & `ai-schema-contract.md`). |
 
 **Ví dụ `AIRequest` cho luồng hỏi đáp `/event`:**
 
@@ -167,8 +169,8 @@ result = env["cdpy.ai.client"].generate_structured(request_payload)
       "needs_handover": {"type": "boolean"}
     }
   },
-  "timeout_sec": 10.0,
-  "max_tokens": 500
+  "timeout_sec": 15.0,
+  "max_tokens": 1024
 }
 ```
 

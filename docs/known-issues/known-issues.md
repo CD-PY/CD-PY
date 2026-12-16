@@ -4,7 +4,7 @@
 | :--- | :--- |
 | **Mã dự án (Jira Key)** | `ODOO` (Repo: `CD-PY`, liên quan `ODOO-9..12`) |
 | **Loại tài liệu** | Known Issues & Technical Gotchas Registry (Odoo 19 Community + AI Integration) |
-| **Ngày cập nhật** | 10/12/2026 |
+| **Ngày cập nhật** | 16/12/2026 |
 | **Người duy trì** | Trần Nhật Tân *(Quality & Verification)* & toàn bộ thành viên nhóm `HOW` |
 | **Tài liệu liên quan** | `docs/known-issues/README.md`, `docs/ODOO-6-summary.md`, `docs/architecture/database-schema.md`, `docs/architecture/rbac-security.md` |
 
@@ -16,8 +16,8 @@
 
 | Mã | Phân hệ | Mức độ | Trạng thái | Tóm tắt vấn đề |
 | :--- | :--- | :---: | :---: | :--- |
-| **KI-01** | `cdpy_ai_livechat` / `cdpy_event_workflow` | High | Open | DB khảo sát chưa cài `website_event` → chưa có `website_published` để lọc sự kiện nháp (`BR-03`). |
-| **KI-02** | `cdpy_ai_livechat` / `cdpy_event_workflow` | Medium | Open | DB khảo sát chưa cài `event_sale` → chưa xác nhận trường giá vé `price` trên `event.event.ticket`. |
+| **KI-01** | `cdpy_ai_livechat` / `cdpy_event_workflow` | High | Resolved (Odoo 19) | Đã cài `website_event` và xác nhận tồn tại `website_published` trên Odoo 19 (`ODOO-15-install-report.md`, `ODOO-19-compat-check.md`). |
+| **KI-02** | `cdpy_ai_livechat` / `cdpy_event_workflow` | Medium | Resolved (Odoo 19) | Đã xác nhận trường giá vé `price` (`float`, `store=True`) trên `event.event.ticket` do `event_product` cung cấp (`ODOO-14_architecture.md`, `ODOO-19-compat-check.md`). |
 | **KI-03** | `cdpy_event_workflow` | Low | Open | Form `event.event.ticket` không có `<header>` và `<notebook>`, dễ lỗi XPath nếu copy mẫu từ `event.event`. |
 | **KI-04** | `cdpy_ai_livechat` / Toàn hệ thống | Medium | Resolved (Spec) | Tên model Odoo 19 thay đổi so với bản cũ: `discuss.channel` (không phải `mail.channel`) và `event.event.ticket` (không phải `event.ticket`). |
 | **KI-05** | `cdpy_core_ai` | Medium | Mitigated (Spec) | Tham chiếu `event.group_event_manager` trong `cdpy_core_ai` gây lỗi `External ID not found` khi cài độc lập. |
@@ -31,16 +31,17 @@
 - **Nguồn phát hiện:** `docs/ODOO-6-summary.md` (§1, §2, §5).
 - **Triệu chứng:** Khi khảo sát `event.event` bằng `odoo shell` trên DB `odoo18`, trường `website_published` chưa tồn tại vì `website_event` chưa được cài.
 - **Nguyên nhân:** Module `event` lõi không cung cấp trang `/event` và cờ `website_published`; cờ này thuộc module `website_event`.
-- **Cách xử lý:**
-  - Bắt buộc cài `website_event` trên DB dev/test và khai báo `'website_event'` trong `depends` của `cdpy_ai_livechat` (cùng `cdpy_event_workflow` nếu khóa mở bán theo `website_published`).
-  - Kiểm chứng lại `fields_get(['website_published'])` trước khi viết Record Rule `RR-01` (`BR-03`).
+- **Cách xử lý (Đã giải quyết — `ODOO-15` & `ODOO-19`):**
+  - Đã cài `website_event` và xác nhận trường `website_published` khả dụng trên `odoo19` (xem `docs/ODOO-15-install-report.md` và `docs/ODOO-19-compat-check.md`).
+  - Khai báo `'website_event'` trong `depends` đích của `cdpy_ai_livechat` và `cdpy_event_workflow` (`ODOO-14_architecture.md`).
 
 ### [2026-12-09] `KI-02`: Thiếu module `event_sale` khiến trường giá vé (`price`) trên `event.event.ticket` chưa xác nhận
 - **Nguồn phát hiện:** `docs/ODOO-6-summary.md` (§1, §2, §5).
 - **Triệu chứng:** `event.event.ticket` hiện chỉ có 26 trường cơ bản, chưa có trường `price` / `product_id`.
 - **Nguyên nhân:** Tính năng bán vé có giá thuộc module `event_sale` (chưa cài trên DB khảo sát).
-- **Cách xử lý:**
-  - Nhóm chốt sớm ở đầu Sprint 3: (a) cài thêm `event_sale` nếu demo có sự kiện bán vé tính phí, hoặc (b) trong `services/event_context.py` đọc an toàn bằng `getattr(ticket, 'price', 0.0)` để không lỗi `AttributeError` khi chạy trên DB chưa cài `event_sale`.
+- **Cách xử lý (Đã giải quyết — `ODOO-14` & `ODOO-19`):**
+  - Đã xác nhận trên Odoo 19 rằng trường `price` (`float`, `store=True`) trên `event.event.ticket` thuộc module **`event_product`** (`ODOO-14_architecture.md` §2.2 & `ODOO-19-compat-check.md`).
+  - Khai báo `event_product` trong `depends` đích của `cdpy_ai_livechat` / `cdpy_crm_automation` (chỉ thêm `event_sale` tùy chọn nếu cần `sale.order`), đồng thời đọc an toàn bằng `getattr(ticket, 'price', 0.0)`.
 
 ### [2026-12-09] `KI-03`: XPath lỗi nếu chèn `<header>` hoặc `<notebook>` vào form `event.event.ticket`
 - **Nguồn phát hiện:** `docs/ODOO-6-summary.md` (§3, §4).
@@ -56,7 +57,7 @@
 
 ### [2026-12-10] `KI-05`: Lỗi `External ID not found` khi khai báo ACL phụ thuộc chéo trong `cdpy_core_ai`
 - **Nguồn phát hiện:** Rà soát kiến trúc phân quyền `docs/architecture/rbac-security.md` (§4.1–§4.3).
-- **Triệu chứng:** Nếu `cdpy_core_ai/security/ir.model.access.csv` tham chiếu `event.group_event_manager` trong khi `__manifest__.py` chỉ khai báo `depends: ['base']`, cài độc lập `cdpy_core_ai` sẽ lỗi `External ID not found`.
+- **Triệu chứng:** Nếu `cdpy_core_ai/security/ir.model.access.csv` tham chiếu `event.group_event_manager` trong khi `__manifest__.py` đích chỉ khai báo `depends: ['base', 'mail']`, cài độc lập `cdpy_core_ai` sẽ lỗi `External ID not found`.
 - **Nguyên nhân:** Vi phạm chiều phụ thuộc một chiều (`cdpy_core_ai` không phụ thuộc `event`, `im_livechat`, `crm`).
 - **Cách xử lý:** Giữ `cdpy_core_ai` chỉ khai báo quyền cho `cdpy_core_ai.group_cdpy_ai_admin`; quyền đọc `cdpy.ai.log` cho `event.group_event_manager` được đặt ở `cdpy_event_workflow/security/ir.model.access.csv`.
 

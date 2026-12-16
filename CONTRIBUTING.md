@@ -1,6 +1,6 @@
-# Quy ước làm việc — CD-PY (Odoo 18 Event & CRM AI Chatbot)
+# Quy ước làm việc — CD-PY (Odoo 19 Event & CRM AI Chatbot)
 
-Tài liệu tóm tắt quy tắc Git và phát triển module Odoo 18 Community cho đồ án. Xem hướng dẫn đầy đủ, ví dụ lệnh và quy trình review tại [docs/GIT_FLOW.md](docs/GIT_FLOW.md).
+Tài liệu tóm tắt quy tắc Git và phát triển module Odoo 19 Community cho đồ án. Xem hướng dẫn đầy đủ, ví dụ lệnh và quy trình review tại [docs/GIT_FLOW.md](docs/GIT_FLOW.md).
 
 ---
 
@@ -40,7 +40,7 @@ Dạng `loại(module): <JIRA-KEY> mô tả ngắn`:
 
 ---
 
-## 4. Quy tắc phát triển Odoo 18
+## 4. Quy tắc phát triển Odoo 19
 
 - Đóng gói mọi thay đổi thành **Installable Module** trong `addons/`; **không** sửa file core của Odoo.
 - Mỗi nhánh chỉ sửa trong phạm vi module/thành phần của mình; cần sửa phần dùng chung phải báo nhóm trước.
