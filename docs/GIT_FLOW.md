@@ -1,6 +1,6 @@
-# Git Flow — CD-PY (Odoo 18 Event & CRM AI Chatbot)
+# Git Flow — CD-PY (Odoo 19 Event & CRM AI Chatbot)
 
-Đồ án môn Chuyên đề Python (19 buổi) — Tích Hợp AI Chatbot Hỗ Trợ Quản Lý Sự Kiện & CRM Trên Odoo 18 Community.
+Đồ án môn Chuyên đề Python (19 buổi) — Tích Hợp AI Chatbot Hỗ Trợ Quản Lý Sự Kiện & CRM Trên Odoo 19 Community.
 Cơ sở chia nhánh: Tài liệu BRD chuẩn IIBA BABOK® (`ODOO`) và kiến trúc kế thừa Odoo (`event`, `website_event`, `im_livechat`, `mail`, `crm`).
 
 ---

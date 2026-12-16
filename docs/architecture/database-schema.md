@@ -100,7 +100,7 @@ Không thay đổi cấu trúc bảng chuẩn Odoo 19. Lưu ý quan trọng khi 
 | :--- | :--- | :--- |
 | `id`, `event_id` | `INTEGER` | Định danh hạng vé thuộc sự kiện. |
 | `name` | `JSONB` | Tên hạng vé (VIP, Standard, Miễn phí...). |
-| `price` | `NUMERIC` | Giá vé công bố (nếu cài `event_sale`; hoặc 0 nếu miễn phí). |
+| `price` | `NUMERIC` | Giá vé công bố (cung cấp bởi `event_product` theo `ODOO-14_architecture.md`; hoặc 0 nếu miễn phí; chỉ cài `event_sale` tùy chọn khi cần luồng đơn bán hàng `sale.order`). |
 | `seats_max` | `INTEGER` | Số lượng tối đa của hạng vé (`0` nếu không giới hạn). |
 | `seats_available` | `INTEGER` (computed) | Số vé còn khả dụng thực tế tại thời điểm truy vấn ORM. |
 | `start_sale_datetime`, `end_sale_datetime` | `TIMESTAMP` | Thời gian mở/đóng bán vé để AI thông báo chính xác. |

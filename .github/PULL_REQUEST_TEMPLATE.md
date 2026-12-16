@@ -16,7 +16,7 @@ Jira: [<JIRA-KEY>](https://<domain>.atlassian.net/browse/<JIRA-KEY>)
 - [ ] Đóng gói trong `addons/`, không sửa core Odoo
 - [ ] Đã cập nhật `security/ir.model.access.csv` (nếu thêm model mới) và tách quyền công khai vs nội bộ (`BR-03`)
 - [ ] Đảm bảo dữ liệu lấy từ Odoo ORM (`BR-01`) và có cơ chế Fallback khi AI API lỗi (`BR-05`)
-- [ ] `python -m compileall addons` pass và đã cài đặt/nâng cấp thử trên Odoo 18
+- [ ] `python -m compileall addons` pass và đã cài đặt/nâng cấp thử trên Odoo 19
 - [ ] Không commit `.env`, `config/odoo.conf`, filestore, API key
 
 ## Lưu ý cho người review

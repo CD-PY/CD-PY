@@ -22,7 +22,7 @@ Ví dụ: BR-01, Ca 1, Cổng G1–G5
 - [ ] Xử lý Fallback khi AI API lỗi (nếu có gọi AI)
 
 ## Xong khi
-- [ ] Cài đặt / nâng cấp module trên Odoo 18 không lỗi
+- [ ] Cài đặt / nâng cấp module trên Odoo 19 không lỗi
 - [ ] Đạt tiêu chí nghiệm thu liên quan trong BRD
 
 ## Phụ thuộc (nếu có)

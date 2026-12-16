@@ -18,7 +18,7 @@ labels: bug
 - Mong đợi:
 
 ## Môi trường
-Odoo 18 Community, Python x.x, PostgreSQL x.x
+Odoo 19 Community, Python x.x, PostgreSQL x.x
 
 ## Ảnh / log
 <dán ảnh hoặc traceback Odoo>
