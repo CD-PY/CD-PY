@@ -297,4 +297,4 @@ Hệ thống AI Chatbot chỉ đạt chuẩn đưa vào sử dụng khi vượt 
 | Team Leader & Delivery | Châu Tuấn Kiệt | `Ready for Review` | `2026-12-16` |
 | Architecture | Trần Đình Tình | `Reviewed (v2.2)` | `2026-12-16` |
 | Odoo Module, Deployment & Release | Nguyễn Văn Hiếu | `Reviewed (v2.2)` | `2026-12-16` |
-| Quality & Verification | Trần Nhật Tân | `Pending (ODOO-41)` | `2026-12-__` |
+| Quality & Verification | Trần Nhật Tân | `Reviewed (ODOO-41)` | `2026-12-16` |
