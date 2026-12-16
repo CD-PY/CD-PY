@@ -44,14 +44,14 @@
 3. ...
 
 ## 4. Lưu ý kỹ thuật (Kế thừa Odoo / Security / Env / Fallback)
-- Kế thừa model/view nào của Odoo (`event.event`, `im_livechat.channel`, `crm.lead`, `mail.channel`)?
+- Kế thừa model/view nào của Odoo 19 (`event.event`, `im_livechat.channel`, `crm.lead`, `discuss.channel`)?
 - Có thêm quyền truy cập (`ir.model.access.csv` / record rule) không?
 - Có thêm biến môi trường vào `.env.example` không?
 - Đã đảm bảo Fallback khi AI API lỗi (`BR-05`) chưa?
 
 ## 5. Cách kiểm tra (Verification)
 - [ ] `python -m compileall addons`
-- [ ] Cài đặt / nâng cấp module trên Odoo 18 không lỗi
+- [ ] Cài đặt / nâng cấp module trên Odoo 19 không lỗi
 - [ ] Kiểm tra các Ca nghiệm thu liên quan (Ca 1–Ca 5 trong BRD)
 - [ ] Test hồi quy (Regression Test) các chức năng cũ bị ảnh hưởng *(nếu có xung đột)*
 

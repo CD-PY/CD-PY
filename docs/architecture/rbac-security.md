@@ -99,12 +99,12 @@ flowchart TD
 
 Các bảng dưới đây có thể chuyển trực tiếp thành file `security/ir.model.access.csv` trong từng addon của `CD-PY` (khai báo sau file `*_security.xml` trong `__manifest__.py`).
 
-### 4.1 `addons/cdpy_core_ai/security/ir.model.access.csv` *(chỉ phụ thuộc `base`)*
+### 4.1 `addons/cdpy_core_ai/security/ir.model.access.csv` *(chỉ phụ thuộc `base`, `mail`)*
 | `id` | `name` | `model_id:id` | `group_id:id` | `perm_read` | `perm_write` | `perm_create` | `perm_unlink` |
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
 | `access_cdpy_ai_log_admin` | `cdpy.ai.log admin read` | `model_cdpy_ai_log` | `cdpy_core_ai.group_cdpy_ai_admin` | `1` | `0` | `0` | `0` |
 
-> *Giải thích & Ràng buộc phụ thuộc:* `cdpy_core_ai` chỉ khai báo `depends: ['base']` nên **không** tham chiếu trực tiếp `event.group_event_manager` trong module này (tránh lỗi `External ID not found` khi cài độc lập). Quyền đọc `cdpy.ai.log` cho Quản lý Sự kiện được khai báo ở `cdpy_event_workflow/security/ir.model.access.csv`. Không cấp `perm_write`/`perm_create`/`perm_unlink` cho người dùng thường để bảo toàn kiểm toán.
+> *Giải thích & Ràng buộc phụ thuộc:* `cdpy_core_ai` chỉ khai báo `depends: ['base', 'mail']` nên **không** tham chiếu trực tiếp `event.group_event_manager` trong module này (tránh lỗi `External ID not found` khi cài độc lập). Quyền đọc `cdpy.ai.log` cho Quản lý Sự kiện được khai báo ở `cdpy_event_workflow/security/ir.model.access.csv`. Không cấp `perm_write`/`perm_create`/`perm_unlink` cho người dùng thường để bảo toàn kiểm toán.
 
 ### 4.2 `addons/cdpy_event_workflow/security/ir.model.access.csv` *(phụ thuộc `event`, `mail`, `cdpy_core_ai`)*
 | `id` | `name` | `model_id:id` | `group_id:id` | `perm_read` | `perm_write` | `perm_create` | `perm_unlink` |
