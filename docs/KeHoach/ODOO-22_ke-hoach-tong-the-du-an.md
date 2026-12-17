@@ -5,7 +5,7 @@
 - **Nền tảng kỹ thuật:** Odoo `19.0` Community · PostgreSQL `16` · Docker Compose · **Google Gemini API (`gemini-2.5-flash`)**
 - **Người lập kế hoạch tổng & danh mục chức năng:** Châu Tuấn Kiệt *(Team Leader & Delivery)*
 - **Người bổ sung Tiêu chí nghiệm thu (Acceptance Criteria & QA Sign-off):** Trần Nhật Tân *(Quality & Verification)*
-- **Ngày lập:** `16/12/2026` · **Trạng thái:** Đã chốt phạm vi, kế hoạch Sprint & hoàn thiện Mục 5 Tiêu chí nghiệm thu (`ODOO-41`) — Sẵn sàng QA Sign-off
+- **Ngày cập nhật:** `17/12/2026` · **Trạng thái:** Đã chốt phạm vi, tiêu chí nghiệm thu (`ODOO-41` Done), chia đều **8 `FR` = 2 thẻ code/người** (`ODOO-28..42`) & **Start Sprint 1** — Sẵn sàng triển khai
 - **Tài liệu liên quan:** [SRS.md](../requirements/SRS.md) *(`v2.2`)* · [ODOO-14_architecture.md](../architecture/ODOO-14_architecture.md) · [database-schema.md](../architecture/database-schema.md) · [rbac-security.md](../architecture/rbac-security.md) · [test-plan.md](../testing/test-plan.md)
 
 ---
@@ -14,15 +14,15 @@
 
 Kế hoạch này tổng hợp toàn bộ **phạm vi chức năng chính của sản phẩm (`Scope List`)**, **phân loại kế thừa Odoo 19 vs thiết kế mới**, **lộ trình 5 giai đoạn / 3 Sprint** đồng bộ với [SRS.md](../requirements/SRS.md), [database-schema.md](../architecture/database-schema.md), [test-plan.md](../testing/test-plan.md), **Master Plan Excel** và **Jira Board (`ODOO`)**.
 
-### 1.1. Chốt quỹ giờ thực tế của nhóm (4/4 thành viên đã xác nhận)
+### 1.1. Chốt quỹ giờ thực tế của nhóm (4/4 thành viên đã xác nhận — mỗi người 2 thẻ code `FR`)
 
 | STT | Thành viên | Vai trò chính | Cam kết / tuần | Quỹ giờ (4 tuần S1–S3) | Giờ giao (S1–S3) | Dự phòng | Lịch làm việc chính |
 | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| 1 | **Châu Tuấn Kiệt** | Team Leader & Delivery *(SRS, Live Chat, Demo)* | `10h` | `40h` | `30h` | `10h` | Tối T2–T6 & cuối tuần |
-| 2 | **Trần Đình Tình** | Architecture *(`cdpy_core_ai`, Workflow, AI Guardrails)* | `10h` | `40h` | `38h` | `2h` | Chiều tối T2–T6 *(bận T7–CN)* |
-| 3 | **Nguyễn Văn Hiếu** | Odoo Module, Deployment & Release *(CRM, Docker, CI/CD)* | `10h` | `40h` | `30h` | `10h` | Chiều T7, CN, trưa T2 |
-| 4 | **Trần Nhật Tân** | Quality & Verification *(QA, Test Case, Docs, DB)* | `10h` | `40h` | `30h` | `10h` | Sáng T2, T3, T7, CN |
-| | **Tổng toàn nhóm** | **4 thành viên** | **`40h/tuần`** | **`160h`** | **`128h`** | **`32h` (20%)** | **Không ai vượt 10h/tuần ở bất kỳ Sprint nào** |
+| 1 | **Châu Tuấn Kiệt** | Team Leader & Delivery *(SRS, `FR-04`, `FR-05`, Demo)* | `10h` | `40h` | `30h` | `10h` | Tối T2–T6 & cuối tuần |
+| 2 | **Trần Đình Tình** | Architecture *(`FR-01` Core AI, `FR-08`, Mock Gemini, SEC)* | `10h` | `40h` | `32h` | `8h` | Chiều tối T2–T6 *(bận T7–CN)* |
+| 3 | **Nguyễn Văn Hiếu** | Odoo Module & Release *(`FR-03`, `FR-06`, RBAC, Docker)* | `10h` | `40h` | `30h` | `10h` | Chiều T7, CN, trưa T2 |
+| 4 | **Trần Nhật Tân** | Feature Dev & QA *(`FR-02`, `FR-07`, AC, QA tích hợp, Docs)* | `10h` | `40h` | `30h` | `10h` | Sáng T2, T3, T7, CN |
+| | **Tổng toàn nhóm** | **4 thành viên (mỗi người 2 thẻ code `FR-01..08`)** | **`40h/tuần`** | **`160h`** | **`122h`** | **`38h` (23.8%)** | **Không ai vượt 10h/tuần ở bất kỳ Sprint nào** |
 
 ---
 
@@ -47,7 +47,7 @@ Tổng cộng **22 hạng mục**, gồm **19 `In Scope`** (**7** Kế thừa c�
 | 13 | **3. Public Live Chat** | `FR-04` — Chatbot hỏi đáp 24/7 trên trang `/event` | Kế thừa mở rộng `discuss.channel` & `im_livechat.channel`: gắn cứng `cdpy_event_id` vào phiên chat, chỉ đọc sự kiện `website_published=True`, trả đúng lịch, giá (`event_product`), `seats_available`, `is_sold_out` (`BR-01`, `BR-03`). | Kế thừa & Mở rộng (`_inherit`) | `In Scope` | `High` | `Yes` | `cdpy_ai_livechat` (`ODOO-25` / `ODOO-31`) |
 | 14 | **3. Public Live Chat** | `FR-05` — Human Handover & Fallback an toàn | Mở rộng luồng `discuss.channel` / `im_livechat`: khi khách khiếu nại, vượt Rate Limit hoặc Gemini API lỗi/timeout → trả câu an toàn, gắn cờ Handover chuyển CSKH (kể cả ngoài giờ) không gián đoạn `/event` (`BR-05`). | Kế thừa & Mở rộng (`_inherit`) | `In Scope` | `High` | `Yes` | `cdpy_ai_livechat` (`ODOO-25` / `ODOO-33`) |
 | 15 | **4. CRM Automation** | `FR-06` — Trích xuất & tạo `crm.lead` chống Lead rác | Kế thừa mở rộng `crm.lead`: chỉ tạo Lead cột `Mới` khi khách đủ **Tên + Email/SĐT** *(chỉ dùng trường `phone` theo Odoo 19, bỏ `mobile`)* + **Nhu cầu rõ**; chống trùng theo phiên chat (`BR-02`). | Kế thừa & Mở rộng (`_inherit`) | `In Scope` | `High` | `Yes` | `cdpy_crm_automation` (`ODOO-26` / `ODOO-34`) |
-| 16 | **4. CRM Automation** | `FR-07` — Phân tích cảm xúc tiêu cực `☹️` & tóm tắt hội thoại | Mở rộng `discuss.channel` (`cdpy_sentiment_label`, `cdpy_ai_conversation_summary`) & `crm.lead` (`cdpy_ai_chat_summary`): phát hiện phiên chat đánh giá tiêu cực, tự động tóm tắt nguyên nhân để CSKH ưu tiên xử lý *(khớp `database-schema.md`)*. | Kế thừa & Mở rộng (`_inherit`) | `In Scope` | `Medium` | `No` | `cdpy_crm_automation` (`ODOO-26` / `ODOO-35`) |
+| 16 | **4. CRM Automation** | `FR-07` — Phân tích cảm xúc tiêu cực `☹️` & tóm tắt hội thoại | Mở rộng `discuss.channel` (`cdpy_sentiment_label`, `cdpy_ai_conversation_summary`) & `crm.lead` (`cdpy_ai_chat_summary`): phát hiện phiên chat đánh giá tiêu cực, tự động tóm tắt nguyên nhân để CSKH ưu tiên xử lý *(khớp `database-schema.md`)*. | Kế thừa & Mở rộng (`_inherit`) | `In Scope` | `Medium` | `No` | `cdpy_crm_automation` (`ODOO-26` / `ODOO-42`) |
 | 17 | **4. CRM Automation** | `FR-08` — Soạn nháp tin nhắn khuyến mãi có người duyệt | Thiết kế mới model `cdpy.crm.promo.draft` & Wizard duyệt: AI soạn bản nháp ưu đãi theo sự kiện/mã giảm giá; bắt buộc nhân viên xác nhận trước khi gửi (`BR-04`). | Thiết kế mới (`Custom`) | `In Scope` | `Medium` | `No` | `cdpy_crm_automation` (`ODOO-26` / `ODOO-35`) |
 | 18 | **5. QA, Security & Release** | Phân quyền 3 lớp RBAC & Chống Prompt Injection | Thiết kế mới nhóm quyền `cdpy_*`, `ir.model.access.csv`, `ir.rule` cho 4 tác nhân (cấm lạm dụng `sudo()`) và bộ test tự động bẫy `BR-01..05`, Prompt Injection & Public/Portal. | Thiết kế mới (`Custom`) | `In Scope` | `High` | `Yes` | `QA & Release` (`ODOO-27` / `ODOO-36..38`) |
 | 19 | **5. QA, Security & Release** | Đóng gói 4 Installable Modules & Cài sạch Docker Odoo 19 | Cài đặt/nâng cấp/gỡ sạch 4 addon `cdpy_*` trên `odoo:19.0` + `postgres:16` với `0 ERROR/CRITICAL`; hoàn thiện `user-guide.md`, `installation-guide.md` & Demo bảo vệ. | Thiết kế mới (`Custom`) | `In Scope` | `High` | `Yes` | `QA & Release` (`ODOO-27` / `ODOO-38..40`) |
@@ -71,36 +71,36 @@ Mọi tính năng mở rộng & thiết kế mới đều bắt buộc tuân th�
 
 ## 4. Lộ trình triển khai 5 Giai đoạn & 3 Sprint (`Jira ODOO`)
 
-### 4.1. Giai đoạn 1 & 2 — Khởi tạo, Phân tích & Thiết kế (`D1–D6` | `M1–M2` — `20/21` thẻ Done, `ODOO-22` đang review PR `#11`)
+### 4.1. Giai đoạn 1 & 2 — Khởi tạo, Phân tích & Thiết kế (`D1–D6` | `M1–M2` — **`21/21` thẻ Done**)
 - **GĐ 1 — `ODOO-1..8` (8 thẻ — Done):** Khởi tạo Workspace, Jira, Git Flow 4 tầng, Docker Odoo 19 + PostgreSQL 16, chốt đề tài & 5 cổng `G1–G5`.
-- **GĐ 2 — `ODOO-9..16`, `ODOO-18..21` (12 thẻ — Done; trên Jira không có mã `ODOO-17`):** Hoàn thiện bộ tài liệu thiết kế trên `develop`, kiểm tra tương thích Odoo 19 (`ODOO-19-compat-check.md`), cài sạch 4 skeleton `cdpy_*` và dựng 7/7 sơ đồ/ảnh SRS.
-- **GĐ 2 — `ODOO-22` (1 thẻ — Đang mở PR `#11`):** Hoàn thiện kế hoạch tổng thể + Scope List 22 hạng mục, nâng cấp đồng bộ [docs/requirements/SRS.md](../requirements/SRS.md) lên **`v2.2`**, thiết lập 5 Epics & 3 Sprint trên Jira, và bàn giao tiếp phần Tiêu chí nghiệm thu (Mục 5 `[TODO]`) sang thẻ **`ODOO-41`** cho Trần Nhật Tân.
+- **GĐ 2 — `ODOO-9..16`, `ODOO-18..22` (13 thẻ — Done; trên Jira không có mã `ODOO-17`):** Hoàn thiện bộ tài liệu thiết kế trên `develop`, kiểm tra tương thích Odoo 19 (`ODOO-19-compat-check.md`), cài sạch 4 skeleton `cdpy_*`, dựng 7/7 sơ đồ/ảnh SRS, chốt Kế hoạch tổng thể + Scope List 22 hạng mục (`SRS.md` `v2.2`), thiết lập 5 Epics & 3 Sprint trên Jira, và hoàn tất Mục 5 Tiêu chí nghiệm thu tại thẻ **`ODOO-41` (`Done`)**.
 
 ### 4.2. Kế hoạch 3 Sprint triển khai (`GĐ 3–5` | `17/12/2026 – 13/01/2027`)
 
 | Sprint | Thời gian | Quỹ giờ | Effort giao | Story Points | Mục tiêu Sprint & Kết quả Demo cuối Sprint |
 | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Sprint 1** | `17/12 – 30/12/2026` *(2 tuần)* | `80h` | `54h` | `25 SP` | Hoàn thiện `cdpy_core_ai` (Gemini API + Rate Limit), `cdpy_event_workflow` (`G1–G5`, Chatter), chatbot `/event` (`FR-04`), bộ dữ liệu `[DEMO]` & chốt Tiêu chí nghiệm thu (`ODOO-41`). **Demo:** `ai_client` + Rate Limit, cổng `G1–G5`, AI Chatter (`UC-02`), chatbot trả lời ORM thật. |
-| **Sprint 2** | `31/12/2026 – 06/01/2027` *(1 tuần)* | `40h` | `38h` | `18 SP` | Hoàn thiện Human Handover (`FR-05`), `cdpy_crm_automation` (`FR-06..08`: Lead dùng `phone`, cảm xúc `☹️`, nháp khuyến mãi có duyệt) & test tích hợp. **Demo (Milestone M3 — MVP):** Chạy thông suốt 3 luồng cốt lõi `UC-01`, `UC-02`, `UC-03`. |
+| **Sprint 1** *(Active)* | `17/12 – 30/12/2026` *(2 tuần)* | `80h` | `52h` | `25 SP` | Hoàn thiện lõi `cdpy_core_ai` (Google Gemini API duy nhất + Rate Limit + `cdpy.ai.log`), `cdpy_event_workflow` (`G1–G5`, Chatter), chatbot `/event` (`FR-04`), dữ liệu `[DEMO]` & đã chốt Tiêu chí nghiệm thu (`ODOO-41` Done). **Demo:** `ai_client` + Rate Limit, cổng `G1–G5`, AI Chatter (`UC-02`), chatbot trả lời ORM thật. |
+| **Sprint 2** | `31/12/2026 – 06/01/2027` *(1 tuần)* | `40h` | `34h` | `16 SP` | Hoàn thiện Human Handover (`FR-05`), `cdpy_crm_automation` (`FR-06..08`: Lead dùng `phone`, cảm xúc `☹️` ở `ODOO-42`, nháp khuyến mãi có duyệt ở `ODOO-35`) & test tích hợp chéo. **Demo (Milestone M3 — MVP):** Chạy thông suốt 3 luồng cốt lõi `UC-01`, `UC-02`, `UC-03`. |
 | **Sprint 3** | `07/01 – 13/01/2027` *(1 tuần)* | `40h` | `36h` | `16 SP` | Test Prompt Injection/Fallback, rà soát RBAC 3 lớp, cài sạch Docker Odoo 19 từ đầu (`0 ERROR`), hoàn thiện tài liệu & Slide/Video Demo. **Demo (Milestone M5 — Final Delivery):** Nghiệm thu & bảo vệ cuối kỳ. |
 
-### 4.3. Chi tiết 14 đầu việc triển khai (`ODOO-28..ODOO-41`)
+### 4.3. Chi tiết 15 đầu việc triển khai (`ODOO-28..ODOO-42` — Chia đều 2 thẻ code `FR`/thành viên)
 
-| Mã Jira | Sprint | Module / Epic | Đầu việc chính | Phụ trách | Giờ | SP | Bắt đầu | Hạn xong |
+| Mã Jira | Sprint | Module / Epic | Đầu việc chính *(kèm Unit Test từng `FR`)* | Phụ trách | Giờ | SP | Bắt đầu | Hạn xong |
 | :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
-| `ODOO-28` | Sprint 1 | `cdpy_core_ai` (`ODOO-23`) | `[FR-01]` Xây dựng AI Client (Google Gemini API) & Rate Limit | Trần Đình Tình | `10h` | `5` | `17/12/2026` | `23/12/2026` |
-| `ODOO-29` | Sprint 1 | `cdpy_event_workflow` (`ODOO-24`) | `[FR-02]` Vòng đời 6 giai đoạn, Cổng `G1–G5` & Nhánh Hủy | Trần Đình Tình | `10h` | `5` | `24/12/2026` | `30/12/2026` |
-| `ODOO-30` | Sprint 1 | `cdpy_event_workflow` (`ODOO-24`) | `[FR-03]` Trợ lý AI nội bộ trong Chatter & Dashboard BTC | Nguyễn Văn Hiếu | `10h` | `5` | `20/12/2026` | `28/12/2026` |
-| `ODOO-31` | Sprint 1 | `cdpy_ai_livechat` (`ODOO-25`) | `[FR-04]` Chatbot hỏi đáp công khai trên trang `/event` | Châu Tuấn Kiệt | `12h` | `5` | `22/12/2026` | `30/12/2026` |
-| `ODOO-32` | Sprint 1 | `QA & Release` (`ODOO-27`) | `[QA]` Bộ dữ liệu `[DEMO]` & kịch bản `TC-CORE/EW/LC/CRM` + Mock Gemini | Trần Nhật Tân | `10h` | `3` | `18/12/2026` | `28/12/2026` |
-| `ODOO-41` | Sprint 1 | `QA & Release` (`ODOO-27`) | `[QA]` Bổ sung Mục 5 (Tiêu chí nghiệm thu) vào Kế hoạch tổng thể | Trần Nhật Tân | `2h` | `2` | `16/12/2026` | `18/12/2026` |
-| `ODOO-33` | Sprint 2 | `cdpy_ai_livechat` (`ODOO-25`) | `[FR-05]` Cơ chế Human Handover & Fallback an toàn | Châu Tuấn Kiệt | `8h` | `3` | `31/12/2026` | `04/01/2027` |
-| `ODOO-34` | Sprint 2 | `cdpy_crm_automation` (`ODOO-26`) | `[FR-06]` Trích xuất & tạo `crm.lead` tự động *(chỉ dùng `phone`)* | Nguyễn Văn Hiếu | `10h` | `5` | `31/12/2026` | `05/01/2027` |
-| `ODOO-35` | Sprint 2 | `cdpy_crm_automation` (`ODOO-26`) | `[FR-07, FR-08]` Cảm xúc `☹️` (`cdpy_sentiment_label`, `cdpy_ai_chat_summary`) & Nháp khuyến mãi có duyệt | Trần Đình Tình | `10h` | `5` | `31/12/2026` | `05/01/2027` |
-| `ODOO-36` | Sprint 2 | `QA & Release` (`ODOO-27`) | `[QA]` Kiểm thử tích hợp & bẫy nghiệp vụ (`BR-01..05`, `TC-CORE/EW/LC/CRM`) | Trần Nhật Tân | `10h` | `5` | `02/01/2027` | `06/01/2027` |
-| `ODOO-37` | Sprint 3 | `QA & Release` (`ODOO-27`) | `[SEC]` Kiểm thử Prompt Injection, Timeout/429/5xx & Fix bug | Trần Đình Tình | `8h` | `5` | `07/01/2027` | `10/01/2027` |
+| `ODOO-28` | Sprint 1 | `cdpy_core_ai` (`ODOO-23`) | `[FR-01]` Xây dựng AI Client (Google Gemini API) & Rate Limit *(+ unit test `TC-CORE-01..07`)* | Trần Đình Tình | `10h` | `5` | `17/12/2026` | `23/12/2026` |
+| `ODOO-29` | Sprint 1 | `cdpy_event_workflow` (`ODOO-24`) | `[FR-02]` Vòng đời 6 giai đoạn, Cổng `G1–G5`, Nhánh Hủy & `cdpy.event.incident` *(+ `TC-EW-01..05`)* | Trần Nhật Tân | `10h` | `5` | `17/12/2026` | `28/12/2026` |
+| `ODOO-30` | Sprint 1 | `cdpy_event_workflow` (`ODOO-24`) | `[FR-03]` Trợ lý AI nội bộ trong Chatter & Dashboard BTC *(+ `TC-EW-06..07`)* | Nguyễn Văn Hiếu | `10h` | `5` | `20/12/2026` | `28/12/2026` |
+| `ODOO-31` | Sprint 1 | `cdpy_ai_livechat` (`ODOO-25`) | `[FR-04]` Chatbot hỏi đáp công khai trên trang `/event` *(+ `TC-LC-01..04`)* | Châu Tuấn Kiệt | `12h` | `5` | `22/12/2026` | `30/12/2026` |
+| `ODOO-32` | Sprint 1 | `QA & Release` (`ODOO-27`) | `[QA]` Bộ dữ liệu `[DEMO]` & kịch bản `TC-CORE/EW/LC/CRM` + Mock Gemini | Trần Đình Tình | `8h` | `3` | `24/12/2026` | `30/12/2026` |
+| `ODOO-41` | Sprint 1 | `QA & Release` (`ODOO-27`) | `[QA]` Bổ sung Mục 5 (Tiêu chí nghiệm thu) vào Kế hoạch tổng thể *(Done)* | Trần Nhật Tân | `2h` | `2` | `16/12/2026` | `18/12/2026` |
+| `ODOO-33` | Sprint 2 | `cdpy_ai_livechat` (`ODOO-25`) | `[FR-05]` Cơ chế Human Handover & Fallback an toàn *(+ `TC-LC-05..06`)* | Châu Tuấn Kiệt | `8h` | `3` | `31/12/2026` | `04/01/2027` |
+| `ODOO-34` | Sprint 2 | `cdpy_crm_automation` (`ODOO-26`) | `[FR-06]` Trích xuất & tạo `crm.lead` tự động *(chỉ dùng `phone`, + `TC-CRM-01..03`)* | Nguyễn Văn Hiếu | `10h` | `5` | `31/12/2026` | `05/01/2027` |
+| `ODOO-35` | Sprint 2 | `cdpy_crm_automation` (`ODOO-26`) | `[FR-08]` Soạn nháp tin nhắn khuyến mãi (`cdpy.crm.promo.draft`) có duyệt *(+ `TC-CRM-04..06`)* | Trần Đình Tình | `6h` | `3` | `31/12/2026` | `05/01/2027` |
+| `ODOO-42` | Sprint 2 | `cdpy_crm_automation` (`ODOO-26`) | `[FR-07]` Cảm xúc `☹️` (`cdpy_sentiment_label`) & Tóm tắt hội thoại (`cdpy_ai_chat_summary`) | Trần Nhật Tân | `6h` | `3` | `31/12/2026` | `04/01/2027` |
+| `ODOO-36` | Sprint 2 | `QA & Release` (`ODOO-27`) | `[QA]` Kiểm thử tích hợp 3 luồng & bẫy nghiệp vụ (`BR-01..05`, `TC-CORE/EW/LC/CRM`) | Trần Nhật Tân | `4h` | `2` | `04/01/2027` | `06/01/2027` |
+| `ODOO-37` | Sprint 3 | `QA & Release` (`ODOO-27`) | `[SEC]` Kiểm thử Prompt Injection, Timeout/`429`/`5xx` & Fix bug | Trần Đình Tình | `8h` | `5` | `07/01/2027` | `10/01/2027` |
 | `ODOO-38` | Sprint 3 | `QA & Release` (`ODOO-27`) | `[REL]` Rà soát RBAC 3 lớp, tối ưu ORM & Test cài sạch Docker | Nguyễn Văn Hiếu | `10h` | `3` | `07/01/2027` | `11/01/2027` |
-| `ODOO-39` | Sprint 3 | `QA & Release` (`ODOO-27`) | `[DOC]` Hoàn thiện `user-guide.md`, Báo cáo test cuối kỳ & RTM | Trần Nhật Tân | `8h` | `3` | `07/01/2027` | `11/01/2027` |
+| `ODOO-39` | Sprint 3 | `QA & Release` (`ODOO-27`) | `[DOC]` Hoàn thiện `user-guide.md`, Báo cáo test cuối kỳ & đối chiếu RTM | Trần Nhật Tân | `8h` | `3` | `07/01/2027` | `11/01/2027` |
 | `ODOO-40` | Sprint 3 | `QA & Release` (`ODOO-27`) | `[DEMO]` Slide bảo vệ, Video Demo dự phòng & Tổng duyệt | Châu Tuấn Kiệt | `10h` | `5` | `07/01/2027` | `12/01/2027` |
 
 ---
@@ -145,7 +145,7 @@ Mọi tính năng mở rộng & thiết kế mới đều bắt buộc tuân th�
   - [ ] Bộ dữ liệu giả lập `[DEMO]` (`ODOO-32`) nạp sạch trên DB PostgreSQL 16 (có sự kiện công khai, sự kiện nháp, hạng vé `event_product`, người đăng ký giả lập).
   - [ ] Demo cuối Sprint 1 chạy thành công trên Docker Odoo 19: `cdpy.ai.client` + Rate Limit, khóa cổng `G1–G5` + Wizard hủy, AI Chatter BTC (`UC-02`), Chatbot `/event` trả lời ORM thật.
 - **Đóng Sprint 2 / Milestone M3 — MVP (`06/01/2027`):**
-  - [ ] Hoàn tất và merge vào `develop` đủ 4 thẻ `ODOO-33`, `ODOO-34`, `ODOO-35`, `ODOO-36`.
+  - [ ] Hoàn tất và merge vào `develop` đủ 5 thẻ `ODOO-33`, `ODOO-34`, `ODOO-35`, `ODOO-36`, `ODOO-42`.
   - [ ] Pass **26/26 Test Case chuẩn** trong [test-plan.md](../testing/test-plan.md) (`TC-CORE-01..07`, `TC-EW-01..07`, `TC-LC-01..06`, `TC-CRM-01..06`) và kiểm thử tích hợp chéo Live Chat → CRM Lead (`phone`) → Cảm xúc `☹️` → Promo Draft.
   - [ ] Xác nhận `0` lỗi **Critical / High** còn mở liên quan đến `BR-01..BR-05`; các lỗi Medium/Low (nếu có) đã ghi nhận đầy đủ trong [known-issues.md](../known-issues/known-issues.md).
   - [ ] Demo **Milestone M3 — MVP** chạy thông suốt cả 3 luồng cốt lõi `UC-01`, `UC-02`, `UC-03` kèm cập nhật kết quả kiểm thử sơ bộ vào [test-report.md](../testing/test-report.md).
@@ -162,3 +162,4 @@ Mọi tính năng mở rộng & thiết kế mới đều bắt buộc tuân th�
 - `2026-12-16 (ODOO-22)`: Châu Tuấn Kiệt khởi tạo Kế hoạch tổng thể dự án, Scope List 22 hạng mục (tách rõ 7 Kế thừa Odoo Core / 6 Mở rộng / 6 Thiết kế mới / 3 Out of Scope), lộ trình 3 Sprint (`128h` / `59 SP` gồm `ODOO-28..41`) và để sẵn Mục 5 cho Trần Nhật Tân bổ sung Tiêu chí nghiệm thu ở `ODOO-41`.
 - `2026-12-16 (ODOO-22 — Fix review PR #11 & Sync SRS v2.2)`: Đồng bộ 100% với `docs/requirements/SRS.md` (`v2.2`), `docs/testing/test-plan.md` (`TC-CORE-01..07`, `TC-EW-01..07`, `TC-LC-01..06`, `TC-CRM-01..06`), `docs/architecture/database-schema.md` (`cdpy_ai_brief_summary`, `cdpy_ai_chat_summary`, `cdpy_ai_conversation_summary`, `cdpy_sentiment_label`), bộ mã `NFR-01..07`, `AI_API_KEY`, bảo toàn `cdpy.ai.log` (`TC-CORE-07`), và chuẩn hóa chính xác số đếm thẻ GĐ 1–2 (`20/21` Done + `ODOO-22` đang review PR `#11`, không tồn tại `ODOO-17`).
 - `2026-12-16 (ODOO-41)`: Trần Nhật Tân hoàn thiện đầy đủ Mục 5 — Tiêu chí nghiệm thu (`5.1` Given–When–Then & Pass/Fail cho `FR-01..08` khớp 26 TC chuẩn `test-plan.md`, `5.2` kịch bản bẫy & ngưỡng đo cho `BR-01..05` và `NFR-01..07`, `5.3` Definition of Done cho Sprint 1–3) và cập nhật xác nhận duyệt M2 trong `docs/requirements/SRS.md`.
+- `2026-12-17 (Cân bằng phân công Sprint 1–3)`: Chốt phân công đều **8 `FR` = 2 thẻ code/thành viên** (`ODOO-29` chuyển sang Trần Nhật Tân; tách `FR-07` sang thẻ mới `ODOO-42` cho Tân, `ODOO-35` giữ `FR-08` cho Trần Đình Tình; gán `ODOO-32` cho Tình; tổng `122h` / `57 SP` across 15 đầu việc `ODOO-28..42`, `21/21` thẻ GĐ 1–2 đã `Done`).
