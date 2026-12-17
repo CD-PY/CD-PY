@@ -1,7 +1,7 @@
 # TÀI LIỆU ĐẶC TẢ YÊU CẦU PHẦN MỀM (SRS)
 ## Hệ Thống Quản Lý Sự Kiện & CRM Tích Hợp AI Chatbot Trên Odoo 19 Community
 
-- **Mã dự án (Jira Key):** `ODOO` · **Thẻ nhiệm vụ:** `ODOO-13`, `ODOO-19..22` *(GĐ 1–2: 20/21 Done + `ODOO-22` đang review PR `#11`, không có `ODOO-17`)* · **Triển khai Sprint 1–3:** Epics `ODOO-23..27`, Tasks `ODOO-28..41`
+- **Mã dự án (Jira Key):** `ODOO` · **Thẻ nhiệm vụ:** `ODOO-13`, `ODOO-19..22` *(GĐ 1–2: `21/21` Done, không có `ODOO-17`)* · **Triển khai Sprint 1–3:** Epics `ODOO-23..27`, Tasks `ODOO-28..42` *(chia đều 2 thẻ code `FR`/thành viên)*
 - **Đề tài:** Tích hợp AI Chatbot Hỗ trợ Quản lý Sự kiện & CRM trên Odoo 19 Community (`CD-PY`)
 - **Đơn vị:** Trường Cao đẳng Công nghệ Thông tin TP.HCM (ITC) × **Kiến Vua (ANTKING)**
 - **Nhóm thực hiện:** **HOW (*Horse of War*)** — Châu Tuấn Kiệt (`Leader & Delivery`), Trần Đình Tình (`Architecture`), Nguyễn Văn Hiếu (`Odoo Module, Deployment & Release`), Trần Nhật Tân (`Quality & Verification`)
@@ -37,7 +37,7 @@ Tài liệu SRS này là nguồn chuẩn duy nhất (*Single Source of Truth*) v
   4. Hỗ trợ BTC tra cứu số liệu tức thì và nhắc việc cổng `G1–G5` ngay trong Chatter của form sự kiện (`cdpy_ai_brief_summary`).
 
 ### 1.3. Phạm vi sản phẩm (`Scope List` — Chuẩn D6, 22 hạng mục)
-Bảng dưới đây xác định rõ **22 hạng mục** (`19 In Scope`: **7** Kế thừa có sẵn Odoo 19 Core · **6** Kế thừa & Mở rộng `_inherit` · **6** Thiết kế mới `Custom`; và **3 Out of Scope**), đồng bộ 100% với `SRS_KeThua_CDPY_V2.0.docx`, `CDPY_MasterPlan_Timeline_2026.xlsx`, [ODOO-22_ke-hoach-tong-the-du-an.md](../KeHoach/ODOO-22_ke-hoach-tong-the-du-an.md) và Jira (`ODOO-23..41`):
+Bảng dưới đây xác định rõ **22 hạng mục** (`19 In Scope`: **7** Kế thừa có sẵn Odoo 19 Core · **6** Kế thừa & Mở rộng `_inherit` · **6** Thiết kế mới `Custom`; và **3 Out of Scope**), đồng bộ 100% với `SRS_KeThua_CDPY_V2.0.docx`, `CDPY_MasterPlan_Timeline_2026.xlsx`, [ODOO-22_ke-hoach-tong-the-du-an.md](../KeHoach/ODOO-22_ke-hoach-tong-the-du-an.md) và Jira (`ODOO-23..42`):
 
 | STT | Functional Group | Feature | Description | Nguồn gốc | Scope | Priority | MVP (M3) |
 | :---: | :--- | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -271,7 +271,7 @@ Hệ thống AI Chatbot chỉ đạt chuẩn đưa vào sử dụng khi vượt 
 | `FR-04` | Chatbot hỏi đáp công khai `/event` gắn `cdpy_event_id` | `cdpy_ai_livechat` | `ODOO-10, 12` / `ODOO-31` | `TC-LC-01..04` | Sprint 1 — Mục tiêu M3 |
 | `FR-05` | Human Handover & Fallback an toàn (kể cả ngoài giờ) | `cdpy_ai_livechat` | `ODOO-11, 14` / `ODOO-33` | `TC-LC-05`, `TC-LC-06` | Sprint 2 — Mục tiêu M3 |
 | `FR-06` | Trích xuất & tạo `crm.lead` chống Lead rác *(chỉ dùng `phone`)* | `cdpy_crm_automation` | `ODOO-9, 10` / `ODOO-34` | `TC-CRM-01..03` | Sprint 2 — Mục tiêu M3 |
-| `FR-07` | Phân tích cảm xúc `☹️` (`cdpy_sentiment_label`, `cdpy_ai_chat_summary`) | `cdpy_crm_automation` | `ODOO-6, 14` / `ODOO-35` | `TC-CRM-02` *(+ kiểm thử cảm xúc)* | Sprint 2 — Mục tiêu M3 |
+| `FR-07` | Phân tích cảm xúc `☹️` (`cdpy_sentiment_label`, `cdpy_ai_chat_summary`) | `cdpy_crm_automation` | `ODOO-6, 14` / `ODOO-42` | `TC-CRM-02` *(+ kiểm thử cảm xúc)* | Sprint 2 — Mục tiêu M3 |
 | `FR-08` | Soạn nháp khuyến mãi (`cdpy.crm.promo.draft`) có người duyệt | `cdpy_crm_automation` | `ODOO-12, 14` / `ODOO-35` | `TC-CRM-04..06` | Sprint 2 — Mục tiêu M3 |
 | `NFR-01` | Hiệu năng form (`< 2s`), batch ORM & Timeout Gemini `≤ 15s` | Core / All Modules | `ODOO-28, ODOO-38` | `TC-CORE-04`, `TC-EW-07`, Benchmark | Sprint 1–3 — Mục tiêu M4 |
 | `NFR-02` | Rate Limit (`≤ 10 req/phiên/phút`) & Tải đồng thời (`≥ 20` phiên) | `cdpy_core_ai` / `cdpy_ai_livechat` | `ODOO-28, ODOO-37` | `TC-CORE-03`, `TC-LC-06`, Load Test | Sprint 1–3 — Mục tiêu M4 |
