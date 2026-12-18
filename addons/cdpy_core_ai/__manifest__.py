@@ -7,7 +7,7 @@
     "description": "Shared Gemini client, per-session quota, and sanitized audit.",
     "license": "LGPL-3",
     "depends": ["base", "mail"],
-    "external_dependencies": {"python": ["requests", "jsonschema"]},
+    "external_dependencies": {"python": ["requests"]},
     "data": [
         "security/ai_security.xml",
         "security/ir.model.access.csv",

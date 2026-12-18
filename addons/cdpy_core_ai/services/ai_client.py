@@ -7,18 +7,19 @@ from pathlib import Path
 from time import monotonic
 from uuid import uuid4
 
-from jsonschema import Draft7Validator
 from psycopg2 import DatabaseError
 
 from .ai_provider import ProviderError, generate_content
+from .schema_validation import check_schema, valid
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 FALLBACK = "Trợ lý đang không thể phản hồi. Vui lòng liên hệ nhân viên hỗ trợ."
 _SCHEMAS = json.loads(Path(__file__).with_name("schemas.json").read_text(encoding="utf-8"))
-_VALIDATORS = {name: Draft7Validator(schema) for name, schema in _SCHEMAS.items()}
+for _schema in _SCHEMAS.values():
+    check_schema(_schema)
 _ROUTES = {
     "ai_livechat": ("public_visitor", {"LiveChatAIOutput"}),
-    "event_workflow": ("internal_btc", {"BTCAssistantOutput"}),
+    "event_workflow": ("internal_btc", {"BTCAssistantOutput", "BTCChatterOutput"}),
     "crm_automation": ("internal_crm", {
         "LeadQualificationOutput", "ChatSentimentOutput", "PromoDraftOutput",
     }),
@@ -72,6 +73,7 @@ def _request_body(payload, max_tokens):
         "orm_context": payload["orm_context"],
         "conversation_history": payload.get("conversation_history", []),
         "user_message": payload["user_message"],
+        "untrusted_context": payload.get("untrusted_context", {}),
     }, ensure_ascii=False, allow_nan=False)
     if len(data.encode("utf-8")) > 48 * 1024:
         raise ValueError("input exceeds payload budget")
@@ -98,7 +100,7 @@ def _parse_result(raw, schema_name):
         parts = candidate["content"]["parts"]
         output = json.loads("".join(p["text"] for p in parts if not p.get("thought")),
                             object_pairs_hook=_strict_object, parse_constant=_reject_constant)
-        if not _VALIDATORS[schema_name].is_valid(output):
+        if not valid(output, _SCHEMAS[schema_name]):
             raise ValueError("invalid output schema")
         usage = raw.get("usageMetadata") or {}
         tokens = {}
@@ -116,7 +118,7 @@ class AIClient:
     def __init__(self, env):
         self.env = env
 
-    def generate_structured(self, request_payload, *, session_key=None):
+    def generate_structured(self, request_payload, *, session_key=None, timeout_sec=None, max_tokens=None):
         """session_key is a trusted backend channel identifier, never visitor input."""
         start = monotonic()
         payload = request_payload if isinstance(request_payload, dict) else {}
@@ -142,7 +144,7 @@ class AIClient:
             result.update(status=status, error_code=f"CDPY_AI_{suffix}")
 
         try:
-            if not _VALIDATORS["CDPYAIClientRequest"].is_valid(payload):
+            if not valid(payload, _SCHEMAS["CDPYAIClientRequest"]):
                 raise ProviderError("INVALID_REQUEST")
             scope, allowed = _ROUTES[feature]
             if payload["actor_scope"] != scope or payload["response_schema_name"] not in allowed:
@@ -172,7 +174,9 @@ class AIClient:
                 raise ProviderError("BAD_REQUEST")
             model = selected
             budget = _bounded_int(setting("AI_TIMEOUT_SECONDS"), 15, 15)
-            max_tokens = _bounded_int(setting("AI_MAX_TOKENS"), 1024, 8192)
+            configured_tokens = _bounded_int(setting("AI_MAX_TOKENS"), 1024, 8192)
+            budget = min(budget, timeout_sec) if timeout_sec is not None else budget
+            max_tokens = min(configured_tokens, max_tokens) if max_tokens is not None else configured_tokens
             quota = _bounded_int(config.get_param("cdpy_core_ai.session_requests_per_minute"), 6, 10)
             try:
                 body = _request_body(payload, max_tokens)

@@ -48,3 +48,10 @@ FR-01, BR-05. Tạo một điểm gọi Gemini dùng chung trong Odoo; không x�
 ### Kết quả kiểm tra 18/12
 - Compile Python và parse 7 XML: đạt. Trên Odoo 19 Community + PostgreSQL 16.16 chạy trực tiếp, cài mới và nâng cấp đều đạt 18/18 (gồm TC-CORE-01..07 và 2 test UI/quyền mới); không có ERROR/CRITICAL ở hai lượt này.
 - Kiểm tra riêng TC-CORE-07 trên DB cô lập: Admin gọi xóa nhận thông báo chặn và bản ghi còn nguyên. Không gọi Gemini thật. Chưa có log Docker: môi trường kiểm thử không khởi động được Docker daemon.
+
+### 18/12/2026 — PR #20: đồng bộ contract dùng chung (vùng đỏ: models)
+- Thêm AbstractModel `cdpy.ai.client` cho Python nội bộ; không mở RPC, không thêm quyền hoặc bảng, không đổi cơ chế quota/audit hay quyền ORM của module gọi.
+- Chuyển AIRequest sang client hiện hữu theo bảng ánh xạ task/schema cố định. Hỗ trợ cấu trúc `summary/suggested_actions` của PR #19; không dùng schema tùy ý để nới ràng buộc, đặc biệt không bỏ khóa gửi tự động. Public Live Chat phải truyền khóa phiên do backend xác thực.
+- Thay phụ thuộc `jsonschema` bằng kiểm tra cục bộ bằng thư viện chuẩn cho tập từ khóa dự án dùng; giữ chế độ lỗi an toàn và không thêm dependency cho Compose chuẩn.
+- Hồi quy: contract Python từ PR #19, RPC bị chặn, scope public/phiên, schema sai, cấu hình/log, TC-CORE-01..07 và cài/nâng cấp trên Odoo 19 DB sạch; ghi riêng kết quả native và Docker.
+- Docker Hub `odoo:19.0` (Linux amd64, manifest `sha256:739e150d5208139b300cd43133fd7b8520a2d6a8adbe80bc56383422cbfc3f52`): inventory dpkg của Odoo 19.0.20261215 có `python3-requests`, không có `python3-jsonschema`. Đây là kiểm tra image, không thay cho log chạy test trong container.

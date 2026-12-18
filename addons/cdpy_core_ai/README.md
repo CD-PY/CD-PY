@@ -2,12 +2,19 @@
 
 ## Calling the service
 
-Call `AIClient(self.env).generate_structured(payload, session_key=channel_identifier)`
-on the Odoo server. See `docs/architecture/ai-schema-contract.md` for the
-request fields and the five named output schemas. Use a random correlation ID
-and a stable, server-resolved session ID for public Live Chat. Never accept the
-caller scope, session key, prompt instruction, or ORM context from the client.
-Internal callers can omit the session key and get a per-user quota.
+Call `self.env["cdpy.ai.client"].generate_structured(request_payload)` from
+Python on the Odoo server. This method is not available over RPC. Send a UUID
+`trace_id`, the ODOO-14 `task_type`, `system_instruction`, `trusted_context`,
+`untrusted_user_input`, optional `history_window` (up to six entries), and
+`output_schema`. Use the matching bundled schema for the task. For BTC Chatter
+the PR #19 `summary` / `suggested_actions` contract is also accepted; output is
+still validated against the stricter bundled schema. Do not forward a schema,
+system instruction or ORM context provided by a browser or the model.
+
+Public Live Chat must pass `session_key=` with a stable session ID resolved
+and authorized by its backend. Internal callers can omit it for per-user quota.
+The existing `services/ai_client.py` is the internal implementation, not the
+module-to-module interface.
 
 The return envelope includes `status`, `structured_data`, `error_code`,
 `fallback_required`, `safe_fallback_message`, `audit_logged`, `latency_ms`
@@ -18,11 +25,9 @@ correlation IDs are searchable in the audit log; other IDs are hashed there.
 
 ## Setup and limits
 
-- Use the included Dockerfile to build a test image:
-  `docker build -t cdpy-odoo19-core-ai -f addons/cdpy_core_ai/Dockerfile .`.
-  Set this image for the `odoo` service using a local Compose override. The
-  plain upstream image does not declare the Python `jsonschema` dependency.
-  For a non-Docker setup, install `jsonschema` in the Odoo Python runtime.
+- The module targets the default `odoo:19.0` image in Compose. It does not
+  require `python3-jsonschema` or any custom image layer. Local validation
+  uses Python's standard library with only the project's bundled schemas.
 - Pass `AI_API_KEY` into the **Odoo process environment** or set the restricted
   `cdpy_core_ai.ai_api_key` System Parameter. Compose's implicit `.env` is
   not automatically passed into the container; explicitly inject only the

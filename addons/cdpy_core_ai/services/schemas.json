@@ -84,8 +84,12 @@
           "BTCAssistantOutput",
           "LeadQualificationOutput",
           "ChatSentimentOutput",
-          "PromoDraftOutput"
+          "PromoDraftOutput",
+          "BTCChatterOutput"
         ]
+      },
+      "untrusted_context": {
+        "type": "object"
       }
     },
     "additionalProperties": false
@@ -400,6 +404,29 @@
       "auto_send_allowed": {
         "type": "boolean",
         "const": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "BTCChatterOutput": {
+    "type": "object",
+    "required": [
+      "summary",
+      "suggested_actions"
+    ],
+    "properties": {
+      "summary": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2500
+      },
+      "suggested_actions": {
+        "type": "array",
+        "maxItems": 10,
+        "items": {
+          "type": "string",
+          "maxLength": 250
+        }
       }
     },
     "additionalProperties": false
