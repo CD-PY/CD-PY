@@ -5,7 +5,7 @@
     "summary": "6-stage event workflow, G1-G5 gates, dashboard and BTC Chatter assistant",
     "author": "CD-PY Group HOW",
     "license": "LGPL-3",
-    "depends": ["cdpy_core_ai", "event", "website_event", "event_sale"],
+    "depends": ["cdpy_core_ai", "event", "website_event", "mail"],
     "data": [
         "security/ir.model.access.csv",
         "views/event_btc_assistant_views.xml",
