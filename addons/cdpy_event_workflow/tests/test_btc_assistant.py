@@ -1,0 +1,187 @@
+from unittest.mock import MagicMock, patch
+
+from odoo.exceptions import AccessError
+from odoo.tests.common import TransactionCase, tagged
+
+
+@tagged("post_install", "-at_install", "cdpy_event_workflow")
+class TestCdpyBtcAssistant(TransactionCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.event_user = cls.env["res.users"].create(
+            {
+                "name": "BTC Event User (Test)",
+                "login": "cdpy_btc_event_user_test",
+                "email": "btc.user@example.com",
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            cls.env.ref("base.group_user").id,
+                            cls.env.ref("event.group_event_user").id,
+                        ],
+                    )
+                ],
+            }
+        )
+        cls.basic_user = cls.env["res.users"].create(
+            {
+                "name": "Non-Event User (Test)",
+                "login": "cdpy_non_event_user_test",
+                "email": "basic.user@example.com",
+                "group_ids": [(6, 0, [cls.env.ref("base.group_user").id])],
+            }
+        )
+        cls.event_a = cls.env["event.event"].create(
+            {
+                "name": "[TEST] Hoi thao BTC A",
+                "date_begin": "2026-12-25 02:00:00",
+                "date_end": "2026-12-25 09:00:00",
+                "seats_limited": True,
+                "seats_max": 50,
+            }
+        )
+        cls.event_b = cls.env["event.event"].create(
+            {
+                "name": "[TEST] Hoi thao BTC B",
+                "date_begin": "2026-12-26 02:00:00",
+                "date_end": "2026-12-26 09:00:00",
+                "seats_limited": True,
+                "seats_max": 20,
+            }
+        )
+        cls.ticket_a = cls.env["event.event.ticket"].create(
+            {
+                "name": "Standard Test",
+                "event_id": cls.event_a.id,
+                "seats_max": 50,
+            }
+        )
+        # 2 open + 1 done registrations on event_a
+        cls.reg_open_1 = cls.env["event.registration"].create(
+            {
+                "name": "Attendee 1",
+                "email": "a1@example.com",
+                "event_id": cls.event_a.id,
+                "event_ticket_id": cls.ticket_a.id,
+                "state": "open",
+            }
+        )
+        cls.reg_open_2 = cls.env["event.registration"].create(
+            {
+                "name": "Attendee 2",
+                "email": "a2@example.com",
+                "event_id": cls.event_a.id,
+                "event_ticket_id": cls.ticket_a.id,
+                "state": "open",
+            }
+        )
+        cls.reg_done = cls.env["event.registration"].create(
+            {
+                "name": "Attendee 3",
+                "email": "a3@example.com",
+                "event_id": cls.event_a.id,
+                "event_ticket_id": cls.ticket_a.id,
+                "state": "done",
+            }
+        )
+
+    def test_01_batch_orm_context_and_fallback_tc_ew_07(self):
+        """AC-03.1 & TC-EW-07: Batch _read_group returns exact DB counts & safe ORM fallback."""
+        events = (self.event_a | self.event_b).with_user(self.event_user)
+        contexts = events.build_btc_event_context()
+
+        ctx_a = contexts[self.event_a.id]
+        self.assertEqual(ctx_a["seats_max"], 50)
+        self.assertEqual(ctx_a["seats_reserved"], 2)
+        self.assertEqual(ctx_a["seats_used"], 1)
+        self.assertEqual(ctx_a["seats_available"], 47)
+        self.assertEqual(ctx_a["registrations_by_state"]["open"], 2)
+        self.assertEqual(ctx_a["registrations_by_state"]["done"], 1)
+        self.assertTrue(ctx_a["as_of_utc"])
+
+        ctx_b = contexts[self.event_b.id]
+        self.assertEqual(ctx_b["seats_available"], 20)
+        self.assertEqual(ctx_b["registrations_by_state"]["done"], 0)
+
+        # Fallback path when cdpy.ai.client is unavailable
+        before_published = self.event_a.website_published
+        before_stage = self.event_a.stage_id.id
+        before_msg_count = len(self.event_a.message_ids)
+
+        with patch.object(type(self.event_a), "_get_ai_client", return_value=None):
+            res = self.event_a.with_user(self.event_user).action_ask_btc_assistant(
+                question="Con bao nhieu ve va ai da check-in?"
+            )
+
+        self.assertTrue(res[self.event_a.id]["fallback"])
+        self.assertIn("47", self.event_a.cdpy_ai_brief_summary)
+        self.assertIn("1", self.event_a.cdpy_ai_brief_summary)
+        self.assertGreater(len(self.event_a.message_ids), before_msg_count)
+        # BR-04: Must not mutate sensitive state
+        self.assertEqual(self.event_a.website_published, before_published)
+        self.assertEqual(self.event_a.stage_id.id, before_stage)
+        self.assertEqual(self.reg_open_1.state, "open")
+
+    def test_02_mocked_ai_client_success_and_error_fallback(self):
+        """TC-EW-07: Uses cdpy.ai.client.generate_structured when available and falls back on error."""
+        mock_client = MagicMock()
+        mock_client.generate_structured.return_value = {
+            "status": "success",
+            "fallback_required": False,
+            "structured_data": {
+                "summary": "Su kien A con 47 ve trong va 1 nguoi da check-in.",
+                "suggested_actions": ["Nhac truong ban duyet cong G3"],
+            },
+        }
+        with patch.object(type(self.event_a), "_get_ai_client", return_value=mock_client):
+            res = self.event_a.with_user(self.event_user).action_ask_btc_assistant(
+                question="Tom tat nhanh tien do"
+            )
+
+        self.assertFalse(res[self.event_a.id]["fallback"])
+        self.assertIn("Su kien A con 47 ve trong", self.event_a.cdpy_ai_brief_summary)
+        self.assertIn("Nhac truong ban duyet cong G3", self.event_a.cdpy_ai_brief_summary)
+        mock_client.generate_structured.assert_called_once()
+        payload = mock_client.generate_structured.call_args[0][0]
+        self.assertEqual(payload["task_type"], "organizer_chatter_qa")
+        self.assertEqual(payload["trusted_context"]["seats_available"], 47)
+
+        # Error fallback when Gemini returns timeout / fallback_required=True
+        mock_client.generate_structured.return_value = {
+            "status": "timeout",
+            "fallback_required": True,
+            "structured_data": {},
+        }
+        with patch.object(type(self.event_a), "_get_ai_client", return_value=mock_client):
+            res_err = self.event_a.with_user(self.event_user).action_ask_btc_assistant(
+                question="Kiem tra lai"
+            )
+        self.assertTrue(res_err[self.event_a.id]["fallback"])
+        self.assertEqual(res_err[self.event_a.id]["fallback_reason"], "timeout")
+
+    def test_03_rbac_blocks_unauthorized_user(self):
+        """BR-03 & RBAC: Users without event.group_event_user cannot invoke BTC assistant."""
+        with self.assertRaises(AccessError):
+            self.event_a.with_user(self.basic_user).build_btc_event_context()
+        with self.assertRaises(AccessError):
+            self.event_a.with_user(self.basic_user).action_ask_btc_assistant()
+
+    def test_04_wizard_submit_question(self):
+        """Wizard submits BTC question and updates event brief summary."""
+        wiz = (
+            self.env["cdpy.btc.assistant.wizard"]
+            .with_user(self.event_user)
+            .create(
+                {
+                    "event_id": self.event_a.id,
+                    "question": "Bao cao nhanh so ve con lai",
+                }
+            )
+        )
+        with patch.object(type(self.event_a), "_get_ai_client", return_value=None):
+            action = wiz.action_submit_question()
+        self.assertEqual(action["type"], "ir.actions.act_window_close")
+        self.assertIn("Bao cao nhanh so ve con lai", self.event_a.cdpy_ai_brief_summary)
