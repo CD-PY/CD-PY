@@ -1,0 +1,407 @@
+{
+  "CDPYAIClientRequest": {
+    "type": "object",
+    "required": [
+      "correlation_id",
+      "feature_module",
+      "actor_scope",
+      "system_instruction",
+      "orm_context",
+      "user_message",
+      "response_schema_name"
+    ],
+    "properties": {
+      "correlation_id": {
+        "type": "string",
+        "minLength": 12,
+        "maxLength": 64
+      },
+      "feature_module": {
+        "type": "string",
+        "enum": [
+          "ai_livechat",
+          "event_workflow",
+          "crm_automation"
+        ]
+      },
+      "actor_scope": {
+        "type": "string",
+        "enum": [
+          "public_visitor",
+          "internal_btc",
+          "internal_crm"
+        ]
+      },
+      "event_id": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 1
+      },
+      "system_instruction": {
+        "type": "string",
+        "maxLength": 3000
+      },
+      "orm_context": {
+        "type": "object",
+        "description": "Dữ liệu thật đã lọc quyền từ Odoo 19 ORM; không chứa secrets hoặc PII không cần thiết"
+      },
+      "conversation_history": {
+        "type": "array",
+        "maxItems": 10,
+        "items": {
+          "type": "object",
+          "required": [
+            "role",
+            "content"
+          ],
+          "properties": {
+            "role": {
+              "type": "string",
+              "enum": [
+                "user",
+                "assistant"
+              ]
+            },
+            "content": {
+              "type": "string",
+              "maxLength": 1500
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "user_message": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "response_schema_name": {
+        "type": "string",
+        "enum": [
+          "LiveChatAIOutput",
+          "BTCAssistantOutput",
+          "LeadQualificationOutput",
+          "ChatSentimentOutput",
+          "PromoDraftOutput"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "LiveChatAIOutput": {
+    "type": "object",
+    "required": [
+      "reply_text",
+      "detected_intent",
+      "needs_handover",
+      "cited_event_ids"
+    ],
+    "properties": {
+      "reply_text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2000
+      },
+      "detected_intent": {
+        "type": "string",
+        "enum": [
+          "event_qa",
+          "ticket_inquiry",
+          "lead_interest",
+          "ask_contact_info",
+          "complaint",
+          "human_request",
+          "out_of_scope"
+        ]
+      },
+      "needs_handover": {
+        "type": "boolean"
+      },
+      "handover_reason": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          null,
+          "customer_request",
+          "complaint",
+          "out_of_scope",
+          "insufficient_orm_data"
+        ]
+      },
+      "cited_event_ids": {
+        "type": "array",
+        "items": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "extracted_lead_candidate": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "required": [
+          "contact_name",
+          "has_clear_intent"
+        ],
+        "properties": {
+          "contact_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 150
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 30
+          },
+          "need_summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "has_clear_intent": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "additionalProperties": false
+  },
+  "BTCAssistantOutput": {
+    "type": "object",
+    "required": [
+      "answer_text",
+      "proposed_action",
+      "requires_human_confirm"
+    ],
+    "properties": {
+      "answer_text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2500
+      },
+      "missing_gate_items": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 250
+        }
+      },
+      "proposed_action": {
+        "type": "string",
+        "enum": [
+          "none",
+          "draft_event_description",
+          "draft_incident_note",
+          "warn_schedule_conflict"
+        ]
+      },
+      "draft_payload": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "suggested_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          },
+          "incident_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "incident_severity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              null,
+              "low",
+              "medium",
+              "critical"
+            ]
+          },
+          "incident_description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires_human_confirm": {
+        "type": "boolean",
+        "const": true
+      }
+    },
+    "additionalProperties": false
+  },
+  "LeadQualificationOutput": {
+    "type": "object",
+    "required": [
+      "qualified",
+      "opportunity_title",
+      "suggested_tags",
+      "priority_stars",
+      "chat_summary"
+    ],
+    "properties": {
+      "qualified": {
+        "type": "boolean"
+      },
+      "rejection_reason": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "contact_name": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 120
+      },
+      "email": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 150
+      },
+      "phone": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "maxLength": 30
+      },
+      "opportunity_title": {
+        "type": "string",
+        "maxLength": 160
+      },
+      "suggested_tags": {
+        "type": "array",
+        "maxItems": 4,
+        "items": {
+          "type": "string",
+          "enum": [
+            "Tài trợ",
+            "Vé nhóm",
+            "Thuê tổ chức",
+            "Khách VIP",
+            "Tư vấn chung"
+          ]
+        }
+      },
+      "priority_stars": {
+        "type": "string",
+        "enum": [
+          "0",
+          "1",
+          "2",
+          "3"
+        ]
+      },
+      "chat_summary": {
+        "type": "string",
+        "maxLength": 800
+      }
+    },
+    "additionalProperties": false
+  },
+  "ChatSentimentOutput": {
+    "type": "object",
+    "required": [
+      "sentiment_label",
+      "top_pain_points",
+      "repeated_questions",
+      "recommended_faq_updates"
+    ],
+    "properties": {
+      "sentiment_label": {
+        "type": "string",
+        "enum": [
+          "positive",
+          "neutral",
+          "negative"
+        ]
+      },
+      "top_pain_points": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "repeated_questions": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 200
+        }
+      },
+      "recommended_faq_updates": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "maxLength": 300
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "PromoDraftOutput": {
+    "type": "object",
+    "required": [
+      "subject",
+      "body_text",
+      "auto_send_allowed"
+    ],
+    "properties": {
+      "subject": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 200
+      },
+      "body_text": {
+        "type": "string",
+        "minLength": 20,
+        "maxLength": 2500
+      },
+      "auto_send_allowed": {
+        "type": "boolean",
+        "const": false
+      }
+    },
+    "additionalProperties": false
+  }
+}
