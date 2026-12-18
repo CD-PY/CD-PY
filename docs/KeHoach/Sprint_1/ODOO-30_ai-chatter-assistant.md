@@ -75,4 +75,5 @@ Xây dựng tính năng **Trợ lý AI nội bộ trong Chatter & Dashboard BTC 
 ## 6. Nhật ký sửa lỗi / Cập nhật (Revision)
 - `2026-12-18 (ODOO-30)`: Khởi tạo Plan Sprint 1 cho `FR-03` (`cdpy_event_workflow`), chờ duyệt trước khi viết code.
 - `2026-12-18 (ODOO-30 — Fix review PR #19)`: Bỏ `"event_sale"` khỏi `depends` trong `__manifest__.py`, chuẩn hóa thành `["cdpy_core_ai", "event", "website_event", "mail"]` theo `ODOO-14_architecture.md`; đã chạy lại `compileall` và XML check (0 lỗi), chưa chạy lại Docker `--test-tags` do Docker Desktop đang tắt.
+- `2026-12-18 (ODOO-30 — Fix review PR #19 lần 2)`: Sửa điều kiện kiểm tra `ai_client` trong `models/event_event_ai.py` từ `if ai_client and ...` sang `if ai_client is not None and hasattr(ai_client, "generate_structured"):` (do `self.env["cdpy.ai.client"]` là `AbstractModel` empty recordset nên `bool(ai_client)` luôn bằng `False`). Bổ sung kiểm tra `bool(...) == False` và `test_05_empty_recordset_ai_client_truthiness` (dùng `patch.object(type(self.env["cdpy.ai.client"]), "generate_structured", ...)` khi tích hợp cùng `cdpy_core_ai`) trong `tests/test_btc_assistant.py`.
 

@@ -128,6 +128,9 @@ class TestCdpyBtcAssistant(TransactionCase):
     def test_02_mocked_ai_client_success_and_error_fallback(self):
         """TC-EW-07: Uses cdpy.ai.client.generate_structured when available and falls back on error."""
         mock_client = MagicMock()
+        # Simulate Odoo AbstractModel empty recordset where bool(env['cdpy.ai.client']) is False
+        mock_client.__bool__.return_value = False
+        self.assertFalse(bool(mock_client))
         mock_client.generate_structured.return_value = {
             "status": "success",
             "fallback_required": False,
@@ -185,3 +188,51 @@ class TestCdpyBtcAssistant(TransactionCase):
             action = wiz.action_submit_question()
         self.assertEqual(action["type"], "ir.actions.act_window_close")
         self.assertIn("Bao cao nhanh so ve con lai", self.event_a.cdpy_ai_brief_summary)
+
+    def test_05_empty_recordset_ai_client_truthiness(self):
+        """Regression for PR #19: self.env['cdpy.ai.client'] is an empty AbstractModel recordset (bool is False)."""
+        fake_ok = {
+            "status": "success",
+            "fallback_required": False,
+            "structured_data": {
+                "summary": "Ket qua tu AbstractModel empty recordset (bool=False).",
+                "suggested_actions": ["Kiem tra danh sach check-in"],
+            },
+        }
+        if "cdpy.ai.client" in self.env:
+            ai_client = self.event_a._get_ai_client()
+            self.assertIsNotNone(ai_client)
+            self.assertFalse(bool(ai_client))
+            with patch.object(
+                type(self.env["cdpy.ai.client"]),
+                "generate_structured",
+                return_value=fake_ok,
+            ) as mocked_gen:
+                res = self.event_a.with_user(self.event_user).action_ask_btc_assistant(
+                    question="Test truc tiep cdpy.ai.client"
+                )
+            mocked_gen.assert_called_once()
+        else:
+            self.assertIsNone(self.event_a._get_ai_client())
+            empty_recordset = self.env["cdpy.btc.assistant.wizard"].browse()
+            self.assertFalse(bool(empty_recordset))
+            with (
+                patch.object(type(self.event_a), "_get_ai_client", return_value=empty_recordset),
+                patch.object(
+                    type(empty_recordset),
+                    "generate_structured",
+                    create=True,
+                    return_value=fake_ok,
+                ) as mocked_gen,
+            ):
+                res = self.event_a.with_user(self.event_user).action_ask_btc_assistant(
+                    question="Test empty recordset bool=False"
+                )
+            mocked_gen.assert_called_once()
+
+        self.assertFalse(res[self.event_a.id]["fallback"])
+        self.assertIn(
+            "Ket qua tu AbstractModel empty recordset",
+            self.event_a.cdpy_ai_brief_summary,
+        )
+

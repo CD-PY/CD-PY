@@ -211,7 +211,7 @@ class EventEventAiAssistant(models.Model):
             used_fallback = False
             fallback_reason = None
 
-            if ai_client and hasattr(ai_client, "generate_structured"):
+            if ai_client is not None and hasattr(ai_client, "generate_structured"):
                 try:
                     request_payload = self._build_btc_ai_request(ctx, question)
                     ai_res = ai_client.generate_structured(request_payload)
