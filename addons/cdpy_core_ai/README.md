@@ -41,6 +41,16 @@ correlation IDs are searchable in the audit log; other IDs are hashed there.
 - `action_test_ai_connection()` is an admin-only server action using synthetic
   data. The PR is not a chatbot or a new public endpoint.
 
+## Admin UI
+
+- **Settings → CD-PY AI** (system administrators): shows a read-only key
+  presence flag, not the key. The connection-test button sends a fixed
+  synthetic message only; do not click it in CI or when using a dummy key.
+- **CD-PY AI → AI Audit Log** (AI administrators and system administrators):
+  read-only list, form and search. No prompt, reply, API key or actor name
+  is displayed. Creation, edits, deletion and spreadsheet export are disabled
+  in the UI; the existing ORM access checks and unlink guard still apply.
+
 ## Check on an isolated Odoo 19 test database
 
 ```sh
