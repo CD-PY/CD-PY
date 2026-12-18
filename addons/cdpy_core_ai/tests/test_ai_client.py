@@ -5,12 +5,14 @@ from uuid import uuid4
 import requests
 
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import TransactionCase
+from odoo.tests import TransactionCase, tagged
 
 from ..services import ai_provider
 from ..services.ai_client import AIClient
 
 
+# Create test users only after optional addons have extended the registry.
+@tagged("post_install", "-at_install")
 class TestAIClient(TransactionCase):
     def setUp(self):
         super().setUp()

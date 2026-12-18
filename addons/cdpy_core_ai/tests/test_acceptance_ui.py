@@ -4,9 +4,11 @@ from uuid import uuid4
 from lxml import etree
 
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import TransactionCase
+from odoo.tests import TransactionCase, tagged
 
 
+# Create test users only after optional addons have extended the registry.
+@tagged("post_install", "-at_install")
 class TestCoreAIAcceptanceUI(TransactionCase):
     def test_settings_presence_only(self):
         admin = self.env.ref("base.user_admin")
