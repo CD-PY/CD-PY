@@ -1,0 +1,23 @@
+<odoo>
+    <record id="res_config_settings_view_form_cdpy_ai" model="ir.ui.view">
+        <field name="name">res.config.settings.form.cdpy.ai</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app name="cdpy_core_ai" string="CD-PY AI" groups="base.group_system">
+                    <block title="Gemini configuration" name="cdpy_gemini">
+                        <setting string="API key status" help="Set AI_API_KEY in the Odoo server environment or set the restricted System Parameter cdpy_core_ai.ai_api_key. The key is never displayed here.">
+                            <field name="cdpy_ai_key_configured" readonly="1"/>
+                        </setting>
+                        <setting string="Test Gemini connection" help="Sends only a fixed synthetic message to Gemini. It does not send business data."
+                                 invisible="not cdpy_ai_key_configured">
+                            <button type="object" name="action_test_ai_connection"
+                                    string="Test connection" class="btn-secondary"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+</odoo>

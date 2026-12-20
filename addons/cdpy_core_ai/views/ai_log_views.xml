@@ -1,0 +1,74 @@
+<odoo>
+    <record id="view_cdpy_ai_log_list" model="ir.ui.view">
+        <field name="name">cdpy.ai.log.list</field>
+        <field name="model">cdpy.ai.log</field>
+        <field name="arch" type="xml">
+            <list string="AI Audit Log" create="0" edit="0" delete="0" export_xlsx="0">
+                <field name="create_date"/>
+                <field name="correlation_id"/>
+                <field name="feature_module"/>
+                <field name="provider"/>
+                <field name="status"/>
+                <field name="latency_ms"/>
+                <field name="fallback_triggered"/>
+                <field name="error_summary"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_cdpy_ai_log_form" model="ir.ui.view">
+        <field name="name">cdpy.ai.log.form</field>
+        <field name="model">cdpy.ai.log</field>
+        <field name="arch" type="xml">
+            <form string="AI Audit Entry" create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="create_date"/>
+                            <field name="correlation_id"/>
+                            <field name="feature_module"/>
+                            <field name="provider"/>
+                            <field name="model_name"/>
+                        </group>
+                        <group>
+                            <field name="status"/>
+                            <field name="fallback_triggered"/>
+                            <field name="latency_ms"/>
+                            <field name="prompt_tokens"/>
+                            <field name="completion_tokens"/>
+                            <field name="error_summary"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_cdpy_ai_log_search" model="ir.ui.view">
+        <field name="name">cdpy.ai.log.search</field>
+        <field name="model">cdpy.ai.log</field>
+        <field name="arch" type="xml">
+            <search string="Search AI Audit Log">
+                <field name="correlation_id"/>
+                <field name="feature_module"/>
+                <field name="error_summary"/>
+                <filter name="fallback" string="Fallback" domain="[('fallback_triggered', '=', True)]"/>
+                <filter name="non_success" string="Non-success" domain="[('status', '!=', 'success')]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_cdpy_ai_log" model="ir.actions.act_window">
+        <field name="name">AI Audit Log</field>
+        <field name="res_model">cdpy.ai.log</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_cdpy_ai_log_list"/>
+        <field name="search_view_id" ref="view_cdpy_ai_log_search"/>
+    </record>
+
+    <menuitem id="menu_cdpy_ai" name="CD-PY AI" sequence="90"
+              groups="cdpy_core_ai.group_cdpy_ai_admin,base.group_system"/>
+    <menuitem id="menu_cdpy_ai_audit_log" name="AI Audit Log" parent="menu_cdpy_ai"
+              action="action_cdpy_ai_log"
+              groups="cdpy_core_ai.group_cdpy_ai_admin,base.group_system"/>
+</odoo>

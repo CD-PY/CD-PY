@@ -1,2 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 
+access_cdpy_ai_log_admin,cdpy.ai.log AI admin read,model_cdpy_ai_log,group_cdpy_ai_admin,1,0,0,0
+access_cdpy_ai_log_system,cdpy.ai.log system read,model_cdpy_ai_log,base.group_system,1,0,0,0
+access_cdpy_ai_rate_limit_private,cdpy.ai.rate.limit no direct access,model_cdpy_ai_rate_limit,base.group_system,0,0,0,0
