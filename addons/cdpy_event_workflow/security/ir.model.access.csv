@@ -1,2 +1,7 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-
+access_cdpy_event_gate_user,cdpy.event.gate event user,model_cdpy_event_gate,event.group_event_user,1,1,1,0
+access_cdpy_event_gate_approver,cdpy.event.gate approver,model_cdpy_event_gate,cdpy_event_workflow.group_cdpy_gate_approver,1,1,1,0
+access_cdpy_event_incident_internal_read,cdpy.event.incident internal read,model_cdpy_event_incident,base.group_user,1,0,0,0
+access_cdpy_event_incident_user,cdpy.event.incident event user,model_cdpy_event_incident,event.group_event_user,1,1,1,0
+access_cdpy_event_incident_manager,cdpy.event.incident manager,model_cdpy_event_incident,event.group_event_manager,1,1,1,0
+access_cdpy_event_cancel_wizard_approver,cdpy.event.cancel.wizard approver,model_cdpy_event_cancel_wizard,cdpy_event_workflow.group_cdpy_gate_approver,1,1,1,1

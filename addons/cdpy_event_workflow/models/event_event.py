@@ -1,0 +1,326 @@
+import re
+
+from markupsafe import Markup
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessError, UserError
+
+from .event_gate import GATE_SELECTION, GATE_SEQUENCE
+
+_CANCEL_STAGE_XMLIDS = ("cdpy_event_workflow.event_stage_cancelled", "event.event_stage_cancelled")
+_ANNOUNCED_STAGE_XMLIDS = ("event.event_stage_announced",)
+_CANCEL_STAGE_RE = re.compile(r"(?:^|\b)(?:cancel\w*|hủy|đã\s+hủy|da\s+huy)(?:\b|$)", re.IGNORECASE)
+_ANNOUNCED_STAGE_RE = re.compile(
+    r"(?:^|\b)(?:announced|đã\s+thông\s+báo|da\s+thong\s+bao)(?:\b|$)", re.IGNORECASE
+)
+
+
+class EventEvent(models.Model):
+    _inherit = "event.event"
+
+    cdpy_current_gate = fields.Selection(
+        selection=GATE_SELECTION,
+        string="Cổng kiểm soát hiện tại",
+        compute="_compute_cdpy_current_gate",
+        store=True,
+        readonly=True,
+    )
+    cdpy_gate_ids = fields.One2many(
+        comodel_name="cdpy.event.gate",
+        inverse_name="event_id",
+        string="Cổng kiểm soát (G1–G5)",
+    )
+    cdpy_incident_ids = fields.One2many(
+        comodel_name="cdpy.event.incident",
+        inverse_name="event_id",
+        string="Nhật ký sự cố",
+    )
+    cdpy_cancel_reason = fields.Text(
+        string="Lý do hủy sự kiện",
+        copy=False,
+    )
+    cdpy_schedule_conflict_note = fields.Text(
+        string="Cảnh báo trùng lịch",
+        readonly=True,
+        copy=False,
+    )
+
+    @api.depends("cdpy_gate_ids.gate_code", "cdpy_gate_ids.state")
+    def _compute_cdpy_current_gate(self):
+        order_index = {code: idx for idx, code in enumerate(GATE_SEQUENCE)}
+        for event in self:
+            approved_codes = [
+                gate.gate_code
+                for gate in event.cdpy_gate_ids
+                if gate.state == "approved" and gate.gate_code in order_index
+            ]
+            if approved_codes:
+                event.cdpy_current_gate = max(approved_codes, key=lambda c: order_index[c])
+            else:
+                event.cdpy_current_gate = False
+
+    def _get_matching_stage_ids(self, xml_ids, pattern):
+        matched_ids = set()
+        for xml_id in xml_ids:
+            ref_stage = self.env.ref(xml_id, raise_if_not_found=False)
+            if ref_stage:
+                matched_ids.add(ref_stage.id)
+        stages = self.env["event.stage"].search([])
+        en_stages = stages.with_context(lang="en_US")
+        for stage, en_stage in zip(stages, en_stages):
+            if stage.id in matched_ids:
+                continue
+            for candidate_name in (stage.name or "", en_stage.name or ""):
+                if candidate_name and pattern.search(candidate_name.strip()):
+                    matched_ids.add(stage.id)
+                    break
+        return matched_ids
+
+    def _get_cancel_stage_ids(self):
+        return self._get_matching_stage_ids(_CANCEL_STAGE_XMLIDS, _CANCEL_STAGE_RE)
+
+    def _get_announced_stage_ids(self):
+        return self._get_matching_stage_ids(_ANNOUNCED_STAGE_XMLIDS, _ANNOUNCED_STAGE_RE)
+
+    def _is_cancel_stage(self, stage):
+        return bool(stage and stage.id in self._get_cancel_stage_ids())
+
+    def _is_announced_stage(self, stage):
+        return bool(stage and stage.id in self._get_announced_stage_ids())
+
+    def _get_cancel_stage(self):
+        for xml_id in _CANCEL_STAGE_XMLIDS:
+            cancel_stage = self.env.ref(xml_id, raise_if_not_found=False)
+            if cancel_stage:
+                return cancel_stage
+        cancel_ids = self._get_cancel_stage_ids()
+        if cancel_ids:
+            return self.env["event.stage"].search([("id", "in", list(cancel_ids))], limit=1)
+        return self.env["event.stage"]
+
+    def _check_approver_access(self, action_label):
+        if not self.env.user.has_group("cdpy_event_workflow.group_cdpy_gate_approver"):
+            raise AccessError(
+                _("Chỉ Trưởng ban / Gate Approver mới có quyền %s (BR-04).", action_label)
+            )
+
+    def _check_gate_approved(self, gate_code, action_label):
+        if not self:
+            return
+        gates = self.env["cdpy.event.gate"].search(
+            [("event_id", "in", self.ids), ("gate_code", "=", gate_code)]
+        )
+        gate_state_by_event = {g.event_id.id: g.state for g in gates}
+        for event in self:
+            if gate_state_by_event.get(event.id) != "approved":
+                raise UserError(
+                    _(
+                        "CDPY_GATE_NOT_APPROVED: Sự kiện '%s' chưa được phê duyệt cổng %s "
+                        "nên không thể %s.",
+                        event.name,
+                        gate_code,
+                        action_label,
+                    )
+                )
+
+    def _check_cancel_requirements(self, vals):
+        self._check_approver_access(_("hủy sự kiện"))
+        for event in self:
+            reason = (
+                vals.get("cdpy_cancel_reason")
+                if "cdpy_cancel_reason" in vals
+                else event.cdpy_cancel_reason
+            ) or ""
+            if not reason.strip():
+                raise UserError(
+                    _(
+                        "Bắt buộc nhập lý do hủy sự kiện (cdpy_cancel_reason) trước khi "
+                        "chuyển sự kiện '%s' sang trạng thái Đã hủy.",
+                        event.name,
+                    )
+                )
+
+    @api.ondelete(at_uninstall=False)
+    def _unlink_except_with_incidents(self):
+        if not self:
+            return
+        incident_count = self.env["cdpy.event.incident"].search_count(
+            [("event_id", "in", self.ids)]
+        )
+        if incident_count:
+            raise UserError(
+                _(
+                    "Không thể xóa sự kiện đã phát sinh nhật ký sự cố (%s bản ghi kiểm toán). "
+                    "Hãy chuyển sự kiện sang trạng thái Đã hủy thay vì xóa (RBAC-06).",
+                    incident_count,
+                )
+            )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        announced_stage_ids = self._get_announced_stage_ids()
+        cancel_stage_ids = self._get_cancel_stage_ids()
+        for vals in vals_list:
+            if bool(vals.get("website_published")) or bool(vals.get("is_published")):
+                self._check_approver_access(_("công bố / mở bán sự kiện trên website"))
+                raise UserError(
+                    _(
+                        "CDPY_GATE_NOT_APPROVED: Sự kiện mới chưa được phê duyệt cổng G3 "
+                        "nên không thể công bố / mở bán ngay khi khởi tạo."
+                    )
+                )
+            stage_id = vals.get("stage_id")
+            if stage_id:
+                if stage_id in announced_stage_ids:
+                    raise UserError(
+                        _(
+                            "CDPY_GATE_NOT_APPROVED: Sự kiện mới chưa được phê duyệt cổng G3 "
+                            "nên không thể khởi tạo ở trạng thái Đã thông báo."
+                        )
+                    )
+                if stage_id in cancel_stage_ids:
+                    self._check_approver_access(_("hủy sự kiện"))
+                    if not (vals.get("cdpy_cancel_reason") or "").strip():
+                        raise UserError(
+                            _(
+                                "Bắt buộc nhập lý do hủy sự kiện (cdpy_cancel_reason) khi tạo "
+                                "sự kiện ở trạng thái Đã hủy."
+                            )
+                        )
+
+        events = super().create(vals_list)
+        existing_gates = self.env["cdpy.event.gate"].search([("event_id", "in", events.ids)])
+        existing_pairs = {(g.event_id.id, g.gate_code) for g in existing_gates}
+        gate_vals = [
+            {
+                "event_id": event.id,
+                "gate_code": gate_code,
+                "state": "pending",
+            }
+            for event in events
+            for gate_code in GATE_SEQUENCE
+            if (event.id, gate_code) not in existing_pairs
+        ]
+        if gate_vals:
+            self.env["cdpy.event.gate"].create(gate_vals)
+        return events
+
+    def write(self, vals):
+        wants_publish = bool(vals.get("website_published")) or bool(vals.get("is_published"))
+        target_stage_id = vals.get("stage_id")
+        cancel_stage_ids = self._get_cancel_stage_ids() if (wants_publish or target_stage_id) else set()
+        moving_to_cancel = bool(target_stage_id and target_stage_id in cancel_stage_ids)
+
+        if wants_publish:
+            self._check_approver_access(_("công bố / mở bán sự kiện trên website"))
+            if moving_to_cancel:
+                raise UserError(
+                    _("Không thể công bố / mở bán đồng thời với thao tác hủy sự kiện.")
+                )
+            if not target_stage_id and any(e.stage_id.id in cancel_stage_ids for e in self):
+                raise UserError(
+                    _("Không thể công bố / mở bán sự kiện đang ở trạng thái Đã hủy.")
+                )
+            self._check_gate_approved("G3", _("công bố / mở bán sự kiện trên website"))
+
+        events_entering_cancel = self.browse()
+        if target_stage_id:
+            if target_stage_id in self._get_announced_stage_ids():
+                self._check_gate_approved("G3", _("chuyển sang giai đoạn Đã thông báo"))
+            if moving_to_cancel:
+                self._check_cancel_requirements(vals)
+                events_entering_cancel = self.filtered(lambda e: e.stage_id.id not in cancel_stage_ids)
+
+        write_vals = dict(vals)
+        if moving_to_cancel:
+            write_vals.pop("website_published", None)
+            write_vals["is_published"] = False
+
+        res = super().write(write_vals)
+
+        if events_entering_cancel and not self.env.context.get("cdpy_cancel_logged"):
+            for event in events_entering_cancel:
+                body = Markup(
+                    "<p><strong>[Hủy sự kiện]</strong> Sự kiện đã chuyển sang trạng thái Đã hủy "
+                    "bởi %s.</p><p>Lý do hủy: %s</p>"
+                ) % (self.env.user.name, event.cdpy_cancel_reason or "")
+                event.message_post(body=body, subtype_xmlid="mail.mt_note")
+        return res
+
+    def _format_event_dt(self, dt):
+        self.ensure_one()
+        tz_name = self.date_tz or self.env.user.tz or "UTC"
+        local_dt = fields.Datetime.context_timestamp(self.with_context(tz=tz_name), dt)
+        return local_dt.strftime("%Y-%m-%d %H:%M")
+
+    def action_check_schedule_conflict(self):
+        if not self.env.user.has_group("event.group_event_user"):
+            raise AccessError(
+                _("Chỉ nhân viên Ban tổ chức sự kiện mới có quyền kiểm tra trùng lịch.")
+            )
+        valid_events = self.filtered(lambda e: e.address_id and e.date_begin and e.date_end)
+        invalid_events = self - valid_events
+        if invalid_events:
+            invalid_events.write({"cdpy_schedule_conflict_note": False})
+        if not valid_events:
+            return True
+
+        cancel_stage_ids = self._get_cancel_stage_ids()
+        address_ids = valid_events.mapped("address_id").ids
+        min_begin = min(valid_events.mapped("date_begin"))
+        max_end = max(valid_events.mapped("date_end"))
+
+        domain = [
+            ("address_id", "in", address_ids),
+            ("date_begin", "<", max_end),
+            ("date_end", ">", min_begin),
+        ]
+        if cancel_stage_ids:
+            domain.append(("stage_id", "not in", list(cancel_stage_ids)))
+
+        active_candidates = self.env["event.event"].search(domain)
+        by_address = {}
+        for cand in active_candidates:
+            by_address.setdefault(cand.address_id.id, []).append(cand)
+
+        for event in valid_events:
+            if event.stage_id.id in cancel_stage_ids:
+                event.cdpy_schedule_conflict_note = False
+                continue
+            conflicts = [
+                other
+                for other in by_address.get(event.address_id.id, [])
+                if other.id != event.id
+                and other.date_begin < event.date_end
+                and other.date_end > event.date_begin
+            ]
+            if conflicts:
+                lines = [
+                    _(
+                        "- Trùng địa điểm '%s' và khung giờ với sự kiện '%s' (%s → %s)",
+                        event.address_id.display_name,
+                        other.name,
+                        event._format_event_dt(other.date_begin),
+                        event._format_event_dt(other.date_end),
+                    )
+                    for other in conflicts
+                ]
+                event.cdpy_schedule_conflict_note = "\n".join(lines)
+            else:
+                event.cdpy_schedule_conflict_note = False
+        return True
+
+    def action_open_cancel_wizard(self):
+        self.ensure_one()
+        self._check_approver_access(_("hủy sự kiện"))
+        return {
+            "type": "ir.actions.act_window",
+            "name": _("Hủy sự kiện (Bắt buộc lý do)"),
+            "res_model": "cdpy.event.cancel.wizard",
+            "view_mode": "form",
+            "target": "new",
+            "context": {
+                "default_event_id": self.id,
+                "default_cancel_reason": self.cdpy_cancel_reason or "",
+            },
+        }
