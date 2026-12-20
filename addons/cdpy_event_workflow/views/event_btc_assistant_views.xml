@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Inherit event.event Form: Add BTC AI button in header & tab in notebook -->
+    <record id="view_event_form_inherit_cdpy_btc_ai" model="ir.ui.view">
+        <field name="name">event.event.form.inherit.cdpy.btc.ai</field>
+        <field name="model">event.event</field>
+        <field name="inherit_id" ref="event.view_event_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='stage_id']" position="before">
+                <button
+                    name="action_open_btc_assistant_wizard"
+                    type="object"
+                    string="Hỏi Trợ lý AI (BTC)"
+                    class="btn-secondary"
+                    groups="event.group_event_user"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="cdpy_btc_ai" string="Trợ lý AI (BTC)" groups="event.group_event_user">
+                    <group>
+                        <div class="mb-2">
+                            <button
+                                name="action_ask_btc_assistant"
+                                type="object"
+                                string="Cập nhật tóm tắt tiến độ ngay"
+                                class="btn-primary me-2"
+                                groups="event.group_event_user"/>
+                            <button
+                                name="action_open_btc_assistant_wizard"
+                                type="object"
+                                string="Đặt câu hỏi tùy chỉnh"
+                                class="btn-secondary"
+                                groups="event.group_event_user"/>
+                        </div>
+                        <field
+                            name="cdpy_ai_brief_summary"
+                            readonly="1"
+                            placeholder="Chưa có tóm tắt AI. Nhấn 'Cập nhật tóm tắt tiến độ ngay' hoặc 'Hỏi Trợ lý AI (BTC)' để tổng hợp số liệu từ ORM..."/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Wizard Form: Ask BTC AI Assistant -->
+    <record id="view_cdpy_btc_assistant_wizard_form" model="ir.ui.view">
+        <field name="name">cdpy.btc.assistant.wizard.form</field>
+        <field name="model">cdpy.btc.assistant.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Hỏi Trợ lý AI (BTC)">
+                <group>
+                    <field name="event_id" readonly="1"/>
+                    <field name="question" placeholder="Ví dụ: Còn bao nhiêu vé trống và bao nhiêu người đã check-in?"/>
+                </group>
+                <footer>
+                    <button
+                        name="action_submit_question"
+                        type="object"
+                        string="Gửi câu hỏi &amp; Ghi Chatter"
+                        class="btn-primary"/>
+                    <button string="Đóng" class="btn-secondary" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- BTC Multi-Event Dashboard List View (Odoo 19 <list>) -->
+    <record id="view_event_btc_dashboard_list" model="ir.ui.view">
+        <field name="name">event.event.btc.dashboard.list</field>
+        <field name="model">event.event</field>
+        <field name="arch" type="xml">
+            <list string="Dashboard BTC (AI)" create="0">
+                <field name="name"/>
+                <field name="stage_id"/>
+                <field name="date_begin"/>
+                <field name="date_end"/>
+                <field name="address_id"/>
+                <field name="user_id"/>
+                <field name="website_published"/>
+                <field name="seats_max"/>
+                <field name="seats_reserved"/>
+                <field name="seats_available"/>
+                <field name="seats_used"/>
+                <field name="cdpy_ai_brief_summary" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="action_cdpy_btc_dashboard" model="ir.actions.act_window">
+        <field name="name">Dashboard BTC (AI)</field>
+        <field name="res_model">event.event</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_event_btc_dashboard_list"/>
+    </record>
+
+    <menuitem
+        id="menu_cdpy_btc_dashboard"
+        name="Dashboard BTC (AI)"
+        parent="event.event_main_menu"
+        action="action_cdpy_btc_dashboard"
+        sequence="45"
+        groups="event.group_event_user"/>
+</odoo>
+

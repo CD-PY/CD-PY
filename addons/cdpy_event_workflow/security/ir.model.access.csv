@@ -1,4 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_cdpy_btc_assistant_wizard_event_user,cdpy.btc.assistant.wizard event user,model_cdpy_btc_assistant_wizard,event.group_event_user,1,1,1,1
 access_cdpy_event_gate_user,cdpy.event.gate event user,model_cdpy_event_gate,event.group_event_user,1,1,1,0
 access_cdpy_event_gate_approver,cdpy.event.gate approver,model_cdpy_event_gate,cdpy_event_workflow.group_cdpy_gate_approver,1,1,1,0
 access_cdpy_event_incident_internal_read,cdpy.event.incident internal read,model_cdpy_event_incident,base.group_user,1,0,0,0
