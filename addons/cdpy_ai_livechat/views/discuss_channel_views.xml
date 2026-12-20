@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="discuss_channel_view_form_cdpy_livechat" model="ir.ui.view">
+        <field name="name">discuss.channel.form.cdpy.livechat</field>
+        <field name="model">discuss.channel</field>
+        <field name="inherit_id" ref="im_livechat.discuss_channel_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[hasclass('float-start')]/group" position="inside">
+                <field name="cdpy_event_id" readonly="1"/>
+                <field name="cdpy_ai_mode" readonly="1"/>
+                <field name="cdpy_handoff_reason" readonly="1" invisible="not cdpy_handoff_reason"/>
+                <field name="cdpy_handoff_at" readonly="1" invisible="not cdpy_handoff_at"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
