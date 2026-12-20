@@ -8,7 +8,7 @@
 | **Phiên bản** | 1.0 |
 | **Ngày lập** | 10/12/2026 |
 | **Người phụ trách** | Trần Nhật Tân *(Quality & Verification)* |
-| **Nền tảng kiểm thử** | **Odoo 19.0 Community**, **PostgreSQL 16**, Python 3.10–3.12, **Gemini API** (`gemini-2.5-flash` — bắt buộc **Mock** trong unit/CI test) |
+| **Nền tảng kiểm thử** | **Odoo 19.0 Community**, **PostgreSQL 16**, Python 3.10–3.12, **Gemini API** (`gemini-3.5-flash-lite` — bắt buộc **Mock** trong unit/CI test) |
 | **Tài liệu tham chiếu** | `AGENTS.md`, `CONTRIBUTING.md`, `docs/ODOO-6-summary.md`, `docs/architecture/ODOO-7_directory-map.md`, `docs/architecture/database-schema.md`, `docs/architecture/ai-schema-contract.md`, `docs/architecture/api-integration.md`, `docs/architecture/rbac-security.md` |
 
 ---

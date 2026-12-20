@@ -5,7 +5,7 @@
 - **Đề tài:** Tích hợp AI Chatbot Hỗ trợ Quản lý Sự kiện & CRM trên Odoo 19 Community (`CD-PY`)
 - **Đơn vị:** Trường Cao đẳng Công nghệ Thông tin TP.HCM (ITC) × **Kiến Vua (ANTKING)**
 - **Nhóm thực hiện:** **HOW (*Horse of War*)** — Châu Tuấn Kiệt (`Leader & Delivery`), Trần Đình Tình (`Architecture`), Nguyễn Văn Hiếu (`Odoo Module, Deployment & Release`), Trần Nhật Tân (`Quality & Verification`)
-- **Phiên bản:** **`v2.2`** (`2026-12-16`) · **Trạng thái:** `Ready for M2 Review` *(Milestone M2 — D6)*
+- **Phiên bản:** **`v2.3`** (`2026-12-20`) · **Trạng thái:** `Sprint 1 Active (Synced with PR #22)`
 - **Chuẩn tham chiếu:** ISO/IEC/IEEE 29148:2018
 - **Tài liệu liên quan:** [AGENTS.md](../../AGENTS.md) · [ODOO-7_directory-map.md](../architecture/ODOO-7_directory-map.md) · [ODOO-14_architecture.md](../architecture/ODOO-14_architecture.md) · [database-schema.md](../architecture/database-schema.md) · [ai-schema-contract.md](../architecture/ai-schema-contract.md) · [api-integration.md](../architecture/api-integration.md) · [rbac-security.md](../architecture/rbac-security.md) · [test-plan.md](../testing/test-plan.md) · [ODOO-22_ke-hoach-tong-the-du-an.md](../KeHoach/ODOO-22_ke-hoach-tong-the-du-an.md)
 
@@ -20,6 +20,7 @@
 | `v2.0` | `2026-12-15` | Nhóm HOW | Hoàn thiện đầy đủ 15 chương & 7/7 sơ đồ/giao diện (bản Word `SRS_KeThua_CDPY_V2.0.docx`), thống nhất **Google Gemini API (`gemini-2.5-flash`)** duy nhất |
 | `v2.1` | `2026-12-16` | Châu Tuấn Kiệt, Nguyễn Văn Hiếu | Bổ sung bảng **Scope List** (D6), phân rõ `In/Out Scope`, `Priority`, `MVP (M3)` và nguồn gốc kế thừa Odoo 19 Core / `_inherit` / Custom |
 | `v2.2` | `2026-12-16` | Nhóm HOW | Đồng bộ 100% giữa bản Word SRS V2.2 và repo Git: mở rộng **`NFR-01..07`**, chuẩn hóa `AI_API_KEY`, `event_product`, `cdpy_ai_brief_summary`, `cdpy_ai_chat_summary`, `cdpy_ai_conversation_summary`, `cdpy_sentiment_label`, bảng đối chiếu `depends`, bảo toàn log `cdpy.ai.log` (`TC-CORE-07`), và RTM khớp **26 mã Test Case** của `test-plan.md` |
+| `v2.3` | `2026-12-20` | Châu Tuấn Kiệt | Đồng bộ model mặc định Google Gemini API từ `gemini-2.5-flash` sang **`gemini-3.5-flash-lite`** theo thông báo deprecation 12/2026 của Google và bản cài đặt `cdpy_core_ai` đã merge qua `PR #22` |
 
 ---
 
@@ -30,7 +31,7 @@ Tài liệu SRS này là nguồn chuẩn duy nhất (*Single Source of Truth*) v
 
 ### 1.2. Bài toán nghiệp vụ (As-Is → To-Be)
 - **Hiện trạng (As-Is):** Quy trình tổ chức sự kiện nhiều giai đoạn dễ thiếu sót khâu kiểm soát trước khi mở bán/vận hành; khách hàng hỏi trùng lặp về lịch, hạng vé, chính sách hoàn vé qua nhiều kênh rời rạc; Ban tổ chức (BTC) mất thời gian tổng hợp thủ công số vé, tỷ lệ check-in và phân loại khách hàng tiềm năng sang CRM.
-- **Giải pháp (To-Be):** Kế thừa trực tiếp các module chuẩn của **Odoo 19 Community** (`base`, `event`, `website`, `website_event`, **`event_product`**, `im_livechat`, `website_livechat`, `crm`, `event_crm`, `mail`; chỉ dùng `event_sale` tùy chọn khi có luồng đơn bán vé `sale.order`) kết hợp **4 Installable Modules (`addons/cdpy_*`)** và **Google Gemini API (`gemini-2.5-flash`)** duy nhất để:
+- **Giải pháp (To-Be):** Kế thừa trực tiếp các module chuẩn của **Odoo 19 Community** (`base`, `event`, `website`, `website_event`, **`event_product`**, `im_livechat`, `website_livechat`, `crm`, `event_crm`, `mail`; chỉ dùng `event_sale` tùy chọn khi có luồng đơn bán vé `sale.order`) kết hợp **4 Installable Modules (`addons/cdpy_*`)** và **Google Gemini API (`gemini-3.5-flash-lite`)** duy nhất để:
   1. Chuẩn hóa quy trình sự kiện 6 giai đoạn & 5 cổng kiểm soát `G1–G5` (+ nhánh hủy `Cancelled`).
   2. Trả lời tự động 24/7 trên `/event` dựa 100% vào dữ liệu thật từ Odoo 19 ORM (`BR-01`) và chuyển nhân viên khi ngoài phạm vi hoặc lỗi AI (`BR-05`).
   3. Tự động sàng lọc và tạo `crm.lead` chất lượng (`BR-02`, chỉ dùng `phone`), phân tích cảm xúc chat `☹️` (`cdpy_sentiment_label`, `cdpy_ai_chat_summary`), soạn nháp tin nhắn khuyến mãi có người duyệt (`BR-04`).
@@ -48,7 +49,7 @@ Bảng dưới đây xác định rõ **22 hạng mục** (`19 In Scope`: **7** 
 | 5 | **0. Nền tảng Odoo 19 Core** | Khung Live Chat Website, Thảo luận & Chatter nội bộ | Tái sử dụng `im_livechat`, `website_livechat`, `mail`: widget chat `/event`, phiên `discuss.channel`, đánh giá chat, phân tuyến CSKH và Chatter/`mail.activity` nội bộ. | Kế thừa có sẵn (`Odoo Core`) | `In Scope` | `High` | `Yes` |
 | 6 | **0. Nền tảng Odoo 19 Core** | Pipeline CRM Kanban & Tạo Lead từ người đăng ký sự kiện | Tái sử dụng `crm`, `event_crm`: bảng `crm.lead` 4 cột mặc định (`Mới → Đủ điều kiện → Đề xuất → Đạt`), gắn Tag/ưu tiên và quy tắc `event.lead.rule`. | Kế thừa có sẵn (`Odoo Core`) | `In Scope` | `High` | `Yes` |
 | 7 | **0. Nền tảng Odoo 19 Core** | Báo cáo Pivot/Graph, Xuất danh sách & Đơn bán vé (tùy chọn) | Tái sử dụng Pivot/Graph/Export Excel-CSV của `event` & `crm` (Cổng `G5`); tùy chọn `event_sale` tạo `sale.order` khi sự kiện bán vé thu phí (Cổng `G3`). | Kế thừa có sẵn (`Odoo Core`) | `In Scope` | `Medium` | `No` |
-| 8 | **1. Core AI & Guardrails** | `FR-01` — AI Client Adapter *(Google Gemini API duy nhất)* | Điểm gọi tập trung `cdpy.ai.client` kết nối HTTPS ép JSON Schema tới **Google Gemini API (`gemini-2.5-flash`)** qua `AI_API_KEY`, timeout `≤ 15s`, cấu hình qua `res.config.settings`. | Thiết kế mới (`Custom`) | `In Scope` | `High` | `Yes` |
+| 8 | **1. Core AI & Guardrails** | `FR-01` — AI Client Adapter *(Google Gemini API duy nhất)* | Điểm gọi tập trung `cdpy.ai.client` kết nối HTTPS ép JSON Schema tới **Google Gemini API (`gemini-3.5-flash-lite`)** qua `AI_API_KEY`, timeout `≤ 15s`, cấu hình qua `res.config.settings`. | Thiết kế mới (`Custom`) | `In Scope` | `High` | `Yes` |
 | 9 | **1. Core AI & Guardrails** | `FR-01` — Rate Limit theo phiên & Nhật ký AI (`cdpy.ai.log`) | Tạo model mới `cdpy.ai.log`: giới hạn lượt hỏi (`≤ 10 req/phiên/phút`), lọc/che `AI_API_KEY` & PII, bảo toàn log kiểm toán (chặn `unlink()` theo `TC-CORE-07`, lưu tối thiểu 30 ngày chỉ Admin xem). | Thiết kế mới (`Custom`) | `In Scope` | `High` | `Yes` |
 | 10 | **2. Event Workflow** | `FR-02` — Vòng đời 6 giai đoạn, Cổng `G1–G5` & Nhánh Hủy | Kế thừa `event.event` + model `cdpy.event.gate`: kiểm soát 5 cổng `G1–G5`, chặn vượt cổng thiếu điều kiện và bắt buộc nhập lý do (`cdpy_cancel_reason`) qua Wizard khi hủy sự kiện. | Kế thừa & Mở rộng (`_inherit`) | `In Scope` | `High` | `Yes` |
 | 11 | **2. Event Workflow** | `FR-03` — Trợ lý AI nội bộ trong Chatter & Dashboard BTC | Mở rộng form/Chatter `event.event` (`cdpy_ai_brief_summary`): đọc batch ORM (tránh N+1) để tóm tắt tiến độ bán vé, check-in và hạng mục thiếu của cổng `G1–G5` kèm mốc thời gian (`BR-01`). | Kế thừa & Mở rộng (`_inherit`) | `In Scope` | `High` | `Yes` |
@@ -100,7 +101,7 @@ Hệ thống áp dụng đồ thị phụ thuộc 1 chiều (DAG) theo [ODOO-14_
 
 ### 2.3. Ràng buộc kỹ thuật & Giả định
 - **Ràng buộc:** Python `3.10–3.12`, Odoo `19.0` Community, PostgreSQL `16+`, Docker Compose; không sửa core Odoo; không hardcode API key (đọc thống nhất từ `AI_API_KEY` trong `.env` / `ir.config_parameter`); xem mọi input khách, văn bản DB & output AI là *untrusted data*; tránh N+1 query khi đọc trường computed `store=False`.
-- **Giả định:** Môi trường chạy thực tế có kết nối Internet để gọi Google Gemini API (`gemini-2.5-flash`); unit/CI test bắt buộc **Mock** toàn bộ lời gọi HTTP tới Gemini API.
+- **Giả định:** Môi trường chạy thực tế có kết nối Internet để gọi Google Gemini API (`gemini-3.5-flash-lite`); unit/CI test bắt buộc **Mock** toàn bộ lời gọi HTTP tới Gemini API.
 
 ---
 
@@ -131,7 +132,7 @@ Hệ thống áp dụng đồ thị phụ thuộc 1 chiều (DAG) theo [ODOO-14_
 ## 4. Yêu cầu chức năng & Tiêu chí nghiệm thu (`FR` & `Acceptance Criteria`)
 
 ### `FR-01`: Lớp AI Client dùng chung, Rate Limit & Cấu hình an toàn (`cdpy_core_ai`)
-- **Mô tả:** Cung cấp điểm vào `cdpy.ai.client` (`models/ai_client.py` gọi HTTP adapter tại `services/ai_client.py`) kết nối **Google Gemini API (`gemini-2.5-flash`)**, đọc cấu hình từ `.env`/`ir.config_parameter` (`AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_SECONDS=15`, `AI_MAX_TOKENS=1024`, `AI_CHATBOT_ENABLED`), áp dụng Rate Limit theo phiên, ép cấu trúc JSON (`status ∈ {success, timeout, api_error, invalid_output, disabled}`) và ghi `cdpy.ai.log` ẩn PII (bảo toàn log, chặn `unlink()`).
+- **Mô tả:** Cung cấp điểm vào `cdpy.ai.client` (`models/ai_client.py` gọi HTTP adapter tại `services/ai_client.py`) kết nối **Google Gemini API (`gemini-3.5-flash-lite`)**, đọc cấu hình từ `.env`/`ir.config_parameter` (`AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_SECONDS=15`, `AI_MAX_TOKENS=1024`, `AI_CHATBOT_ENABLED`), áp dụng Rate Limit theo phiên, ép cấu trúc JSON (`status ∈ {success, timeout, api_error, invalid_output, disabled}`) và ghi `cdpy.ai.log` ẩn PII (bảo toàn log, chặn `unlink()`).
 - **Model/File liên quan:** `cdpy.ai.client`, `res.config.settings`, `cdpy.ai.log`, `models/ai_client.py`, `services/ai_client.py`.
 
 | Mã AC | Kịch bản | Given / When / Then |
