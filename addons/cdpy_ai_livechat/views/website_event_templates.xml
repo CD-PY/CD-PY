@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Embed published event context marker on /event pages for livechat session binding (BR-01) -->
+    <template id="website_event_livechat_context" inherit_id="website_event.layout" name="CDPY Livechat Event Context">
+        <xpath expr="//div[@id='wrap']" position="inside">
+            <div id="cdpy_livechat_event_context"
+                 class="d-none"
+                 t-if="event and event.website_published"
+                 t-att-data-event-id="event.id"
+                 t-att-data-event-name="event.name"/>
+        </xpath>
+    </template>
+</odoo>
