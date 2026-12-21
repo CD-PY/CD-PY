@@ -12,6 +12,27 @@ from ..services.event_context import build_public_event_context, sanitize_public
 @tagged("post_install", "-at_install", "cdpy_ai_livechat")
 class TestCdpyPublicEventChat(TransactionCase):
     @classmethod
+    def _publish_public_events(cls, events):
+        """Approve gates G1-G3 when cdpy_event_workflow is installed, then publish."""
+        if "cdpy.event.gate" in cls.env:
+            admin = cls.env.ref("base.user_admin")
+            gates = cls.env["cdpy.event.gate"].with_user(admin).search([
+                ("event_id", "in", events.ids),
+                ("gate_code", "in", ("G1", "G2", "G3")),
+            ])
+            gates_by_key = {(g.event_id.id, g.gate_code): g for g in gates}
+            for event in events:
+                for code in ("G1", "G2", "G3"):
+                    gate = gates_by_key.get((event.id, code))
+                    if gate and gate.state != "approved":
+                        if gate.state in ("pending", "rejected"):
+                            gate.action_submit()
+                        gate.action_approve()
+            events.with_user(admin).write({"website_published": True})
+        else:
+            events.write({"website_published": True})
+
+    @classmethod
     def setUpClass(cls):
         super().setUpClass()
         now = fields.Datetime.now()
@@ -21,7 +42,6 @@ class TestCdpyPublicEventChat(TransactionCase):
             "name": "Hội thảo Python Odoo 2026 - Đợt A",
             "date_begin": now + timedelta(days=5),
             "date_end": now + timedelta(days=5, hours=4),
-            "website_published": True,
             "seats_limited": True,
             "seats_max": 100,
         })
@@ -36,10 +56,10 @@ class TestCdpyPublicEventChat(TransactionCase):
             "name": "Hội thảo Python Odoo 2026 - Đợt B",
             "date_begin": now + timedelta(days=10),
             "date_end": now + timedelta(days=10, hours=4),
-            "website_published": True,
             "seats_limited": True,
             "seats_max": 50,
         })
+        cls._publish_public_events(cls.event_public_a | cls.event_public_b)
         cls.ticket_std_b = cls.env["event.event.ticket"].create({
             "name": "Standard B",
             "event_id": cls.event_public_b.id,
