@@ -8,7 +8,7 @@
 | **Phiên bản** | 2.0 (Hiệu chỉnh từ bản v1.0 Multi-Agent sang kiến trúc 4 module `cdpy_*` trên Odoo 19) |
 | **Ngày cập nhật** | 10/12/2026 |
 | **Nền tảng & Ngôn ngữ** | **Odoo 19.0 Community**, **Python 3.10–3.12**, `requests>=2.32.3`, `python-dotenv>=1.0.1` |
-| **AI Provider mặc định** | **Gemini API** (`gemini-2.5-flash`, timeout `15s`, `max_tokens=1024`) |
+| **AI Provider mặc định** | **Gemini API** (`gemini-3.5-flash-lite`, timeout `15s`, `max_tokens=1024`) |
 | **Kiến trúc áp dụng** | **1 Module AI lõi dùng chung (`cdpy_core_ai`) + 3 Module nghiệp vụ tiêu thụ** (`cdpy_event_workflow`, `cdpy_ai_livechat`, `cdpy_crm_automation`) đọc trực tiếp **Odoo 19 ORM** |
 | **Tài liệu tham chiếu** | `AGENTS.md`, `ODOO-7_directory-map.md`, `KeThua_Va_ApDung_AI.md`, `Tai_lieu_thiet_ke_he_thong_quan_ly_su_kien_Odoo19_AI.md` |
 
@@ -47,7 +47,7 @@ Khớp với `.env.example` của repo `CD-PY`:
   "required": ["provider", "model", "timeout_seconds", "max_tokens", "chatbot_enabled", "handover_fallback_enabled"],
   "properties": {
     "provider": { "type": "string", "enum": ["gemini", "openai_compatible"] },
-    "model": { "type": "string", "default": "gemini-2.5-flash" },
+    "model": { "type": "string", "default": "gemini-3.5-flash-lite" },
     "timeout_seconds": { "type": "integer", "minimum": 3, "maximum": 30, "default": 15 },
     "max_tokens": { "type": "integer", "minimum": 128, "maximum": 4096, "default": 1024 },
     "chatbot_enabled": { "type": "boolean", "default": true },
