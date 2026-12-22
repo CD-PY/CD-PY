@@ -78,5 +78,33 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
             "reply_text": result["reply_text"],
             "detected_intent": result["detected_intent"],
             "needs_handover": result["needs_handover"],
+            "handover_reason": result.get("handover_reason"),
             "cited_event_ids": result["cited_event_ids"],
+            "ai_mode": result.get("ai_mode"),
+            "operator_available": bool(result.get("operator_available")),
+        }
+
+    @http.route("/cdpy_ai_livechat/handover", methods=["POST"], type="jsonrpc", auth="public")
+    @add_guest_to_context
+    def cdpy_handover_route(self, channel_uuid, reason="customer_request"):
+        if not channel_uuid:
+            raise Forbidden()
+        channel = request.env["discuss.channel"].sudo().search(
+            [("uuid", "=", str(channel_uuid)), ("channel_type", "=", "livechat")],
+            limit=1,
+        )
+        if not channel:
+            raise NotFound()
+        try:
+            res = channel.with_env(request.env).cdpy_trigger_handover(
+                reason=reason,
+                expected_channel_uuid=channel_uuid,
+            )
+        except AccessError as exc:
+            raise Forbidden() from exc
+        return {
+            "channel_id": channel.id,
+            "ai_mode": res["cdpy_ai_mode"],
+            "handover_reason": res["cdpy_handoff_reason"],
+            "operator_available": res["operator_available"],
         }
