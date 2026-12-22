@@ -1,10 +1,11 @@
 """Unit & RBAC tests for cdpy_ai_livechat (ODOO-31: TC-LC-01..04, RBAC-01..03)."""
+import json
 from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError
-from odoo.tests.common import TransactionCase, tagged
+from odoo.tests.common import HttpCase, TransactionCase, tagged
 
 from ..services.event_context import (
     build_public_event_context,
@@ -18,9 +19,10 @@ class TestCdpyPublicEventChat(TransactionCase):
     @classmethod
     def _publish_public_events(cls, events):
         """Approve gates G1-G3 when cdpy_event_workflow is installed, then publish."""
-        if "cdpy.event.gate" in cls.env:
-            admin = cls.env.ref("base.user_admin")
-            gates = cls.env["cdpy.event.gate"].with_user(admin).search([
+        target_env = events.env
+        if "cdpy.event.gate" in target_env:
+            admin = target_env.ref("base.user_admin")
+            gates = target_env["cdpy.event.gate"].with_user(admin).search([
                 ("event_id", "in", events.ids),
                 ("gate_code", "in", ("G1", "G2", "G3")),
             ])
@@ -376,3 +378,102 @@ class TestCdpyPublicEventChat(TransactionCase):
         self.assertIn("Standard B", res["reply_text"])
         self.assertIn("ngoài giờ trực CSKH", res["reply_text"])
         self.assertTrue(self.event_public_b.website_published)
+
+
+@tagged("post_install", "-at_install", "cdpy_ai_livechat")
+class TestCdpyEventChatboxHttp(HttpCase):
+    def _jsonrpc(self, route, params):
+        resp = self.url_open(
+            route,
+            data=json.dumps({"jsonrpc": "2.0", "method": "call", "params": params, "id": 1}),
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertNotIn("error", payload, payload)
+        return payload["result"]
+
+    def test_tc_lc_07_http_chatbox_widget_and_session_routes(self):
+        """Visitor /event page renders floating chatbox and drives session -> ask -> handover JSON-RPC."""
+        now = fields.Datetime.now()
+        admin = self.env.ref("base.user_admin")
+        ev = self.env["event.event"].create({
+            "name": "Chatbox Demo Event HTTP",
+            "date_begin": now + timedelta(days=4),
+            "date_end": now + timedelta(days=4, hours=3),
+            "seats_limited": True,
+            "seats_max": 40,
+        })
+        TestCdpyPublicEventChat._publish_public_events(ev)
+        self.env["im_livechat.channel"].create({
+            "name": "CDPY HTTP Chatbox Support",
+            "user_ids": [Command.link(admin.id)],
+            "cdpy_ai_enabled": True,
+        })
+
+        # Public visitor loads /event page and sees floating chatbox markup + assets.
+        page = self.url_open(ev.website_url)
+        self.assertEqual(page.status_code, 200)
+        html = page.text
+        self.assertIn('id="cdpy_livechat_root"', html)
+        self.assertIn('id="cdpy_chatbox_launcher"', html)
+        self.assertIn('id="cdpy_livechat_event_context"', html)
+        self.assertIn(f'data-event-id="{ev.id}"', html)
+        self.assertIn("web.assets_frontend", html)
+        bundle_urls = [
+            f.get("url") for f in self.env["ir.qweb"]._get_asset_bundle("web.assets_frontend").files
+        ]
+        self.assertIn("/cdpy_ai_livechat/static/src/js/event_ai_chatbox.js", bundle_urls)
+        self.assertIn("/cdpy_ai_livechat/static/src/css/event_ai_chatbox.css", bundle_urls)
+
+        # Public visitor opens chatbox -> /session allocates guest cookie & channel_uuid bound to ev.id.
+        session = self._jsonrpc("/cdpy_ai_livechat/session", {"event_id": ev.id})
+        channel_uuid = session["channel_uuid"]
+        self.assertTrue(channel_uuid)
+        self.assertEqual(session["event_id"], ev.id)
+        self.assertEqual(session["ai_mode"], "ai_active")
+
+        mock_reply = {
+            "status": "success",
+            "fallback_required": False,
+            "structured_data": {
+                "reply_text": "Sự kiện còn 40 chỗ trống.",
+                "detected_intent": "ticket_inquiry",
+                "needs_handover": False,
+                "handover_reason": None,
+                "cited_event_ids": [ev.id],
+                "extracted_lead_candidate": None,
+            },
+        }
+        if "cdpy.ai.client" in self.env:
+            with patch.object(
+                type(self.env["cdpy.ai.client"]),
+                "generate_structured",
+                return_value=mock_reply,
+            ):
+                ask_res = self._jsonrpc("/cdpy_ai_livechat/ask", {
+                    "channel_uuid": channel_uuid,
+                    "message": "Còn chỗ trống không?",
+                })
+            self.assertEqual(ask_res["reply_text"], "Sự kiện còn 40 chỗ trống.")
+        else:
+            ask_res = self._jsonrpc("/cdpy_ai_livechat/ask", {
+                "channel_uuid": channel_uuid,
+                "message": "Còn chỗ trống không?",
+            })
+            self.assertTrue(ask_res["reply_text"])
+
+        # Messages endpoint returns persisted visitor & AI turns.
+        hist = self._jsonrpc("/cdpy_ai_livechat/messages", {"channel_uuid": channel_uuid})
+        texts = [m["text"] for m in hist["messages"]]
+        self.assertIn("Còn chỗ trống không?", texts)
+        self.assertTrue(any(m["role"] == "assistant" for m in hist["messages"]))
+
+        # Clicking "Gặp CSKH" triggers handover cleanly and persists reply_text.
+        handover_res = self._jsonrpc("/cdpy_ai_livechat/handover", {
+            "channel_uuid": channel_uuid,
+            "reason": "customer_request",
+        })
+        self.assertEqual(handover_res["ai_mode"], "handed_off")
+        self.assertEqual(handover_res["handover_reason"], "customer_request")
+        self.assertTrue(handover_res["reply_text"])

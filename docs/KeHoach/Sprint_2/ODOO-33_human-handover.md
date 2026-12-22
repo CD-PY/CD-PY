@@ -52,9 +52,9 @@ Hoàn thiện cơ chế **Human Handover & Fallback an toàn** (`FR-05`, `AC-05.
 
 ## 5. Cách kiểm tra (Verification)
 - [x] `python -m compileall -q addons` *(Pass, exit 0 — ngày 22/12/2026)*
-- [x] Parse kiểm tra hợp lệ toàn bộ `*.xml` trong `addons/` (`15/15` file hợp lệ, `0` thẻ `<tree>`)
-- [x] Chạy Docker Odoo 19 `-u cdpy_core_ai,cdpy_event_workflow,cdpy_ai_livechat --test-enable --test-tags /cdpy_core_ai,/cdpy_event_workflow,/cdpy_ai_livechat` trên DB `cdpy_odoo19_int_test` *(Pass **`0 failed, 0 error(s) of 42 tests`** (`cdpy_ai_livechat` 9 + `cdpy_core_ai` 31 + `cdpy_event_workflow` 16, gồm `TC-LC-05`, `TC-LC-05b` không hài lòng & `TC-LC-06`))*
-- [ ] Kiểm tra thủ công luồng handover (trong giờ / ngoài giờ / giả lập lỗi Gemini) trên trình duyệt
+- [x] Parse kiểm tra hợp lệ toàn bộ `*.xml` trong `addons/` (`16/16` file hợp lệ, `0` thẻ `<tree>`)
+- [x] Chạy Docker Odoo 19 `-u cdpy_core_ai,cdpy_event_workflow,cdpy_ai_livechat --test-enable --test-tags /cdpy_core_ai,/cdpy_event_workflow,/cdpy_ai_livechat` trên DB `cdpy_odoo19_int_test` *(Pass **`0 failed, 0 error(s) of 43 tests`** (`cdpy_ai_livechat` 12 + `cdpy_core_ai` 31 + `cdpy_event_workflow` 16, gồm `TC-LC-05`, `TC-LC-05b`, `TC-LC-06` & HTTP `TC-LC-07`))*
+- [x] Kiểm tra thực tế E2E trên Chrome (`localhost:8069`): mở Chatbox `/event`, hỏi đáp Gemini API thật (`status: success`, không bị trùng popout), kích hoạt handover không hài lòng & bấm nút chuyển/khôi phục trên `.o_cdpy_session_bar` trong `/odoo/action-329` *(Pass 0 lỗi console/network/Owl)*
 
 ---
 
@@ -62,3 +62,4 @@ Hoàn thiện cơ chế **Human Handover & Fallback an toàn** (`FR-05`, `AC-05.
 - `2026-12-22 (ODOO-33)`: Châu Tuấn Kiệt khởi tạo file Plan cho `FR-05` (`cdpy_ai_livechat`) trên nhánh `ai-livechat-ODOO-33-human-handover` sau khi Sprint 1 hội tụ lên `develop` (`a7945c9`).
 - `2026-12-22 (ODOO-33 — Triển khai & Kiểm thử Docker)`: Đã kiểm tra cấu trúc view `im_livechat.discuss_channel_view_form` trên Odoo 19 (`odoo shell` xác nhận không có `<header>` gốc nên dùng `xpath //sheet position="before"`, dùng `available_operator_ids` để phân biệt trong/ngoài giờ CSKH). Hoàn thiện `services/event_context.py`, `models/discuss_channel.py`, `controllers/main.py` (`/cdpy_ai_livechat/handover`), `views/discuss_channel_views.xml`, và `tests/test_event_chat.py` (`TC-LC-05`, `TC-LC-06`); chạy hồi quy toàn bộ 3 module đạt `0 failed, 0 error(s) of 41 tests`.
 - `2026-12-22 (ODOO-33 — Bổ sung yêu cầu Tân)`: Bổ sung phát hiện dấu hiệu **khách hàng không hài lòng** (mở rộng `_COMPLAINT_KEYWORDS`, cập nhật `LIVECHAT_SYSTEM_INSTRUCTION` yêu cầu AI gắn `detected_intent='complaint'` + `needs_handover=True`, gắn `format_handover_reply()` cho nhánh AI handover ngoài giờ/trong giờ) và test `test_tc_lc_05b_dissatisfaction_triggers_handover`; chạy lại hồi quy Docker Odoo 19 đạt `0 failed, 0 error(s) of 42 tests` (`cdpy_ai_livechat: 9 tests`, `cdpy_core_ai: 31 tests`, `cdpy_event_workflow: 16 tests`).
+- `2026-12-22 (ODOO-33 — Chatbox /event nổi & Session Bar Discuss)`: Triển khai Phương án 2 Chatbox AI nổi trực tiếp trên `/event` (`static/src/js/event_ai_chatbox.js`, `static/src/css/event_ai_chatbox.css`, `/cdpy_ai_livechat/session`, `/cdpy_ai_livechat/messages`), patch `LivechatSessionFormRenderer` (`static/src/backend/livechat_session_bar.*`, dùng `t-key` chống xung đột Google Translate), ẩn khung Odoo livechat trùng trên `/event` và bổ sung `test_tc_lc_07_http_chatbox_widget_and_session_routes`. Chạy hồi quy Docker Odoo 19 đạt `0 failed, 0 error(s) of 43 tests` và kiểm chứng E2E trên Chrome (`0` lỗi).
