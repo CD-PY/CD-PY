@@ -1,2 +1,1 @@
-# Skeleton module for CDPY Core AI (ODOO-15)
-
+from . import models

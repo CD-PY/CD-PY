@@ -149,7 +149,7 @@ Lưu vết kiểm toán mọi lần gọi Gemini API, phục vụ theo dõi chi 
 | `correlation_id` | `VARCHAR(64)` | `NOT NULL`, `index=True` | Mã truy vết cho mỗi lượt gọi AI. |
 | `feature_module` | `VARCHAR(32)` | `NOT NULL` | `ai_livechat`, `event_workflow`, `crm_automation`. |
 | `provider` | `VARCHAR(32)` | `'gemini'` | Nhà cung cấp AI đang cấu hình. |
-| `model_name` | `VARCHAR(64)` | `'gemini-2.5-flash'` | Tên model đã gọi. |
+| `model_name` | `VARCHAR(64)` | `'gemini-3.5-flash-lite'` | Tên model đã gọi. |
 | `event_id` | `INTEGER` FK → `event_event(id)` | `NULL`, `ondelete='set null'` | Sự kiện ngữ cảnh (nếu có). |
 | `actor_user_id` | `INTEGER` FK → `res_users(id)` | `NULL` | Người dùng kích hoạt (hoặc `Public user` với khách `/event`). |
 | `status` | `VARCHAR(20)` | `NOT NULL` | `success`, `timeout`, `api_error`, `invalid_output`, `disabled`. |
