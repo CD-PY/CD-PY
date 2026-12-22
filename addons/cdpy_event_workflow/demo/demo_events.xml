@@ -6,8 +6,8 @@
     </record>
     <record id="qa_event_public" model="event.event">
         <field name="name">[DEMO] Workshop Python - Công khai</field>
-        <field name="date_begin" eval="(datetime.datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d 02:00:00')"/>
-        <field name="date_end" eval="(datetime.datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d 06:00:00')"/>
+        <field name="date_begin" eval="(datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d 02:00:00')"/>
+        <field name="date_end" eval="(datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d 06:00:00')"/>
         <field name="date_tz">Asia/Ho_Chi_Minh</field>
         <field name="address_id" ref="qa_venue"/>
         <field name="stage_id" ref="event.event_stage_new"/>
@@ -17,8 +17,8 @@
     </record>
     <record id="qa_event_draft" model="event.event">
         <field name="name">[DEMO] Workshop Python - Nháp nội bộ</field>
-        <field name="date_begin" eval="(datetime.datetime.now() + timedelta(days=21)).strftime('%Y-%m-%d 02:00:00')"/>
-        <field name="date_end" eval="(datetime.datetime.now() + timedelta(days=21)).strftime('%Y-%m-%d 06:00:00')"/>
+        <field name="date_begin" eval="(datetime.now() + timedelta(days=21)).strftime('%Y-%m-%d 02:00:00')"/>
+        <field name="date_end" eval="(datetime.now() + timedelta(days=21)).strftime('%Y-%m-%d 06:00:00')"/>
         <field name="date_tz">Asia/Ho_Chi_Minh</field>
         <field name="address_id" ref="qa_venue"/>
         <field name="stage_id" ref="event.event_stage_new"/>

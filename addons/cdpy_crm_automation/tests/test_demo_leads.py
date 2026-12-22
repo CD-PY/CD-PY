@@ -1,4 +1,6 @@
 """ODOO-32 only: verify standard demo lead records, not FR-06/08."""
+import os
+
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -10,6 +12,9 @@ class TestDemoLeads(TransactionCase):
             for xml_id in ("qa_lead_group", "qa_lead_sponsor")
         ]
         module = self.env["ir.module.module"].search([("name", "=", "cdpy_crm_automation")])
+        expected = os.getenv("CDPY_EXPECT_DEMO")
+        if expected in {"0", "1"}:
+            self.assertEqual(bool(module.demo), expected == "1", "Unexpected demo loading mode")
         if not module.demo:
             self.assertFalse(any(records))
             return

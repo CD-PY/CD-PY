@@ -47,10 +47,10 @@ Giữ hướng phụ thuộc một chiều và quyền hiện có. Không để 
 Cài 4 addon trên DB riêng tên `cdpy_odoo32_test_demo` (bật demo),
 với image `odoo:19.0` và `postgres:16`, không gắn key Gemini thật:
 ```sh
-odoo -d cdpy_odoo32_test_demo -i cdpy_core_ai,cdpy_event_workflow,cdpy_ai_livechat,cdpy_crm_automation --test-enable --test-tags /cdpy_core_ai,/cdpy_event_workflow,/cdpy_ai_livechat,/cdpy_crm_automation --stop-after-init
+CDPY_EXPECT_DEMO=1 odoo -d cdpy_odoo32_test_demo --with-demo -i cdpy_core_ai,cdpy_event_workflow,cdpy_ai_livechat,cdpy_crm_automation --test-enable --test-tags /cdpy_core_ai,/cdpy_event_workflow,/cdpy_ai_livechat,/cdpy_crm_automation --stop-after-init
 ```
 Nâng cấp cùng DB bằng `-u`, kiểm tra số lượng XML ID và gate/registration/lead
-không tăng. Cài mới DB khác với `--without-demo=all` và cùng danh sách
+không tăng. Cài mới DB khác với `--without-demo=all` và `CDPY_EXPECT_DEMO=0` và cùng danh sách
 test tags để bảo đảm không nạp record demo. Chỉ chạy trên DB disposable.
 Minh chứng UI: Events mở record [DEMO], tab Tickets hiện Standard còn 4
 và VIP hết chỗ; CRM hiển thị hai lead giả lập. Không chạy kịch bản gửi thật.

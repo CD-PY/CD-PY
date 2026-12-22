@@ -1,4 +1,6 @@
 """ODOO-32: verify the installed demo dataset through the ORM."""
+import os
+
 from odoo.tests.common import TransactionCase, tagged
 
 
@@ -13,6 +15,9 @@ class TestCdpyDemoData(TransactionCase):
             for xml_id in ids
         ]
         demo_module = self.env["ir.module.module"].search([("name", "=", "cdpy_event_workflow")])
+        expected = os.getenv("CDPY_EXPECT_DEMO")
+        if expected in {"0", "1"}:
+            self.assertEqual(bool(demo_module.demo), expected == "1", "Unexpected demo loading mode")
         if not demo_module.demo:
             self.assertFalse(any(records), "Demo XML IDs should not be installed without demo data")
             return
