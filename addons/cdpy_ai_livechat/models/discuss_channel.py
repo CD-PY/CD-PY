@@ -3,7 +3,7 @@ import uuid
 
 from markupsafe import Markup
 
-from odoo import _, fields, models
+from odoo import Command, _, fields, models
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext
 
@@ -111,14 +111,90 @@ class DiscussChannel(models.Model):
             limit=MAX_HISTORY_TURNS,
         )
         operator_partner = self.sudo().livechat_operator_id
+        bot_partner = self.env.ref("base.partner_root", raise_if_not_found=False)
         turns = []
         for msg in reversed(messages):
             text = " ".join(html2plaintext(msg.body or "").split())
             if not text:
                 continue
-            role = "assistant" if (operator_partner and msg.author_id == operator_partner) else "user"
+            is_bot = bool(bot_partner and msg.author_id == bot_partner)
+            is_staff = bool(operator_partner and msg.author_id == operator_partner and not msg.author_guest_id)
+            role = "assistant" if (is_bot or is_staff) else "user"
             turns.append({"role": role, "content": text})
         return turns
+
+    def _cdpy_record_chat_turn(self, user_message, reply_text=None, *, expected_channel_uuid=None, post_assistant=True):
+        """Persist visitor question and AI response on discuss.channel after access verification."""
+        self.ensure_one()
+        self._check_cdpy_visitor_access(expected_channel_uuid=expected_channel_uuid)
+        channel_sudo = self.sudo()
+        partner, guest = self.env["res.partner"]._get_current_persona()
+        clean_user = sanitize_public_reply(user_message)
+        if clean_user:
+            channel_sudo.message_post(
+                body=clean_user,
+                author_id=partner.id if partner else False,
+                author_guest_id=guest.id if (not partner and guest) else False,
+                message_type="comment",
+                subtype_xmlid="mail.mt_comment",
+            )
+        if post_assistant and reply_text:
+            clean_reply = sanitize_public_reply(reply_text)
+            if clean_reply:
+                bot_partner = self.env.ref("base.partner_root", raise_if_not_found=False)
+                channel_sudo.message_post(
+                    body=clean_reply,
+                    author_id=bot_partner.id if bot_partner else False,
+                    message_type="comment",
+                    subtype_xmlid="mail.mt_comment",
+                )
+        return True
+
+    def cdpy_get_public_messages(self, expected_channel_uuid=None, limit=40):
+        """Return visitor-safe conversation messages for the /event chatbox widget."""
+        self.ensure_one()
+        self._check_cdpy_visitor_access(expected_channel_uuid=expected_channel_uuid)
+        messages = self.env["mail.message"].sudo().search(
+            [
+                ("model", "=", "discuss.channel"),
+                ("res_id", "=", self.id),
+                ("message_type", "=", "comment"),
+            ],
+            order="id desc",
+            limit=limit,
+        )
+        bot_partner = self.env.ref("base.partner_root", raise_if_not_found=False)
+        channel_sudo = self.sudo()
+        partner, guest = self.env["res.partner"]._get_current_persona()
+        result = []
+        for msg in reversed(messages):
+            plain = " ".join(html2plaintext(msg.body or "").split())
+            text = sanitize_public_reply(plain)
+            if not text:
+                continue
+            if bot_partner and msg.author_id == bot_partner:
+                role = "assistant"
+                author = "Trợ lý AI"
+            elif msg.author_guest_id or (partner and msg.author_id == partner and not self._is_cdpy_livechat_operator()):
+                role = "user"
+                author = "Bạn"
+            elif msg.author_id and msg.author_id == channel_sudo.livechat_operator_id and channel_sudo.cdpy_ai_mode == "handed_off":
+                role = "operator"
+                author = "CSKH"
+            elif partner and msg.author_id == partner:
+                # When an operator tests the /event chatbox as themselves while AI is active, show as visitor turn.
+                role = "user"
+                author = "Bạn"
+            else:
+                role = "operator"
+                author = "CSKH"
+            result.append({
+                "id": msg.id,
+                "role": role,
+                "author": author,
+                "text": text,
+            })
+        return result
 
     def _cdpy_has_available_operator(self):
         self.ensure_one()
@@ -140,6 +216,13 @@ class DiscussChannel(models.Model):
             "cdpy_handoff_at": handoff_at,
         }
         channel_sudo.write(write_vals)
+        operator_partner = channel_sudo.livechat_operator_id
+        if operator_partner and not channel_sudo.channel_member_ids.filtered(
+            lambda m: m.partner_id == operator_partner
+        ):
+            channel_sudo.write({
+                "channel_member_ids": [Command.create({"partner_id": operator_partner.id})],
+            })
 
         if not was_handed_off or note:
             event_label = (

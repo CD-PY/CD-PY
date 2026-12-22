@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Embed published event context marker on /event pages for livechat session binding (BR-01) -->
+    <!-- Embed published event context & floating AI Chatbox widget on /event pages (BR-01, BR-03) -->
     <template id="website_event_livechat_context" inherit_id="website_event.layout" name="CDPY Livechat Event Context">
         <xpath expr="//div[@id='wrap']" position="inside">
             <div id="cdpy_livechat_event_context"
@@ -8,6 +8,53 @@
                  t-if="event and event.website_published"
                  t-att-data-event-id="event.id"
                  t-att-data-event-name="event.name"/>
+
+            <div id="cdpy_livechat_root"
+                 class="cdpy-chatbox-root"
+                 t-att-data-event-id="event.id if (event and event.website_published) else ''"
+                 t-att-data-event-name="event.name if (event and event.website_published) else ''">
+                <button type="button"
+                        id="cdpy_chatbox_launcher"
+                        class="cdpy-chatbox-launcher"
+                        aria-label="Mở Trợ lý AI hỗ trợ sự kiện">
+                    <span class="cdpy-launcher-dot"/>
+                    <span>Trợ lý AI Sự kiện</span>
+                </button>
+
+                <div id="cdpy_chatbox_panel" class="cdpy-chatbox-panel d-none" style="display: none;" role="dialog" aria-label="Trợ lý AI CD-PY">
+                    <div class="cdpy-chatbox-header">
+                        <div class="cdpy-chatbox-title-wrap">
+                            <div class="cdpy-chatbox-title">Trợ lý AI Hỗ trợ Vé</div>
+                            <div id="cdpy_chatbox_subtitle" class="cdpy-chatbox-subtitle">
+                                <t t-if="event and event.website_published" t-out="event.name"/>
+                                <t t-else="">Hỏi đáp sự kiện công khai</t>
+                            </div>
+                        </div>
+                        <div class="cdpy-chatbox-header-actions">
+                            <span id="cdpy_chatbox_mode_badge" class="cdpy-mode-badge">AI trực</span>
+                            <button type="button" id="cdpy_chatbox_close" class="cdpy-icon-btn" aria-label="Đóng khung chat">×</button>
+                        </div>
+                    </div>
+
+                    <div id="cdpy_chatbox_messages" class="cdpy-chatbox-messages"/>
+
+                    <div id="cdpy_chatbox_quick_actions" class="cdpy-chatbox-quick-actions">
+                        <button type="button" class="cdpy-chip-btn" data-prompt="Sự kiện này còn những hạng vé nào và giá bao nhiêu?">Giá vé &amp; chỗ trống</button>
+                        <button type="button" class="cdpy-chip-btn" data-prompt="Thời gian và địa điểm tổ chức sự kiện?">Thời gian &amp; địa điểm</button>
+                        <button type="button" id="cdpy_chatbox_handover_btn" class="cdpy-chip-btn cdpy-chip-handover">Gặp CSKH</button>
+                    </div>
+
+                    <form id="cdpy_chatbox_form" class="cdpy-chatbox-form">
+                        <input id="cdpy_chatbox_input"
+                               type="text"
+                               class="cdpy-chatbox-input"
+                               maxlength="1000"
+                               placeholder="Nhập câu hỏi về vé, lịch sự kiện..."
+                               autocomplete="off"/>
+                        <button type="submit" id="cdpy_chatbox_send" class="cdpy-chatbox-send">Gửi</button>
+                    </form>
+                </div>
+            </div>
         </xpath>
     </template>
 </odoo>
