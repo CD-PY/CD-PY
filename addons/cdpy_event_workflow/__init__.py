@@ -1,2 +1,2 @@
-# Skeleton module for CDPY Event Workflow (ODOO-15)
-
+from . import models
+from . import wizard
