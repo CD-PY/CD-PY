@@ -1,47 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Inherit event.event Form: Add BTC AI button in header & tab in notebook -->
+    <!-- Inherit event.event Form: Clean full-width BTC AI tab & Chatter /ai history -->
     <record id="view_event_form_inherit_cdpy_btc_ai" model="ir.ui.view">
         <field name="name">event.event.form.inherit.cdpy.btc.ai</field>
         <field name="model">event.event</field>
         <field name="inherit_id" ref="event.view_event_form"/>
         <field name="arch" type="xml">
-            <xpath expr="//header/field[@name='stage_id']" position="before">
-                <button
-                    name="action_open_btc_assistant_wizard"
-                    type="object"
-                    string="Hỏi Trợ lý AI (BTC)"
-                    class="btn-secondary"
-                    groups="event.group_event_user"/>
-            </xpath>
             <xpath expr="//notebook" position="inside">
                 <page name="cdpy_btc_ai" string="Trợ lý AI (BTC)" groups="event.group_event_user">
-                    <group>
-                        <div class="mb-2">
-                            <button
-                                name="action_ask_btc_assistant"
-                                type="object"
-                                string="Cập nhật tóm tắt tiến độ ngay"
-                                class="btn-primary me-2"
-                                groups="event.group_event_user"/>
-                            <button
-                                name="action_open_btc_assistant_wizard"
-                                type="object"
-                                string="Đặt câu hỏi tùy chỉnh"
-                                class="btn-secondary"
-                                groups="event.group_event_user"/>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                        <div class="text-muted">
+                            Gõ <strong>/ai &lt;câu hỏi&gt;</strong> trong mục <strong>Log note</strong> ở khung Chatter bên phải để hỏi trực tiếp và tự động lưu lịch sử.
                         </div>
-                        <field
-                            name="cdpy_ai_brief_summary"
-                            readonly="1"
-                            placeholder="Chưa có tóm tắt AI. Nhấn 'Cập nhật tóm tắt tiến độ ngay' hoặc 'Hỏi Trợ lý AI (BTC)' để tổng hợp số liệu từ ORM..."/>
-                    </group>
+                        <button
+                            name="action_ask_btc_assistant"
+                            type="object"
+                            string="Làm mới tóm tắt"
+                            class="btn btn-primary"
+                            groups="event.group_event_user"/>
+                    </div>
+
+                    <div class="card mb-3">
+                        <div class="card-header fw-bold">
+                            Tóm tắt nhanh mới nhất
+                        </div>
+                        <div class="card-body">
+                            <field
+                                name="cdpy_ai_brief_summary"
+                                readonly="1"
+                                nolabel="1"
+                                class="w-100"
+                                placeholder="Chưa có tóm tắt AI. Nhấn 'Làm mới tóm tắt' hoặc gõ /ai trong Log note bên phải..."/>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h6 class="fw-bold mb-2">Lịch sử hỏi–đáp AI (lưu cùng Chatter)</h6>
+                        <field name="cdpy_ai_history_ids" readonly="1" nolabel="1">
+                            <list string="Lịch sử hỏi–đáp AI" create="0" edit="0" delete="0">
+                                <field name="date" string="Thời gian"/>
+                                <field name="author_id" string="Người gửi"/>
+                                <field name="body" string="Nội dung" widget="html"/>
+                            </list>
+                        </field>
+                    </div>
                 </page>
             </xpath>
         </field>
     </record>
 
-    <!-- Wizard Form: Ask BTC AI Assistant -->
+    <!-- Wizard Form kept for backward compatibility (no redundant header button) -->
     <record id="view_cdpy_btc_assistant_wizard_form" model="ir.ui.view">
         <field name="name">cdpy.btc.assistant.wizard.form</field>
         <field name="model">cdpy.btc.assistant.wizard</field>
@@ -100,4 +108,3 @@
         sequence="45"
         groups="event.group_event_user"/>
 </odoo>
-
