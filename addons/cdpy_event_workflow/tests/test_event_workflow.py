@@ -52,11 +52,23 @@ class TestCdpyEventWorkflow(TransactionCase):
             cls.cancel_stage = cls.env["event.stage"].create(
                 {"name": "Cancelled", "sequence": 99, "pipe_end": True, "fold": True}
             )
+        booked_ids = cls.env["event.event"]._get_booked_stage_ids()
+        if booked_ids:
+            cls.booked_stage = cls.env["event.stage"].browse(next(iter(booked_ids)))
+        else:
+            cls.booked_stage = cls.env["event.stage"].create({"name": "Booked", "sequence": 2})
         announced_ids = cls.env["event.event"]._get_announced_stage_ids()
         if announced_ids:
             cls.announced_stage = cls.env["event.stage"].browse(next(iter(announced_ids)))
         else:
-            cls.announced_stage = cls.env["event.stage"].create({"name": "Announced"})
+            cls.announced_stage = cls.env["event.stage"].create({"name": "Announced", "sequence": 3})
+        done_ids = cls.env["event.event"]._get_done_stage_ids()
+        if done_ids:
+            cls.done_stage = cls.env["event.stage"].browse(next(iter(done_ids)))
+        else:
+            cls.done_stage = cls.env["event.stage"].create(
+                {"name": "Ended", "sequence": 5, "pipe_end": True, "fold": True}
+            )
 
     def _create_sample_event(self, name="[TEST] Su kien ODOO-29", address=None, begin=None, end=None):
         return self.env["event.event"].with_user(self.event_user).create(
@@ -102,6 +114,91 @@ class TestCdpyEventWorkflow(TransactionCase):
                         }
                     )
 
+    def test_tc_ew_01b_stage_bound_sequential_gate_unlock(self):
+        """Gates unlock strictly by phase (New->G1, Booked->G2/G3, Announced->G4, Ended->G5) while preserving all 5 rows for AI."""
+        # Cannot create event directly in Booked / Ended stage before gates are approved
+        with self.assertRaises(UserError) as err_booked_create:
+            self.env["event.event"].with_user(self.event_user).create(
+                {
+                    "name": "[TEST] Skip New Stage",
+                    "date_begin": "2026-12-28 02:00:00",
+                    "date_end": "2026-12-28 09:00:00",
+                    "stage_id": self.booked_stage.id,
+                }
+            )
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_booked_create.exception))
+
+        event = self._create_sample_event(name="[TEST] Stage-Bound Gates")
+        # DB keeps all 5 gates for AI/reporting (ODOO-30), UI visible list only shows G1 in New stage
+        self.assertEqual(sorted(event.cdpy_gate_ids.mapped("gate_code")), ["G1", "G2", "G3", "G4", "G5"])
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1"])
+
+        # Regression ODOO-30: BTC AI context still sees all 5 pending gates
+        btc_ctx = event.with_user(self.event_user).build_btc_event_context()[event.id]
+        self.assertEqual(btc_ctx["pending_gates"], ["G1", "G2", "G3", "G4", "G5"])
+
+        gate_by_code = {g.gate_code: g for g in event.cdpy_gate_ids}
+
+        # Cannot move to Booked before G1 is approved
+        with self.assertRaises(UserError) as err_to_booked:
+            event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_to_booked.exception))
+
+        # Cannot edit checklist_note or submit locked G2
+        with self.assertRaises(UserError) as err_note_g2:
+            gate_by_code["G2"].with_user(self.event_user).write({"checklist_note": "Truoc han"})
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_note_g2.exception))
+
+        with self.assertRaises(UserError) as err_submit_g2:
+            gate_by_code["G2"].with_user(self.event_user).action_submit()
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_submit_g2.exception))
+
+        # Approve G1 while still in New -> G2 remains locked until event moves to Booked
+        gate_by_code["G1"].with_user(self.event_user).action_submit()
+        gate_by_code["G1"].with_user(self.pm_user).action_approve()
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1"])
+        with self.assertRaises(UserError) as err_g2_before_booked:
+            gate_by_code["G2"].with_user(self.event_user).action_submit()
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_g2_before_booked.exception))
+
+        # Move to Booked -> G2 unlocks automatically; G3 stays locked until G2 is approved
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2"])
+
+        # Rejecting G2 keeps G2 visible for resubmission and keeps G3 locked
+        gate_by_code["G2"].with_user(self.event_user).action_submit()
+        gate_by_code["G2"].with_user(self.pm_user).action_reject()
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2"])
+
+        # Resubmit & approve G2 -> G3 unlocks inside Booked; G4 stays locked
+        gate_by_code["G2"].with_user(self.event_user).action_submit()
+        gate_by_code["G2"].with_user(self.pm_user).action_approve()
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3"])
+
+        # Approve G3 while in Booked -> G4 stays locked until moving to Announced
+        gate_by_code["G3"].with_user(self.event_user).action_submit()
+        gate_by_code["G3"].with_user(self.pm_user).action_approve()
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3"])
+
+        # Move to Announced -> G4 unlocks; cannot move to Ended before G4 is approved
+        event.with_user(self.pm_user).write({"stage_id": self.announced_stage.id})
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3", "G4"])
+        with self.assertRaises(UserError) as err_to_ended:
+            event.with_user(self.pm_user).write({"stage_id": self.done_stage.id})
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_to_ended.exception))
+
+        # Approve G4 and move to Ended -> G5 unlocks and can be approved
+        gate_by_code["G4"].with_user(self.event_user).action_submit()
+        gate_by_code["G4"].with_user(self.pm_user).action_approve()
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3", "G4"])
+
+        event.with_user(self.pm_user).write({"stage_id": self.done_stage.id})
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3", "G4", "G5"])
+
+        gate_by_code["G5"].with_user(self.event_user).action_submit()
+        gate_by_code["G5"].with_user(self.pm_user).action_approve()
+        self.assertEqual(event.cdpy_current_gate, "G5")
+
     def test_tc_ew_02_rbac_04_submit_and_block_self_approve(self):
         """TC-EW-02 / RBAC-04: event_user submits G1, self-approve/bypass fails; pm_user approves in order."""
         event = self._create_sample_event(name="[TEST] TC-EW-02 RBAC")
@@ -144,7 +241,8 @@ class TestCdpyEventWorkflow(TransactionCase):
             gate_g3.with_user(self.pm_user).action_approve()
         self.assertIn("CDPY_GATE_NOT_APPROVED", str(err.exception))
 
-        # Batch approve in unsorted order [G3, G2] succeeds sequentially
+        # Move event to Booked after G1, then batch approve in unsorted order [G3, G2] succeeds sequentially
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
         gate_g2 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G2")
         (gate_g3 | gate_g2).with_user(self.pm_user).action_approve()
         self.assertEqual(event.cdpy_current_gate, "G3")
@@ -172,7 +270,12 @@ class TestCdpyEventWorkflow(TransactionCase):
             event.with_user(self.pm_user).write({"stage_id": self.announced_stage.id})
         self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_stage.exception))
 
-        for code in ("G1", "G2", "G3"):
+        gate_g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        gate_g1.with_user(self.event_user).action_submit()
+        gate_g1.with_user(self.pm_user).action_approve()
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+
+        for code in ("G2", "G3"):
             gate = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == code)
             gate.with_user(self.event_user).action_submit()
             gate.with_user(self.pm_user).action_approve()
@@ -203,8 +306,11 @@ class TestCdpyEventWorkflow(TransactionCase):
         with self.assertRaises(AccessError):
             event.with_user(self.event_user).action_open_cancel_wizard()
 
-        # Approve G1-G3 and publish first, then cancel via wizard
-        for code in ("G1", "G2", "G3"):
+        # Approve G1 -> move Booked -> approve G2-G3 and publish first, then cancel via wizard
+        gate_g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        gate_g1.with_user(self.pm_user).action_approve()
+        event.with_user(self.pm_user).write({"stage_id": self.booked_stage.id})
+        for code in ("G2", "G3"):
             gate = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == code)
             gate.with_user(self.pm_user).action_approve()
         event.with_user(self.pm_user).write({"website_published": True})
@@ -234,6 +340,14 @@ class TestCdpyEventWorkflow(TransactionCase):
         # Cannot re-publish a cancelled event even though G3 was approved
         with self.assertRaises(UserError):
             event.with_user(self.pm_user).write({"website_published": True})
+
+        # Cancelled event keeps approved G1-G3 visible for audit but locks & blocks G4/G5
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3"])
+        gate_g4 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G4")
+        with self.assertRaises(UserError):
+            gate_g4.with_user(self.event_user).action_submit()
+        with self.assertRaises(UserError):
+            gate_g4.with_user(self.pm_user).action_approve()
 
         # Duplicating a cancelled event does not copy cancel reason
         copied = event.with_user(self.event_user).copy({"stage_id": False})
