@@ -13,6 +13,7 @@
         "views/event_gate_views.xml",
         "views/event_btc_assistant_views.xml",
     ],
+    "demo": ["demo/demo_events.xml"],
     "installable": True,
     "application": False,
 }

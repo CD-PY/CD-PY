@@ -5,7 +5,7 @@
 - **Nhánh chính:** `develop` (QA liên module, theo DoR/DoD của thẻ)
 - **Nhánh con:** `qa-ODOO-32-demo-data-mock-gemini`
 - **Người thực hiện:** Trần Đình Tình
-- **Trạng thái:** Tình đã duyệt hướng thực hiện; ODOO-28 đã vào `develop`. Chờ Leader/nhóm xác nhận Plan theo DoR; chưa sửa code.
+- **Trạng thái:** Tình đã duyệt hướng thực hiện; ODOO-28 đã vào `develop`. Tình xác nhận Kiệt đã duyệt Plan ngày 22/12; triển khai nhánh QA.
 
 ## 1. Mục tiêu
 Chuẩn bị dữ liệu giả và mô phỏng Gemini để nhóm chạy kiểm thử Odoo 19 offline, lặp lại được. Hoàn thiện các bước và kết quả kỳ vọng cho 26 mã TC đã có trong SRS v2.3 và test-plan; không đánh dấu Pass chỉ vì đã viết kịch bản.
@@ -36,3 +36,21 @@ Giữ hướng phụ thuộc một chiều và quyền hiện có. Không để 
 ## 6. Nhật ký sửa lỗi / cập nhật
 - 2026-12-18 (ODOO-32): Lập bản dự thảo; chưa sửa code hoặc trạng thái Jira.
 - 2026-12-22 (ODOO-32): Kiểm tra Jira: ODOO-28, 29, 30, 31 và 41 đã Done; ODOO-32 In Progress. Core AI đã lên develop. PR #38 (ODOO-33, Sprint 2) cũng đã merge; test bàn giao là minh chứng của nhóm, không thay thế chạy QA của ODOO-32. Trước khi code, kiểm tra lại develop và quy tắc gate mới (PR #34 nếu đã tích hợp): G1 → Booked → G2/G3 → publish; giữ một sự kiện nháp riêng. Đối với CRM, dùng fixture `crm.lead` chuẩn nếu addon chưa có FR-06/08, ghi rõ các ca nghiệp vụ CRM chưa chạy, không tự làm thay thẻ Sprint 2. Không tự tạo schema hoặc thay đổi quyền. Giữ 26 mã TC gốc; TC-LC bổ sung được ghi riêng. Chưa chạy test; chờ Leader/nhóm duyệt.
+
+- 2026-12-22 (ODOO-32): Bổ sung demo XML theo hai addon sở hữu model, có noupdate IDs, gates qua action thật; mock HTTP dùng chung trong Core AI tests; bổ sung 26 TC thao tác chi tiết. Chưa xác nhận Docker cho commit này.
+
+### Minh chứng kiểm tra trước khi chạy Docker
+- Static: compileall PASS; 18 XML parse hợp lệ; tất cả manifest data/demo trỏ file tồn tại; 26/26 ID chi tiết không trùng.
+- Mock HTTP: 7 tình huống chạy trực tiếp qua transport thật với mock offline PASS (success, invalid JSON, timeout, 429, 503, 403, unexpected call). Chưa chạy ORM hoặc Odoo Docker trong lần kiểm tra này.
+
+### Chạy kiểm thử trên DB cô lập
+Cài 4 addon trên DB riêng tên `cdpy_odoo32_test_demo` (bật demo),
+với image `odoo:19.0` và `postgres:16`, không gắn key Gemini thật:
+```sh
+odoo -d cdpy_odoo32_test_demo -i cdpy_core_ai,cdpy_event_workflow,cdpy_ai_livechat,cdpy_crm_automation --test-enable --test-tags /cdpy_core_ai,/cdpy_event_workflow,/cdpy_ai_livechat,/cdpy_crm_automation --stop-after-init
+```
+Nâng cấp cùng DB bằng `-u`, kiểm tra số lượng XML ID và gate/registration/lead
+không tăng. Cài mới DB khác với `--without-demo=all` và cùng danh sách
+test tags để bảo đảm không nạp record demo. Chỉ chạy trên DB disposable.
+Minh chứng UI: Events mở record [DEMO], tab Tickets hiện Standard còn 4
+và VIP hết chỗ; CRM hiển thị hai lead giả lập. Không chạy kịch bản gửi thật.
