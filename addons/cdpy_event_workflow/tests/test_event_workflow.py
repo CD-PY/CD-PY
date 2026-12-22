@@ -305,3 +305,23 @@ class TestCdpyEventWorkflow(TransactionCase):
         with self.assertRaises(UserError):
             event.with_user(self.pm_user).unlink()
         self.assertTrue(incident.exists())
+
+    def test_install_mode_requires_superuser_for_demo_data(self):
+        """PR #26 review fix: install_mode allows su XML demo loading while blocking non-su spoofing."""
+        vals = {
+            "name": "[TEST] Demo XML Event",
+            "date_begin": "2026-12-29 02:00:00",
+            "date_end": "2026-12-29 09:00:00",
+            "address_id": self.venue_a.id,
+            "website_published": True,
+        }
+        with self.assertRaises(AccessError):
+            self.env["event.event"].with_user(self.event_user).with_context(install_mode=True).create(vals)
+
+        with self.assertRaises(UserError) as err:
+            self.env["event.event"].with_user(self.pm_user).with_context(install_mode=True).create(vals)
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err.exception))
+
+        demo_event = self.env["event.event"].sudo().with_context(install_mode=True).create(vals)
+        self.assertTrue(demo_event.website_published)
+        self.assertEqual(sorted(demo_event.cdpy_gate_ids.mapped("gate_code")), ["G1", "G2", "G3", "G4", "G5"])

@@ -156,37 +156,42 @@ class EventEvent(models.Model):
                 )
             )
 
+    def _is_module_data_load(self):
+        # Allow Odoo XML/CSV data/demo loading (sudo + install_mode) without allowing RPC spoofing.
+        return bool(self.env.su and self.env.context.get("install_mode"))
+
     @api.model_create_multi
     def create(self, vals_list):
-        announced_stage_ids = self._get_announced_stage_ids()
-        cancel_stage_ids = self._get_cancel_stage_ids()
-        for vals in vals_list:
-            if bool(vals.get("website_published")) or bool(vals.get("is_published")):
-                self._check_approver_access(_("công bố / mở bán sự kiện trên website"))
-                raise UserError(
-                    _(
-                        "CDPY_GATE_NOT_APPROVED: Sự kiện mới chưa được phê duyệt cổng G3 "
-                        "nên không thể công bố / mở bán ngay khi khởi tạo."
-                    )
-                )
-            stage_id = vals.get("stage_id")
-            if stage_id:
-                if stage_id in announced_stage_ids:
+        if not self._is_module_data_load():
+            announced_stage_ids = self._get_announced_stage_ids()
+            cancel_stage_ids = self._get_cancel_stage_ids()
+            for vals in vals_list:
+                if bool(vals.get("website_published")) or bool(vals.get("is_published")):
+                    self._check_approver_access(_("công bố / mở bán sự kiện trên website"))
                     raise UserError(
                         _(
                             "CDPY_GATE_NOT_APPROVED: Sự kiện mới chưa được phê duyệt cổng G3 "
-                            "nên không thể khởi tạo ở trạng thái Đã thông báo."
+                            "nên không thể công bố / mở bán ngay khi khởi tạo."
                         )
                     )
-                if stage_id in cancel_stage_ids:
-                    self._check_approver_access(_("hủy sự kiện"))
-                    if not (vals.get("cdpy_cancel_reason") or "").strip():
+                stage_id = vals.get("stage_id")
+                if stage_id:
+                    if stage_id in announced_stage_ids:
                         raise UserError(
                             _(
-                                "Bắt buộc nhập lý do hủy sự kiện (cdpy_cancel_reason) khi tạo "
-                                "sự kiện ở trạng thái Đã hủy."
+                                "CDPY_GATE_NOT_APPROVED: Sự kiện mới chưa được phê duyệt cổng G3 "
+                                "nên không thể khởi tạo ở trạng thái Đã thông báo."
                             )
                         )
+                    if stage_id in cancel_stage_ids:
+                        self._check_approver_access(_("hủy sự kiện"))
+                        if not (vals.get("cdpy_cancel_reason") or "").strip():
+                            raise UserError(
+                                _(
+                                    "Bắt buộc nhập lý do hủy sự kiện (cdpy_cancel_reason) khi tạo "
+                                    "sự kiện ở trạng thái Đã hủy."
+                                )
+                            )
 
         events = super().create(vals_list)
         existing_gates = self.env["cdpy.event.gate"].search([("event_id", "in", events.ids)])
@@ -206,10 +211,11 @@ class EventEvent(models.Model):
         return events
 
     def write(self, vals):
-        wants_publish = bool(vals.get("website_published")) or bool(vals.get("is_published"))
+        is_data_load = self._is_module_data_load()
+        wants_publish = (bool(vals.get("website_published")) or bool(vals.get("is_published"))) and not is_data_load
         target_stage_id = vals.get("stage_id")
-        cancel_stage_ids = self._get_cancel_stage_ids() if (wants_publish or target_stage_id) else set()
-        moving_to_cancel = bool(target_stage_id and target_stage_id in cancel_stage_ids)
+        cancel_stage_ids = self._get_cancel_stage_ids() if (wants_publish or (target_stage_id and not is_data_load)) else set()
+        moving_to_cancel = bool(target_stage_id and not is_data_load and target_stage_id in cancel_stage_ids)
 
         if wants_publish:
             self._check_approver_access(_("công bố / mở bán sự kiện trên website"))
@@ -224,7 +230,7 @@ class EventEvent(models.Model):
             self._check_gate_approved("G3", _("công bố / mở bán sự kiện trên website"))
 
         events_entering_cancel = self.browse()
-        if target_stage_id:
+        if target_stage_id and not is_data_load:
             if target_stage_id in self._get_announced_stage_ids():
                 self._check_gate_approved("G3", _("chuyển sang giai đoạn Đã thông báo"))
             if moving_to_cancel:
