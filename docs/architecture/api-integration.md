@@ -8,7 +8,7 @@
 | **Phiên bản** | 1.1 (Bám sát 100% cấu trúc `addons/cdpy_*` trong `ODOO-7_directory-map.md`, không dùng Microservices) |
 | **Ngày cập nhật** | 10/12/2026 |
 | **Nền tảng & Thư viện** | **Odoo 19.0 Community**, PostgreSQL 16, Python 3.10–3.12, `requests>=2.32.3`, `python-dotenv>=1.0.1` |
-| **Tích hợp ngoài duy nhất** | **Google Gemini API** (`gemini-2.5-flash`) gọi trực tiếp từ `addons/cdpy_core_ai/services/ai_client.py` |
+| **Tích hợp ngoài duy nhất** | **Google Gemini API** (`gemini-3.5-flash-lite`) gọi trực tiếp từ `addons/cdpy_core_ai/services/ai_client.py` |
 | **Tài liệu liên quan** | `AGENTS.md`, `docs/architecture/ODOO-7_directory-map.md`, `Tai_lieu_thiet_ke_he_thong_quan_ly_su_kien_Odoo19_AI.md`, `docs/architecture/ai-schema-contract.md`, `docs/architecture/rbac-security.md` |
 
 ---
@@ -93,7 +93,7 @@ Khớp với `.env.example` của repo `CD-PY`:
 
 | Tham số | Giá trị mặc định | Nguồn cấu hình & Quy tắc bảo mật |
 | :--- | :--- | :--- |
-| **HTTP Method & URL** | `POST https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent` | Xây dựng trong `ai_provider.py` từ `AI_PROVIDER=gemini` và `AI_MODEL=gemini-2.5-flash`. |
+| **HTTP Method & URL** | `POST https://generativelanguage.googleapis.com/v1beta/models/{AI_MODEL}:generateContent` | Xây dựng trong `ai_provider.py` từ `AI_PROVIDER=gemini` và `AI_MODEL=gemini-3.5-flash-lite`. |
 | **Header xác thực** | `x-goog-api-key: <AI_API_KEY>` | Nạp từ `.env` (qua `python-dotenv`) hoặc `ir.config_parameter` quyền `base.group_system` trong RAM. **Không** gắn key vào query string `?key=...` để tránh lộ trong log. |
 | **Content-Type** | `application/json; charset=utf-8` | Chuẩn UTF-8 hỗ trợ đầy đủ tiếng Việt. |
 | **Timeout** | `AI_TIMEOUT_SECONDS=15` (`connect=5s, read=15s`) | Khóa cứng thời gian chờ để không làm treo worker web của Odoo 19. |
