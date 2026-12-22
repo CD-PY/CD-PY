@@ -1,8 +1,13 @@
+import re
 import uuid
 from markupsafe import Markup, escape
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError
+from odoo.tools import html2plaintext
+
+AI_NOTE_MARKER = "[Trợ lý AI BTC]"
+AI_COMMAND_RE = re.compile(r"^/ai(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
 
 
 class EventEventAiAssistant(models.Model):
@@ -13,6 +18,38 @@ class EventEventAiAssistant(models.Model):
         readonly=True,
         help="Bản tóm tắt tiến độ vé, check-in và cổng kiểm soát do Trợ lý AI tạo cho BTC.",
     )
+    cdpy_ai_history_ids = fields.Many2many(
+        "mail.message",
+        compute="_compute_cdpy_ai_history_ids",
+        string="Lịch sử hỏi–đáp AI (BTC)",
+        help="Danh sách câu hỏi /ai và phản hồi [Trợ lý AI BTC] lưu trực tiếp trong Chatter của sự kiện.",
+    )
+
+    @api.depends("message_ids")
+    def _compute_cdpy_ai_history_ids(self):
+        """Batch-load AI Q&A messages from mail.message (single source of truth with Chatter)."""
+        event_ids = self.ids
+        history_by_event = {eid: [] for eid in event_ids}
+        if event_ids:
+            mt_note = self.env.ref("mail.mt_note", raise_if_not_found=False)
+            mt_comment = self.env.ref("mail.mt_comment", raise_if_not_found=False)
+            subtype_ids = [s.id for s in (mt_note, mt_comment) if s]
+            domain = [
+                ("model", "=", "event.event"),
+                ("res_id", "in", event_ids),
+                ("message_type", "=", "comment"),
+            ]
+            if subtype_ids:
+                domain.append(("subtype_id", "in", subtype_ids))
+            messages = self.env["mail.message"].search(domain, order="date desc, id desc")
+            for msg in messages:
+                plain = (html2plaintext(msg.body or "") or "").strip()
+                if AI_NOTE_MARKER in plain or AI_COMMAND_RE.match(plain):
+                    history_by_event[msg.res_id].append(msg.id)
+        for event in self:
+            event.cdpy_ai_history_ids = [
+                (6, 0, history_by_event.get(event.id, []))
+            ]
 
     def _check_btc_assistant_access(self):
         """Ensure only internal event users (R4/R6/R7) can invoke BTC AI assistant (BR-03)."""
@@ -162,7 +199,7 @@ class EventEventAiAssistant(models.Model):
         if question:
             lines.append(f"- Câu hỏi BTC: {question}")
         if fallback_reason:
-            lines.append(f"- Chế độ Fallback ORM ({fallback_reason}): AI chỉ cung cấp số liệu thật từ Odoo ORM, không tự ý thay đổi dữ liệu.")
+            lines.append("- Đang hiển thị số liệu trực tiếp từ Odoo ORM (chế độ dự phòng).")
         lines.append("- Lưu ý BR-04: Mọi thao tác duyệt cổng, mở bán hoặc check-in đều cần nhân sự có quyền xác nhận.")
         return "\n".join(lines)
 
@@ -253,9 +290,17 @@ class EventEventAiAssistant(models.Model):
 
             escaped_lines = Markup("<br/>").join(escape(line) for line in summary_text.splitlines())
             note_body = Markup(
-                "<p><strong>[Trợ lý AI BTC]</strong></p><p>%s</p>"
-            ) % escaped_lines
-            event.message_post(body=note_body, subtype_xmlid="mail.mt_note")
+                "<p><strong>%s</strong></p><p>%s</p>"
+            ) % (AI_NOTE_MARKER, escaped_lines)
+            bot_partner = self.env.ref("base.partner_root", raise_if_not_found=False)
+            post_kwargs = {
+                "body": note_body,
+                "subtype_xmlid": "mail.mt_note",
+                "message_type": "comment",
+            }
+            if bot_partner:
+                post_kwargs["author_id"] = bot_partner.id
+            event.with_context(cdpy_skip_ai_hook=True).message_post(**post_kwargs)
 
             results[event.id] = {
                 "summary": summary_text,
@@ -265,6 +310,37 @@ class EventEventAiAssistant(models.Model):
             }
 
         return results
+
+    def message_post(self, **kwargs):
+        """Allow BTC users to chat directly in Chatter ('/ai <question>') from Log note or Send message.
+
+        AI replies are always posted as internal Log notes (mail.mt_note) to avoid emailing internal data (BR-03).
+        """
+        message = super().message_post(**kwargs)
+        if self.env.context.get("cdpy_skip_ai_hook"):
+            return message
+        if not self.env.user.has_group("event.group_event_user"):
+            return message
+
+        subtype_xmlid = kwargs.get("subtype_xmlid")
+        mt_note = self.env.ref("mail.mt_note", raise_if_not_found=False)
+        mt_comment = self.env.ref("mail.mt_comment", raise_if_not_found=False)
+        allowed_subtype_ids = {s.id for s in (mt_note, mt_comment) if s}
+        is_chat_message = (
+            subtype_xmlid in ("mail.mt_note", "mail.mt_comment")
+            or kwargs.get("subtype_id") in allowed_subtype_ids
+        )
+        if not is_chat_message:
+            return message
+
+        plain_body = (html2plaintext(kwargs.get("body") or "") or "").strip()
+        match = AI_COMMAND_RE.match(plain_body)
+        if match:
+            question = (match.group(1) or "").strip() or None
+            self.with_context(cdpy_skip_ai_hook=True).action_ask_btc_assistant(
+                question=question
+            )
+        return message
 
     def action_open_btc_assistant_wizard(self):
         """Open modal wizard so BTC can type a custom question for this event."""
