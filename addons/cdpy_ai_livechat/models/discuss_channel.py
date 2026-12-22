@@ -333,14 +333,22 @@ class DiscussChannel(models.Model):
         detected_intent = data.get("detected_intent", "event_qa")
         needs_handover = bool(data.get("needs_handover")) or detected_intent in ("complaint", "human_request")
         handover_reason = None
+        has_online_operator = self._cdpy_has_available_operator()
         if needs_handover:
             handover_reason = normalize_handover_reason(
                 data.get("handover_reason"),
                 detected_intent=detected_intent,
             )
-            self.cdpy_trigger_handover(
+            handover_state = self.cdpy_trigger_handover(
                 reason=handover_reason,
                 expected_channel_uuid=expected_channel_uuid,
+            )
+            has_online_operator = handover_state["operator_available"]
+            reply_text = format_handover_reply(
+                reply_text,
+                has_online_operator=has_online_operator,
+                reason=handover_reason,
+                orm_context=orm_context,
             )
 
         return {
@@ -352,6 +360,6 @@ class DiscussChannel(models.Model):
             "handover_reason": handover_reason,
             "cited_event_ids": cited_ids,
             "ai_mode": channel_sudo.cdpy_ai_mode,
-            "operator_available": self._cdpy_has_available_operator(),
+            "operator_available": has_online_operator,
             "orm_context": orm_context,
         }

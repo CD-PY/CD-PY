@@ -262,6 +262,78 @@ class TestCdpyPublicEventChat(TransactionCase):
         self.assertEqual(self.channel_a.cdpy_ai_mode, "ai_active")
         self.assertFalse(self.channel_a.cdpy_handoff_reason)
 
+    def test_tc_lc_05b_dissatisfaction_triggers_handover(self):
+        """Dissatisfaction signs (explicit phrases or AI sentiment flag) hand over to CSKH."""
+        self.assertEqual(
+            detect_explicit_handover_reason("Dịch vụ quá tệ, tôi rất không hài lòng với cách hỗ trợ!"),
+            "complaint",
+        )
+        self.assertEqual(
+            detect_explicit_handover_reason("Thất vọng thật sự, quá chán"),
+            "complaint",
+        )
+
+        # Path 1: Explicit dissatisfaction phrase hands off immediately without calling AI.
+        channel_as_guest_a = self.channel_a.with_user(self.public_user).with_context(guest=self.guest_a)
+        channel_as_guest_a.cdpy_bind_event(
+            self.event_public_a.id,
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+        res_explicit = channel_as_guest_a.cdpy_ask_public_assistant(
+            "Tôi không hài lòng chút nào với phản hồi vừa rồi!",
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+        self.assertEqual(res_explicit["status"], "handed_off")
+        self.assertTrue(res_explicit["needs_handover"])
+        self.assertEqual(res_explicit["handover_reason"], "complaint")
+        self.assertEqual(self.channel_a.cdpy_ai_mode, "handed_off")
+
+        # Path 2: Subtle/indirect dissatisfaction detected by AI also switches session to CSKH.
+        if "cdpy.ai.client" in self.env:
+            channel_as_guest_b = self.channel_b.with_user(self.public_user).with_context(guest=self.guest_b)
+            channel_as_guest_b.cdpy_bind_event(
+                self.event_public_b.id,
+                expected_channel_uuid=self.channel_b.uuid,
+            )
+            self.livechat_channel.write({"user_ids": [Command.clear()]})
+            ai_dissatisfaction = {
+                "status": "success",
+                "fallback_required": False,
+                "structured_data": {
+                    "reply_text": "Xin lỗi bạn vì trải nghiệm chưa như mong đợi.",
+                    "detected_intent": "complaint",
+                    "needs_handover": True,
+                    "handover_reason": "complaint",
+                    "cited_event_ids": [self.event_public_b.id],
+                    "extracted_lead_candidate": None,
+                },
+            }
+            with patch.object(
+                type(self.env["cdpy.ai.client"]),
+                "generate_structured",
+                return_value=ai_dissatisfaction,
+            ):
+                res_ai = channel_as_guest_b.cdpy_ask_public_assistant(
+                    "Sao tổ chức lộn xộn thế nhỉ, đợi mãi chưa thấy phản hồi",
+                    expected_channel_uuid=self.channel_b.uuid,
+                )
+            self.assertTrue(res_ai["needs_handover"])
+            self.assertEqual(res_ai["handover_reason"], "complaint")
+            self.assertEqual(self.channel_b.cdpy_ai_mode, "handed_off")
+            self.assertEqual(self.channel_b.cdpy_handoff_reason, "complaint")
+            self.assertIn("ngoài giờ trực CSKH", res_ai["reply_text"])
+
+            with patch.object(
+                type(self.env["cdpy.ai.client"]),
+                "generate_structured",
+            ) as mocked_gen:
+                follow_up = channel_as_guest_b.cdpy_ask_public_assistant(
+                    "Alo có ai ở đó không?",
+                    expected_channel_uuid=self.channel_b.uuid,
+                )
+            mocked_gen.assert_not_called()
+            self.assertEqual(follow_up["status"], "handed_off")
+
     def test_tc_lc_06_api_error_timeout_and_out_of_hours_fallback(self):
         """TC-LC-06: API 429/timeout hands off safely with ORM info & out-of-hours contact guidance."""
         channel_as_guest_b = self.channel_b.with_user(self.public_user).with_context(guest=self.guest_b)

@@ -10,7 +10,7 @@
 
 ## 1. Mục tiêu
 Hoàn thiện cơ chế **Human Handover & Fallback an toàn** (`FR-05`, `AC-05.1`–`AC-05.2`, `BR-05`) trong `addons/cdpy_ai_livechat` dựa trên nền `ODOO-31` đã lên `develop`:
-- **Chuyển tiếp chủ động (`TC-LC-05`):** Khi khách hàng khiếu nại, đòi hoàn tiền, hỏi ngoài phạm vi dữ liệu công khai hoặc yêu cầu gặp nhân viên (`needs_handover=True` hoặc từ khóa/ý định kích hoạt handover) → chuyển `discuss.channel.cdpy_ai_mode` sang `'handed_off'`, ghi nhận `cdpy_handoff_reason` (`customer_request`, `complaint`, `out_of_scope`) và `cdpy_handoff_at`, đồng thời gửi ghi chú nội bộ/thông báo cho nhân viên trực Thảo luận (`im_livechat`).
+- **Chuyển tiếp chủ động (`TC-LC-05`, `TC-LC-05b`):** Khi khách hàng khiếu nại, **có dấu hiệu không hài lòng** (từ khóa/cảm xúc tiêu cực như *không hài lòng, thất vọng, quá tệ, bức xúc...* hoặc AI gắn `detected_intent='complaint'` / `needs_handover=True`), đòi hoàn tiền, hỏi ngoài phạm vi dữ liệu công khai hoặc yêu cầu gặp nhân viên → chuyển `discuss.channel.cdpy_ai_mode` sang `'handed_off'`, ghi nhận `cdpy_handoff_reason` (`customer_request`, `complaint`, `out_of_scope`) và `cdpy_handoff_at`, đồng thời gửi ghi chú nội bộ/thông báo cho nhân viên trực Thảo luận (`im_livechat`).
 - **Ngừng AI phản hồi sau Handover:** Khi phiên đã ở `cdpy_ai_mode == 'handed_off'`, AI tuyệt đối không tự động sinh thêm phản hồi chen ngang nhân viên (`BR-05`) cho đến khi nhân viên chủ động chuyển lại nếu cần.
 - **Fallback an toàn khi lỗi API / vượt Rate Limit / ngoài giờ (`TC-LC-06`):** Khi `cdpy.ai.client` trả `timeout`, `api_error` (`401/403/429/5xx`), `invalid_output`, `disabled` hoặc vượt Rate Limit → trả câu phản hồi an toàn + thông tin từ ORM công khai (không crash `/event` hay đăng ký vé), gắn cờ handover sang CSKH; nếu ngoài giờ không có nhân viên trực, bổ sung thông báo hướng dẫn để lại thông tin liên hệ (tên/email/SĐT qua kênh chat để CSKH xử lý và phục vụ luồng `FR-06` về sau).
 
@@ -53,7 +53,7 @@ Hoàn thiện cơ chế **Human Handover & Fallback an toàn** (`FR-05`, `AC-05.
 ## 5. Cách kiểm tra (Verification)
 - [x] `python -m compileall -q addons` *(Pass, exit 0 — ngày 22/12/2026)*
 - [x] Parse kiểm tra hợp lệ toàn bộ `*.xml` trong `addons/` (`15/15` file hợp lệ, `0` thẻ `<tree>`)
-- [x] Chạy Docker Odoo 19 `-u cdpy_core_ai,cdpy_event_workflow,cdpy_ai_livechat --test-enable --test-tags /cdpy_core_ai,/cdpy_event_workflow,/cdpy_ai_livechat` trên DB `cdpy_odoo19_int_test` *(Pass **`0 failed, 0 error(s) of 41 tests`** (`cdpy_ai_livechat` 8 + `cdpy_core_ai` 31 + `cdpy_event_workflow` 16, gồm `TC-LC-05` & `TC-LC-06`))*
+- [x] Chạy Docker Odoo 19 `-u cdpy_core_ai,cdpy_event_workflow,cdpy_ai_livechat --test-enable --test-tags /cdpy_core_ai,/cdpy_event_workflow,/cdpy_ai_livechat` trên DB `cdpy_odoo19_int_test` *(Pass **`0 failed, 0 error(s) of 42 tests`** (`cdpy_ai_livechat` 9 + `cdpy_core_ai` 31 + `cdpy_event_workflow` 16, gồm `TC-LC-05`, `TC-LC-05b` không hài lòng & `TC-LC-06`))*
 - [ ] Kiểm tra thủ công luồng handover (trong giờ / ngoài giờ / giả lập lỗi Gemini) trên trình duyệt
 
 ---
@@ -61,3 +61,4 @@ Hoàn thiện cơ chế **Human Handover & Fallback an toàn** (`FR-05`, `AC-05.
 ## 6. Nhật ký sửa lỗi / Cập nhật (Revision — dùng khi fix lỗi nhỏ)
 - `2026-12-22 (ODOO-33)`: Châu Tuấn Kiệt khởi tạo file Plan cho `FR-05` (`cdpy_ai_livechat`) trên nhánh `ai-livechat-ODOO-33-human-handover` sau khi Sprint 1 hội tụ lên `develop` (`a7945c9`).
 - `2026-12-22 (ODOO-33 — Triển khai & Kiểm thử Docker)`: Đã kiểm tra cấu trúc view `im_livechat.discuss_channel_view_form` trên Odoo 19 (`odoo shell` xác nhận không có `<header>` gốc nên dùng `xpath //sheet position="before"`, dùng `available_operator_ids` để phân biệt trong/ngoài giờ CSKH). Hoàn thiện `services/event_context.py`, `models/discuss_channel.py`, `controllers/main.py` (`/cdpy_ai_livechat/handover`), `views/discuss_channel_views.xml`, và `tests/test_event_chat.py` (`TC-LC-05`, `TC-LC-06`); chạy hồi quy toàn bộ 3 module đạt `0 failed, 0 error(s) of 41 tests`.
+- `2026-12-22 (ODOO-33 — Bổ sung yêu cầu Tân)`: Bổ sung phát hiện dấu hiệu **khách hàng không hài lòng** (mở rộng `_COMPLAINT_KEYWORDS`, cập nhật `LIVECHAT_SYSTEM_INSTRUCTION` yêu cầu AI gắn `detected_intent='complaint'` + `needs_handover=True`, gắn `format_handover_reply()` cho nhánh AI handover ngoài giờ/trong giờ) và test `test_tc_lc_05b_dissatisfaction_triggers_handover`; chạy lại hồi quy Docker Odoo 19 đạt `0 failed, 0 error(s) of 42 tests` (`cdpy_ai_livechat: 9 tests`, `cdpy_core_ai: 31 tests`, `cdpy_event_workflow: 16 tests`).
