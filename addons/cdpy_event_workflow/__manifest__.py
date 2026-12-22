@@ -7,7 +7,10 @@
     "license": "LGPL-3",
     "depends": ["cdpy_core_ai", "event", "website_event", "mail"],
     "data": [
+        "security/cdpy_event_workflow_security.xml",
         "security/ir.model.access.csv",
+        "data/event_stage_data.xml",
+        "views/event_gate_views.xml",
         "views/event_btc_assistant_views.xml",
     ],
     "installable": True,
