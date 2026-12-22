@@ -6,7 +6,11 @@ from odoo import Command, fields
 from odoo.exceptions import AccessError
 from odoo.tests.common import TransactionCase, tagged
 
-from ..services.event_context import build_public_event_context, sanitize_public_reply
+from ..services.event_context import (
+    build_public_event_context,
+    detect_explicit_handover_reason,
+    sanitize_public_reply,
+)
 
 
 @tagged("post_install", "-at_install", "cdpy_ai_livechat")
@@ -212,3 +216,91 @@ class TestCdpyPublicEventChat(TransactionCase):
                 expected_channel_uuid=self.channel_a.uuid,
             )
         self.assertFalse(self.channel_b.cdpy_event_id)
+
+    def test_tc_lc_05_complaint_and_human_handover_stops_ai(self):
+        """TC-LC-05: Complaint or human request hands off to Discuss staff and stops AI replies."""
+        channel_as_guest_a = self.channel_a.with_user(self.public_user).with_context(guest=self.guest_a)
+        channel_as_guest_a.cdpy_bind_event(
+            self.event_public_a.id,
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+        self.assertEqual(detect_explicit_handover_reason("Tôi muốn khiếu nại và đòi hoàn tiền!"), "complaint")
+        self.assertEqual(detect_explicit_handover_reason("Cho tôi gặp nhân viên tư vấn trực tiếp"), "customer_request")
+
+        res = channel_as_guest_a.cdpy_ask_public_assistant(
+            "Tôi muốn khiếu nại vì chưa nhận được vé, cho gặp nhân viên!",
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+        self.assertEqual(res["status"], "handed_off")
+        self.assertTrue(res["needs_handover"])
+        self.assertEqual(res["handover_reason"], "complaint")
+        self.assertEqual(self.channel_a.cdpy_ai_mode, "handed_off")
+        self.assertEqual(self.channel_a.cdpy_handoff_reason, "complaint")
+        self.assertTrue(self.channel_a.cdpy_handoff_at)
+        self.assertIn("CD-PY Handover", " ".join(self.channel_a.message_ids.mapped("body")))
+
+        # Once handed off, AI must NOT be invoked again on subsequent visitor messages (BR-05).
+        if "cdpy.ai.client" in self.env:
+            with patch.object(
+                type(self.env["cdpy.ai.client"]),
+                "generate_structured",
+            ) as mocked_gen:
+                follow_up = channel_as_guest_a.cdpy_ask_public_assistant(
+                    "Còn vé VIP không?",
+                    expected_channel_uuid=self.channel_a.uuid,
+                )
+            mocked_gen.assert_not_called()
+            self.assertEqual(follow_up["status"], "handed_off")
+            self.assertTrue(follow_up["needs_handover"])
+
+        # Public visitor cannot re-enable AI; only livechat operator can resume AI mode.
+        with self.assertRaises(AccessError):
+            channel_as_guest_a.action_cdpy_resume_ai()
+        self.assertEqual(self.channel_a.cdpy_ai_mode, "handed_off")
+
+        self.channel_a.with_user(self.env.user).action_cdpy_resume_ai()
+        self.assertEqual(self.channel_a.cdpy_ai_mode, "ai_active")
+        self.assertFalse(self.channel_a.cdpy_handoff_reason)
+
+    def test_tc_lc_06_api_error_timeout_and_out_of_hours_fallback(self):
+        """TC-LC-06: API 429/timeout hands off safely with ORM info & out-of-hours contact guidance."""
+        channel_as_guest_b = self.channel_b.with_user(self.public_user).with_context(guest=self.guest_b)
+        channel_as_guest_b.cdpy_bind_event(
+            self.event_public_b.id,
+            expected_channel_uuid=self.channel_b.uuid,
+        )
+        # Ensure no livechat operator is currently online to test out-of-hours guidance.
+        self.livechat_channel.write({"user_ids": [Command.clear()]})
+
+        error_payload = {
+            "status": "timeout",
+            "fallback_required": True,
+            "structured_data": None,
+            "error_code": "CDPY_AI_TIMEOUT",
+        }
+        if "cdpy.ai.client" in self.env:
+            with patch.object(
+                type(self.env["cdpy.ai.client"]),
+                "generate_structured",
+                return_value=error_payload,
+            ):
+                res = channel_as_guest_b.cdpy_ask_public_assistant(
+                    "Cho hỏi giá vé Standard B bao nhiêu?",
+                    expected_channel_uuid=self.channel_b.uuid,
+                )
+            self.assertEqual(res["status"], "timeout")
+        else:
+            res = channel_as_guest_b.cdpy_ask_public_assistant(
+                "Cho hỏi giá vé Standard B bao nhiêu?",
+                expected_channel_uuid=self.channel_b.uuid,
+            )
+
+        self.assertTrue(res["fallback_required"])
+        self.assertTrue(res["needs_handover"])
+        self.assertEqual(res["handover_reason"], "ai_error")
+        self.assertFalse(res["operator_available"])
+        self.assertEqual(self.channel_b.cdpy_ai_mode, "handed_off")
+        self.assertEqual(self.channel_b.cdpy_handoff_reason, "ai_error")
+        self.assertIn("Standard B", res["reply_text"])
+        self.assertIn("ngoài giờ trực CSKH", res["reply_text"])
+        self.assertTrue(self.event_public_b.website_published)
