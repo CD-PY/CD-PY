@@ -20,8 +20,24 @@ GATE_STATE_SELECTION = [
     ("rejected", "Từ chối"),
 ]
 
-_WORKFLOW_PROTECTED_FIELDS = frozenset({"state", "submitted_by", "approver_id", "approved_at"})
+_WORKFLOW_PROTECTED_FIELDS = frozenset({"state", "submitted_by", "approver_id", "approved_at", "is_unlocked"})
 _APPROVER_ONLY_FIELDS = frozenset({"approver_id", "approved_at", "note"})
+
+GATE_REQUIRED_STAGE_RANK = {
+    "G1": 0,  # New (Khởi tạo & Phê duyệt ý tưởng)
+    "G2": 1,  # Booked (Lập kế hoạch chi tiết)
+    "G3": 1,  # Booked (Chuẩn bị mở bán — mở sau khi duyệt G2 ở Booked)
+    "G4": 2,  # Announced (Mở bán, Chốt vận hành & Ngày diễn ra)
+    "G5": 3,  # Ended (Hậu sự kiện & Đóng sự kiện)
+}
+
+GATE_REQUIRED_STAGE_LABEL = {
+    "G1": "New (Khởi tạo)",
+    "G2": "Booked (Lập kế hoạch)",
+    "G3": "Booked (Chuẩn bị mở bán)",
+    "G4": "Announced (Mở bán / Vận hành)",
+    "G5": "Ended (Hậu sự kiện)",
+}
 
 
 class CdpyEventGate(models.Model):
@@ -66,11 +82,61 @@ class CdpyEventGate(models.Model):
         readonly=True,
     )
     note = fields.Text(string="Ghi chú duyệt / Lý do từ chối")
+    is_unlocked = fields.Boolean(
+        string="Đã mở cổng",
+        compute="_compute_is_unlocked",
+        store=True,
+        index=True,
+        readonly=True,
+    )
 
     _event_gate_unique = models.Constraint(
         "UNIQUE(event_id, gate_code)",
         "Mỗi sự kiện chỉ được có duy nhất một bản ghi cho mỗi cổng kiểm soát (G1–G5).",
     )
+
+    @api.depends(
+        "gate_code",
+        "state",
+        "event_id.stage_id",
+        "event_id.cdpy_gate_ids.gate_code",
+        "event_id.cdpy_gate_ids.state",
+    )
+    def _compute_is_unlocked(self):
+        events = self.mapped("event_id")
+        all_gates = events.mapped("cdpy_gate_ids")
+        states_by_event = {}
+        for g in all_gates:
+            if g.event_id:
+                states_by_event.setdefault(g.event_id.id, {})[g.gate_code] = g.state
+
+        stage_rank_map = self.env["event.event"]._get_stage_rank_map()
+
+        for gate in self:
+            if not gate.gate_code or gate.gate_code not in GATE_SEQUENCE:
+                gate.is_unlocked = False
+                continue
+            if gate.state == "approved":
+                gate.is_unlocked = True
+                continue
+            stage_rank = (
+                stage_rank_map.get(gate.event_id.stage_id.id, 0)
+                if gate.event_id and gate.event_id.stage_id
+                else 0
+            )
+            if stage_rank < 0:
+                gate.is_unlocked = False
+                continue
+            if stage_rank < GATE_REQUIRED_STAGE_RANK[gate.gate_code]:
+                gate.is_unlocked = False
+                continue
+            idx = GATE_SEQUENCE.index(gate.gate_code)
+            if idx == 0:
+                gate.is_unlocked = True
+            else:
+                prev_code = GATE_SEQUENCE[idx - 1]
+                prev_state = states_by_event.get(gate.event_id.id, {}).get(prev_code)
+                gate.is_unlocked = prev_state == "approved"
 
     @api.depends("gate_code", "event_id.name")
     def _compute_display_name(self):
@@ -116,7 +182,7 @@ class CdpyEventGate(models.Model):
                         "và chuyển trạng thái qua quy trình trình duyệt/phê duyệt."
                     )
                 )
-            if any(item.get(f) for f in ("submitted_by", "approver_id", "approved_at", "note")):
+            if any(item.get(f) for f in ("submitted_by", "approver_id", "approved_at", "note", "is_unlocked")):
                 raise AccessError(
                     _("Không được ghi trực tiếp thông tin trình duyệt/phê duyệt khi khởi tạo cổng.")
                 )
@@ -148,14 +214,70 @@ class CdpyEventGate(models.Model):
                     "vui lòng sử dụng các nút Trình duyệt / Phê duyệt / Từ chối để đảm bảo thứ tự G1–G5."
                 )
             )
-        if "checklist_note" in val_keys and any(gate.state == "approved" for gate in self):
-            raise UserError(
-                _("Không được chỉnh sửa ghi chú kiểm tra sau khi cổng đã được phê duyệt.")
-            )
+        if "checklist_note" in val_keys:
+            if any(gate.state == "approved" for gate in self):
+                raise UserError(
+                    _("Không được chỉnh sửa ghi chú kiểm tra sau khi cổng đã được phê duyệt.")
+                )
+            if any(not gate.is_unlocked for gate in self):
+                raise UserError(
+                    _(
+                        "CDPY_GATE_NOT_APPROVED: Cổng kiểm soát chưa được mở theo giai đoạn; "
+                        "cần phê duyệt cổng trước và chuyển đúng giai đoạn sự kiện."
+                    )
+                )
         return super().write(vals)
+
+    def _validate_gate_unlock_condition(self, gate, gate_states_by_event, stage_rank_map, action_label):
+        stage_rank = (
+            stage_rank_map.get(gate.event_id.stage_id.id, 0)
+            if gate.event_id and gate.event_id.stage_id
+            else 0
+        )
+        if stage_rank < 0:
+            raise UserError(
+                _(
+                    "Không thể %s cổng %s vì sự kiện '%s' đã ở trạng thái Đã hủy.",
+                    action_label,
+                    gate.gate_code,
+                    gate.event_id.name,
+                )
+            )
+        gate_idx = GATE_SEQUENCE.index(gate.gate_code)
+        if gate_idx > 0:
+            prev_code = GATE_SEQUENCE[gate_idx - 1]
+            prev_state = gate_states_by_event.get(gate.event_id.id, {}).get(prev_code)
+            if prev_state != "approved":
+                raise UserError(
+                    _(
+                        "CDPY_GATE_NOT_APPROVED: Cần phê duyệt cổng %s trước khi %s cổng %s.",
+                        prev_code,
+                        action_label,
+                        gate.gate_code,
+                    )
+                )
+        required_rank = GATE_REQUIRED_STAGE_RANK[gate.gate_code]
+        if stage_rank < required_rank:
+            raise UserError(
+                _(
+                    "CDPY_GATE_NOT_APPROVED: Sự kiện '%s' cần chuyển sang giai đoạn %s "
+                    "trước khi %s cổng %s.",
+                    gate.event_id.name,
+                    GATE_REQUIRED_STAGE_LABEL[gate.gate_code],
+                    action_label,
+                    gate.gate_code,
+                )
+            )
 
     def action_submit(self):
         self._check_event_user_access()
+        event_ids = self.mapped("event_id").ids
+        existing_gates = self.search([("event_id", "in", event_ids)]) if event_ids else self.browse()
+        gate_states_by_event = {}
+        for g in existing_gates:
+            gate_states_by_event.setdefault(g.event_id.id, {})[g.gate_code] = g.state
+        stage_rank_map = self.env["event.event"]._get_stage_rank_map()
+
         for gate in self:
             if gate.state == "approved":
                 raise UserError(
@@ -165,6 +287,9 @@ class CdpyEventGate(models.Model):
                 raise UserError(
                     _("Cổng %s đang chờ phê duyệt.", gate.gate_code)
                 )
+            self._validate_gate_unlock_condition(
+                gate, gate_states_by_event, stage_rank_map, _("trình duyệt")
+            )
         res = super(CdpyEventGate, self).write(
             {
                 "state": "submitted",
@@ -188,6 +313,7 @@ class CdpyEventGate(models.Model):
         gate_states_by_event = {}
         for g in existing_gates:
             gate_states_by_event.setdefault(g.event_id.id, {})[g.gate_code] = g.state
+        stage_rank_map = self.env["event.event"]._get_stage_rank_map()
 
         ordered_gates = sorted(
             self,
@@ -198,18 +324,9 @@ class CdpyEventGate(models.Model):
                 raise UserError(
                     _("Cổng %s đã được phê duyệt trước đó.", gate.gate_code)
                 )
-            gate_idx = GATE_SEQUENCE.index(gate.gate_code)
-            if gate_idx > 0:
-                prev_code = GATE_SEQUENCE[gate_idx - 1]
-                prev_state = gate_states_by_event.get(gate.event_id.id, {}).get(prev_code)
-                if prev_state != "approved":
-                    raise UserError(
-                        _(
-                            "CDPY_GATE_NOT_APPROVED: Cần phê duyệt cổng %s trước khi phê duyệt cổng %s.",
-                            prev_code,
-                            gate.gate_code,
-                        )
-                    )
+            self._validate_gate_unlock_condition(
+                gate, gate_states_by_event, stage_rank_map, _("phê duyệt")
+            )
             gate_states_by_event.setdefault(gate.event_id.id, {})[gate.gate_code] = "approved"
 
         now = fields.Datetime.now()
@@ -232,6 +349,13 @@ class CdpyEventGate(models.Model):
 
     def action_reject(self):
         self._check_approver_access()
+        event_ids = self.mapped("event_id").ids
+        existing_gates = self.search([("event_id", "in", event_ids)]) if event_ids else self.browse()
+        gate_states_by_event = {}
+        for g in existing_gates:
+            gate_states_by_event.setdefault(g.event_id.id, {})[g.gate_code] = g.state
+        stage_rank_map = self.env["event.event"]._get_stage_rank_map()
+
         for gate in self:
             if gate.state == "approved":
                 raise UserError(
@@ -241,6 +365,9 @@ class CdpyEventGate(models.Model):
                 raise UserError(
                     _("Cổng %s đang ở trạng thái Từ chối.", gate.gate_code)
                 )
+            self._validate_gate_unlock_condition(
+                gate, gate_states_by_event, stage_rank_map, _("từ chối")
+            )
         res = super(CdpyEventGate, self).write(
             {
                 "state": "rejected",

@@ -7,12 +7,28 @@ from odoo.exceptions import AccessError, UserError
 
 from .event_gate import GATE_SELECTION, GATE_SEQUENCE
 
-_CANCEL_STAGE_XMLIDS = ("cdpy_event_workflow.event_stage_cancelled", "event.event_stage_cancelled")
+_NEW_STAGE_XMLIDS = ("event.event_stage_new",)
+_BOOKED_STAGE_XMLIDS = ("event.event_stage_booked",)
 _ANNOUNCED_STAGE_XMLIDS = ("event.event_stage_announced",)
-_CANCEL_STAGE_RE = re.compile(r"(?:^|\b)(?:cancel\w*|hủy|đã\s+hủy|da\s+huy)(?:\b|$)", re.IGNORECASE)
-_ANNOUNCED_STAGE_RE = re.compile(
-    r"(?:^|\b)(?:announced|đã\s+thông\s+báo|da\s+thong\s+bao)(?:\b|$)", re.IGNORECASE
+_DONE_STAGE_XMLIDS = ("event.event_stage_done",)
+_CANCEL_STAGE_XMLIDS = ("cdpy_event_workflow.event_stage_cancelled", "event.event_stage_cancelled")
+
+_BOOKED_STAGE_RE = re.compile(
+    r"(?:^|\b)(?:booked|đã\s+đặt|da\s+dat|lập\s+kế\s+hoạch|lap\s+ke\s+hoach)(?:\b|$)", re.IGNORECASE
 )
+_ANNOUNCED_STAGE_RE = re.compile(
+    r"(?:^|\b)(?:announced|đã\s+thông\s+báo|da\s+thong\s+bao|mở\s+bán|mo\s+ban)(?:\b|$)", re.IGNORECASE
+)
+_DONE_STAGE_RE = re.compile(
+    r"(?:^|\b)(?:ended|done|kết\s+thúc|ket\s+thuc|hậu\s+sự\s+kiện|hau\s+su\s+kien)(?:\b|$)", re.IGNORECASE
+)
+_CANCEL_STAGE_RE = re.compile(r"(?:^|\b)(?:cancel\w*|hủy|đã\s+hủy|da\s+huy)(?:\b|$)", re.IGNORECASE)
+
+_STAGE_RANK_REQUIRED_GATE = {
+    1: ("G1", "chuyển sang giai đoạn Booked (Lập kế hoạch)"),
+    2: ("G3", "chuyển sang giai đoạn Announced (Đã thông báo / Mở bán)"),
+    3: ("G4", "chuyển sang giai đoạn Ended (Kết thúc / Hậu sự kiện)"),
+}
 
 
 class EventEvent(models.Model):
@@ -29,6 +45,12 @@ class EventEvent(models.Model):
         comodel_name="cdpy.event.gate",
         inverse_name="event_id",
         string="Cổng kiểm soát (G1–G5)",
+    )
+    cdpy_visible_gate_ids = fields.One2many(
+        comodel_name="cdpy.event.gate",
+        inverse_name="event_id",
+        domain=[("is_unlocked", "=", True)],
+        string="Cổng kiểm soát đang mở (G1–G5)",
     )
     cdpy_incident_ids = fields.One2many(
         comodel_name="cdpy.event.incident",
@@ -79,8 +101,87 @@ class EventEvent(models.Model):
     def _get_cancel_stage_ids(self):
         return self._get_matching_stage_ids(_CANCEL_STAGE_XMLIDS, _CANCEL_STAGE_RE)
 
+    def _get_booked_stage_ids(self):
+        return self._get_matching_stage_ids(_BOOKED_STAGE_XMLIDS, _BOOKED_STAGE_RE)
+
     def _get_announced_stage_ids(self):
         return self._get_matching_stage_ids(_ANNOUNCED_STAGE_XMLIDS, _ANNOUNCED_STAGE_RE)
+
+    def _get_done_stage_ids(self):
+        return self._get_matching_stage_ids(_DONE_STAGE_XMLIDS, _DONE_STAGE_RE)
+
+    def _get_stage_rank_map(self):
+        """Return {stage_id: rank} mapping Odoo event stages to CD-PY workflow phases.
+
+        Ranks:
+            -1: Cancelled / Đã hủy
+             0: New (GĐ 1 — Khởi tạo & Phê duyệt ý tưởng, mở G1)
+             1: Booked (GĐ 2–3 — Lập kế hoạch & Chuẩn bị mở bán, mở G2 -> G3)
+             2: Announced (GĐ 4–5 — Mở bán, Chốt vận hành & Ngày diễn ra, mở G4)
+             3: Ended / Done (GĐ 6 — Hậu sự kiện & Đóng sự kiện, mở G5)
+        """
+        stages = self.env["event.stage"].search([])
+        if not stages:
+            return {}
+
+        def _ref_ids(xml_ids):
+            found = set()
+            for xml_id in xml_ids:
+                rec = self.env.ref(xml_id, raise_if_not_found=False)
+                if rec:
+                    found.add(rec.id)
+            return found
+
+        new_ids = _ref_ids(_NEW_STAGE_XMLIDS)
+        booked_ids = _ref_ids(_BOOKED_STAGE_XMLIDS)
+        announced_ids = _ref_ids(_ANNOUNCED_STAGE_XMLIDS)
+        done_ids = _ref_ids(_DONE_STAGE_XMLIDS)
+        cancel_ids = _ref_ids(_CANCEL_STAGE_XMLIDS)
+
+        en_stages = stages.with_context(lang="en_US")
+        for stage, en_stage in zip(stages, en_stages):
+            if stage.id in (new_ids | booked_ids | announced_ids | done_ids | cancel_ids):
+                continue
+            candidates = [c.strip() for c in (stage.name or "", en_stage.name or "") if c and c.strip()]
+            if any(_CANCEL_STAGE_RE.search(c) for c in candidates):
+                cancel_ids.add(stage.id)
+            elif any(_DONE_STAGE_RE.search(c) for c in candidates):
+                done_ids.add(stage.id)
+            elif any(_ANNOUNCED_STAGE_RE.search(c) for c in candidates):
+                announced_ids.add(stage.id)
+            elif any(_BOOKED_STAGE_RE.search(c) for c in candidates):
+                booked_ids.add(stage.id)
+
+        booked_seqs = [s.sequence for s in stages if s.id in booked_ids]
+        announced_seqs = [s.sequence for s in stages if s.id in announced_ids]
+        done_seqs = [s.sequence for s in stages if s.id in done_ids]
+        booked_seq = min(booked_seqs) if booked_seqs else None
+        announced_seq = min(announced_seqs) if announced_seqs else None
+        done_seq = min(done_seqs) if done_seqs else None
+
+        rank_map = {}
+        for stage in stages:
+            if stage.id in cancel_ids:
+                rank_map[stage.id] = -1
+            elif stage.id in done_ids:
+                rank_map[stage.id] = 3
+            elif stage.id in announced_ids:
+                rank_map[stage.id] = 2
+            elif stage.id in booked_ids:
+                rank_map[stage.id] = 1
+            elif stage.id in new_ids:
+                rank_map[stage.id] = 0
+            elif stage.pipe_end:
+                rank_map[stage.id] = 3
+            elif done_seq is not None and stage.sequence >= done_seq:
+                rank_map[stage.id] = 3
+            elif announced_seq is not None and stage.sequence >= announced_seq:
+                rank_map[stage.id] = 2
+            elif booked_seq is not None and stage.sequence >= booked_seq:
+                rank_map[stage.id] = 1
+            else:
+                rank_map[stage.id] = 0
+        return rank_map
 
     def _is_cancel_stage(self, stage):
         return bool(stage and stage.id in self._get_cancel_stage_ids())
@@ -163,8 +264,7 @@ class EventEvent(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         if not self._is_module_data_load():
-            announced_stage_ids = self._get_announced_stage_ids()
-            cancel_stage_ids = self._get_cancel_stage_ids()
+            stage_rank_map = self._get_stage_rank_map()
             for vals in vals_list:
                 if bool(vals.get("website_published")) or bool(vals.get("is_published")):
                     self._check_approver_access(_("công bố / mở bán sự kiện trên website"))
@@ -176,14 +276,18 @@ class EventEvent(models.Model):
                     )
                 stage_id = vals.get("stage_id")
                 if stage_id:
-                    if stage_id in announced_stage_ids:
+                    stage_rank = stage_rank_map.get(stage_id, 0)
+                    if stage_rank in _STAGE_RANK_REQUIRED_GATE:
+                        req_gate, action_label = _STAGE_RANK_REQUIRED_GATE[stage_rank]
                         raise UserError(
                             _(
-                                "CDPY_GATE_NOT_APPROVED: Sự kiện mới chưa được phê duyệt cổng G3 "
-                                "nên không thể khởi tạo ở trạng thái Đã thông báo."
+                                "CDPY_GATE_NOT_APPROVED: Sự kiện mới chưa được phê duyệt cổng %s "
+                                "nên không thể %s ngay khi khởi tạo.",
+                                req_gate,
+                                action_label,
                             )
                         )
-                    if stage_id in cancel_stage_ids:
+                    if stage_rank < 0:
                         self._check_approver_access(_("hủy sự kiện"))
                         if not (vals.get("cdpy_cancel_reason") or "").strip():
                             raise UserError(
@@ -214,8 +318,9 @@ class EventEvent(models.Model):
         is_data_load = self._is_module_data_load()
         wants_publish = (bool(vals.get("website_published")) or bool(vals.get("is_published"))) and not is_data_load
         target_stage_id = vals.get("stage_id")
-        cancel_stage_ids = self._get_cancel_stage_ids() if (wants_publish or (target_stage_id and not is_data_load)) else set()
-        moving_to_cancel = bool(target_stage_id and not is_data_load and target_stage_id in cancel_stage_ids)
+        stage_rank_map = self._get_stage_rank_map() if (wants_publish or (target_stage_id and not is_data_load)) else {}
+        target_rank = stage_rank_map.get(target_stage_id, 0) if (target_stage_id and not is_data_load) else None
+        moving_to_cancel = bool(target_stage_id and not is_data_load and target_rank < 0)
 
         if wants_publish:
             self._check_approver_access(_("công bố / mở bán sự kiện trên website"))
@@ -223,7 +328,9 @@ class EventEvent(models.Model):
                 raise UserError(
                     _("Không thể công bố / mở bán đồng thời với thao tác hủy sự kiện.")
                 )
-            if not target_stage_id and any(e.stage_id.id in cancel_stage_ids for e in self):
+            if not target_stage_id and any(
+                e.stage_id and stage_rank_map.get(e.stage_id.id, 0) < 0 for e in self
+            ):
                 raise UserError(
                     _("Không thể công bố / mở bán sự kiện đang ở trạng thái Đã hủy.")
                 )
@@ -231,11 +338,14 @@ class EventEvent(models.Model):
 
         events_entering_cancel = self.browse()
         if target_stage_id and not is_data_load:
-            if target_stage_id in self._get_announced_stage_ids():
-                self._check_gate_approved("G3", _("chuyển sang giai đoạn Đã thông báo"))
+            if target_rank in _STAGE_RANK_REQUIRED_GATE:
+                req_gate, action_label = _STAGE_RANK_REQUIRED_GATE[target_rank]
+                self._check_gate_approved(req_gate, _(action_label))
             if moving_to_cancel:
                 self._check_cancel_requirements(vals)
-                events_entering_cancel = self.filtered(lambda e: e.stage_id.id not in cancel_stage_ids)
+                events_entering_cancel = self.filtered(
+                    lambda e: not e.stage_id or stage_rank_map.get(e.stage_id.id, 0) >= 0
+                )
 
         write_vals = dict(vals)
         if moving_to_cancel:
