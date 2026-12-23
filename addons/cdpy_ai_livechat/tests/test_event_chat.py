@@ -477,3 +477,27 @@ class TestCdpyEventChatboxHttp(HttpCase):
         self.assertEqual(handover_res["ai_mode"], "handed_off")
         self.assertEqual(handover_res["handover_reason"], "customer_request")
         self.assertTrue(handover_res["reply_text"])
+
+    def test_tc_lc_07b_public_session_without_operators_fallback(self):
+        """Fresh no-demo DB with zero livechat operators must not raise AccessError on /session."""
+        now = fields.Datetime.now()
+        ev = self.env["event.event"].create({
+            "name": "No-Operator Fallback Event",
+            "date_begin": now + timedelta(days=5),
+            "date_end": now + timedelta(days=5, hours=2),
+            "seats_limited": True,
+            "seats_max": 20,
+        })
+        TestCdpyPublicEventChat._publish_public_events(ev)
+        channels = self.env["im_livechat.channel"].search([])
+        channels.write({"user_ids": [Command.clear()]})
+        if not channels:
+            self.env["im_livechat.channel"].create({
+                "name": "No Operator Channel",
+                "cdpy_ai_enabled": True,
+            })
+
+        session = self._jsonrpc("/cdpy_ai_livechat/session", {"event_id": ev.id})
+        self.assertTrue(session["channel_uuid"])
+        self.assertEqual(session["event_id"], ev.id)
+        self.assertFalse(session["operator_available"])
