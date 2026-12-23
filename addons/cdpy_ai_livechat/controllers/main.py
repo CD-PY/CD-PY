@@ -123,9 +123,10 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
         operator_user = (
             livechat_channel.available_operator_ids[:1]
             or livechat_channel.user_ids[:1]
-            or request.env.ref("base.user_admin")
+            or request.env.ref("base.user_admin").sudo()
         )
-        operator_partner = operator_user.partner_id
+        # Narrow sudo: only read the fallback operator's partner ID without granting public res.users read (RBAC).
+        operator_partner = operator_user.sudo().partner_id
         member_cmds = []
         if partner:
             member_cmds.append(Command.create({"partner_id": partner.id}))
