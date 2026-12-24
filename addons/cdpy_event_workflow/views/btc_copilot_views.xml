@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Global BTC Event Copilot List View (Odoo 19 <list>) -->
+    <record id="view_cdpy_btc_chat_session_list" model="ir.ui.view">
+        <field name="name">cdpy.btc.chat.session.list</field>
+        <field name="model">cdpy.btc.chat.session</field>
+        <field name="arch" type="xml">
+            <list string="Trợ lý AI (BTC) — Lập kế hoạch G1–G5">
+                <field name="name"/>
+                <field name="event_id"/>
+                <field name="current_gate"/>
+                <field name="state"/>
+                <field name="user_id"/>
+                <field name="write_date" string="Cập nhật"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Global BTC Event Copilot Form View -->
+    <record id="view_cdpy_btc_chat_session_form" model="ir.ui.view">
+        <field name="name">cdpy.btc.chat.session.form</field>
+        <field name="model">cdpy.btc.chat.session</field>
+        <field name="arch" type="xml">
+            <form string="Trợ lý AI (BTC) — Copilot G1–G5">
+                <header>
+                    <button
+                        name="action_confirm_create_event_g1"
+                        type="object"
+                        string="Tạo sự kiện nháp &amp; Mở G1"
+                        class="btn-primary"
+                        invisible="event_id != False"
+                        groups="event.group_event_user"/>
+                    <button
+                        name="action_confirm_update_details_g2"
+                        type="object"
+                        string="Lưu thông tin chi tiết (G2)"
+                        class="btn-primary"
+                        invisible="event_id == False"
+                        groups="event.group_event_user"/>
+                    <button
+                        name="action_confirm_submit_current_gate"
+                        type="object"
+                        string="Trình duyệt cổng hiện tại"
+                        class="btn-secondary"
+                        invisible="event_id == False"
+                        groups="event.group_event_user"/>
+                    <button
+                        name="action_confirm_create_calendar_g4"
+                        type="object"
+                        string="Tạo lịch nhắc nhở (Calendar - G4)"
+                        class="btn-secondary"
+                        invisible="event_id == False"
+                        groups="event.group_event_user"/>
+                    <button
+                        name="action_confirm_post_report_g5"
+                        type="object"
+                        string="Lưu báo cáo sau sự kiện (G5)"
+                        class="btn-secondary"
+                        invisible="event_id == False"
+                        groups="event.group_event_user"/>
+                    <button
+                        name="action_confirm_request_cancel_g3"
+                        type="object"
+                        string="Gửi yêu cầu hủy (G3)"
+                        class="btn-danger"
+                        invisible="event_id == False"
+                        groups="event.group_event_user"/>
+                    <field name="current_gate" widget="statusbar" statusbar_visible="G1,G2,G3,G4,G5"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" placeholder="Tên phiên làm việc..."/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="event_id" options="{'no_create': True}"/>
+                            <field name="user_id"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="proposed_action"/>
+                        </group>
+                    </group>
+
+                    <!-- Chat Composer directly accessible even with NO event created -->
+                    <div class="card mb-3">
+                        <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+                            <span>Chat trực tiếp với Trợ lý AI BTC (G1 → G5)</span>
+                            <button
+                                name="action_send_message"
+                                type="object"
+                                string="Gửi yêu cầu"
+                                class="btn btn-primary btn-sm"
+                                groups="event.group_event_user"/>
+                        </div>
+                        <div class="card-body">
+                            <field
+                                name="draft_input"
+                                nolabel="1"
+                                class="w-100"
+                                placeholder="G1: 'Tạo sự kiện Workshop AI 2027' | G2: '200 người' | G3: 'Hủy sự kiện vì thiếu diễn giả' | G4: 'Tạo nhắc lịch' | G5: 'Báo cáo sau sự kiện'"/>
+                            <div class="alert alert-info mt-2 mb-0" role="status" invisible="not last_ai_reply">
+                                <field name="last_ai_reply" readonly="1" nolabel="1"/>
+                            </div>
+                        </div>
+                    </div>
+
+                    <notebook>
+                        <page name="copilot_proposal" string="Đề xuất để Admin xác nhận (BR-04)">
+                            <group>
+                                <group string="Thông tin sự kiện (G1 / G2)">
+                                    <field name="proposed_event_name"/>
+                                    <field name="proposed_date_begin"/>
+                                    <field name="proposed_date_end"/>
+                                    <field name="proposed_seats_max"/>
+                                    <field name="proposed_venue_id"/>
+                                </group>
+                                <group string="Nhánh Hủy (G3 — Bắt buộc lý do)">
+                                    <field
+                                        name="proposed_cancel_reason"
+                                        placeholder="Nhập lý do hủy hợp lý để gửi Trưởng ban / Gate Approver duyệt..."/>
+                                </group>
+                            </group>
+                            <group string="Mô tả chương trình (G2)">
+                                <field name="proposed_description" nolabel="1" colspan="2"/>
+                            </group>
+                        </page>
+                        <page name="copilot_history" string="Lịch sử trò chuyện">
+                            <field name="message_ids" readonly="1" nolabel="1">
+                                <list string="Lịch sử trò chuyện" create="0" edit="0" delete="0">
+                                    <field name="created_at" string="Thời gian"/>
+                                    <field name="gate_code" string="Cổng"/>
+                                    <field name="role" string="Vai trò"/>
+                                    <field name="author_name" string="Người gửi"/>
+                                    <field name="body" string="Nội dung"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="copilot_calendar" string="Lịch nhắc nhở (Calendar - G4)" invisible="event_id == False">
+                            <field name="calendar_event_ids" readonly="1" nolabel="1">
+                                <list string="Lịch nhắc nhở" create="0" edit="0" delete="0">
+                                    <field name="name"/>
+                                    <field name="start"/>
+                                    <field name="stop"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_cdpy_btc_copilot" model="ir.actions.act_window">
+        <field name="name">Trợ lý AI (BTC)</field>
+        <field name="res_model">cdpy.btc.chat.session</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem
+        id="menu_cdpy_btc_copilot"
+        name="Trợ lý AI (BTC)"
+        parent="event.event_main_menu"
+        action="action_cdpy_btc_copilot"
+        sequence="5"
+        groups="event.group_event_user"/>
+</odoo>
