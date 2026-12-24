@@ -11,6 +11,7 @@
 
             <div id="cdpy_livechat_root"
                  class="cdpy-chatbox-root"
+                 t-if="not request.env.user.has_group('base.group_user')"
                  t-att-data-event-id="event.id if (event and event.website_published) else ''"
                  t-att-data-event-name="event.name if (event and event.website_published) else ''">
                 <button type="button"
