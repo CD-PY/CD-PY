@@ -32,77 +32,95 @@ class TestCdpyBtcCopilot(TransactionCase):
                 "group_ids": [(6, 0, [cls.env.ref("base.group_user").id])],
             }
         )
-        cls.venue = cls.env["res.partner"].create({"name": "[TEST] Hoi truong Copilot"})
+        cls.venue = cls.env["res.partner"].create({"name": "Hội trường A"})
 
-    def test_01_full_g1_to_g5_flow_with_br04_and_calendar(self):
-        """Global Copilot works with NO event, respects BR-04, creates Calendar reminders once, posts G5 report."""
+    def test_01_agentic_g1_to_g5_with_tickets_prices_and_auto_submit(self):
+        """AI auto-creates draft event, parses tickets+prices+venue+date, auto-submits G1-G5, NEVER auto-approves."""
         Session = self.env["cdpy.btc.chat.session"].with_user(self.event_user)
-        session = Session.create({"draft_input": "Tạo sự kiện Workshop AI 2027 cho 150 người"})
+        session = Session.create({"draft_input": "Tạo sự kiện Đón năm mới 2027"})
         self.assertFalse(session.event_id)
 
-        # G1: AI proposes draft event name & seats, MUST NOT create event yet (BR-04)
+        # G1: AI auto-creates draft event (unpublished) and auto-submits G1
         session.action_send_message()
-        self.assertFalse(session.event_id)
-        self.assertEqual(session.current_gate, "G1")
-        self.assertEqual(session.proposed_action, "create_event_g1")
-        self.assertEqual(session.proposed_seats_max, 150)
-        self.assertIn("Workshop AI 2027", session.proposed_event_name)
-        self.assertEqual(len(session.message_ids), 2)
-
-        # Admin clicks confirm -> creates event.event (New) + 5 gates G1-G5
-        session.action_confirm_create_event_g1()
         self.assertTrue(session.event_id)
+        self.assertEqual(session.event_id.name, "Đón năm mới 2027")
         self.assertFalse(session.event_id.is_published)
         self.assertEqual(len(session.event_id.cdpy_gate_ids), 5)
-        self.assertEqual(session.current_gate, "G2")
+        g1 = session.event_id.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        self.assertEqual(g1.state, "submitted")
+        self.assertNotIn("**", session.last_ai_reply)
 
-        # G2: asks for missing details & suggests content, confirm updates event without publishing
-        session.draft_input = "Bo sung chi tiet cho 200 nguoi"
-        session.action_send_message()
-        self.assertEqual(session.current_gate, "G2")
-        self.assertEqual(session.proposed_seats_max, 200)
-        session.proposed_venue_id = self.venue.id
-        session.action_confirm_update_details_g2()
-        self.assertEqual(session.event_id.seats_max, 200)
-        self.assertEqual(session.event_id.address_id.id, self.venue.id)
-        self.assertFalse(session.event_id.is_published)
-
-        # G4: create Odoo calendar.event reminders (no duplicates on second click)
-        session.draft_input = "Tao nhac lich calendar"
-        session.action_send_message()
-        self.assertEqual(session.current_gate, "G4")
-        session.action_confirm_create_calendar_g4()
-        self.assertEqual(len(session.calendar_event_ids), 2)
-        session.action_confirm_create_calendar_g4()
-        self.assertEqual(len(session.calendar_event_ids), 2)
-
-        # G5: generate real ORM post-event report and post to Chatter
-        session.draft_input = "Bao cao sau su kien"
-        session.action_send_message()
-        self.assertEqual(session.current_gate, "G5")
-        session.action_confirm_post_report_g5()
-        self.assertEqual(session.state, "completed")
-        self.assertIn("G5", session.event_id.cdpy_ai_brief_summary)
-
-    def test_02_g3_cancel_branch_requires_reason(self):
-        """G3 cancel branch blocks empty reason and posts approval request note without auto-cancelling."""
-        session = self.env["cdpy.btc.chat.session"].with_user(self.event_user).create(
-            {"proposed_event_name": "[TEST] Su kien se huy"}
+        # G2: Natural chat with venue, seats, multiple tickets + Vietnamese prices (500k, 200k)
+        session.draft_input = (
+            "ngày 31/12/2026 lúc 19h tại Hội trường A, 200 người, "
+            "vé VIP 500k 50 vé, vé Thường 200k 150 vé"
         )
-        session.action_confirm_create_event_g1()
+        session.action_send_message()
+        event = session.event_id
+        self.assertEqual(event.seats_max, 200)
+        self.assertEqual(event.address_id.name, "Hội trường A")
+        self.assertEqual(len(event.event_ticket_ids), 2)
+        vip = event.event_ticket_ids.filtered(lambda t: "vip" in t.name.lower())
+        std = event.event_ticket_ids.filtered(lambda t: "thường" in t.name.lower())
+        self.assertEqual(vip.seats_max, 50)
+        self.assertEqual(std.seats_max, 150)
+        if "price" in event.event_ticket_ids._fields:
+            self.assertEqual(vip.price, 500000.0)
+            self.assertEqual(std.price, 200000.0)
+
+        # Upsert existing ticket (same name updates instead of duplicating)
+        session.draft_input = "vé VIP 600k 60 vé"
+        session.action_send_message()
+        self.assertEqual(len(event.event_ticket_ids), 2)
+        self.assertEqual(vip.seats_max, 60)
+        if "price" in event.event_ticket_ids._fields:
+            self.assertEqual(vip.price, 600000.0)
+
+        # G2 & G3 auto-submitted, NEVER auto-approved (BR-04!)
+        g2 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G2")
+        g3 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G3")
+        self.assertEqual(g2.state, "submitted")
+        self.assertEqual(g3.state, "submitted")
+        self.assertFalse(event.is_published)
+
+        # G4: auto-creates 2 non-duplicate Calendar reminders + auto-submits G4
+        session.draft_input = "Tạo nhắc lịch calendar"
+        session.action_send_message()
+        self.assertEqual(len(session.calendar_event_ids), 2)
+        g4 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G4")
+        self.assertEqual(g4.state, "submitted")
+        session.draft_input = "nhắc lịch lại"
+        session.action_send_message()
+        self.assertEqual(len(session.calendar_event_ids), 2)
+
+        # G5: posts real ORM report + auto-submits G5
+        session.draft_input = "Báo cáo sau sự kiện"
+        session.action_send_message()
+        self.assertEqual(session.state, "completed")
+        self.assertIn("G5", event.cdpy_ai_brief_summary)
+        g5 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G5")
+        self.assertEqual(g5.state, "submitted")
+
+    def test_02_g3_cancel_branch_requires_reason_and_never_auto_cancels(self):
+        """G3 cancel branch requires valid reason and waits for Admin approval (BR-04)."""
+        session = self.env["cdpy.btc.chat.session"].with_user(self.event_user).create(
+            {"draft_input": "Tạo sự kiện Test Hủy"}
+        )
+        session.action_send_message()
         event = session.event_id
 
-        with self.assertRaises(UserError):
-            session.action_confirm_request_cancel_g3()
+        # Cancel without reason -> AI asks for reason, does NOT cancel
+        session.draft_input = "Hủy sự kiện"
+        session.action_send_message()
+        self.assertEqual(session.state, "active")
+        self.assertFalse(session.proposed_cancel_reason)
 
+        # Cancel with valid reason -> logs request for Admin, does NOT auto-cancel event
         session.draft_input = "Hủy sự kiện vì thiếu diễn giả chính"
         session.action_send_message()
-        self.assertEqual(session.current_gate, "G3")
-        self.assertEqual(session.proposed_action, "request_cancel_g3")
-
-        session.action_confirm_request_cancel_g3()
         self.assertEqual(session.state, "cancelled")
-        self.assertFalse(event.cdpy_cancel_reason)  # Still waits for Gate Approver (BR-04)!
+        self.assertIn("thiếu diễn giả chính", session.proposed_cancel_reason)
+        self.assertFalse(event.cdpy_cancel_reason)
 
     def test_03_rbac_and_immutable_history(self):
         """Non-event user cannot access Copilot; chat history messages cannot be deleted."""
@@ -111,9 +129,8 @@ class TestCdpyBtcCopilot(TransactionCase):
                 {"draft_input": "Hack"}
             )
         session = self.env["cdpy.btc.chat.session"].with_user(self.event_user).create(
-            {"draft_input": "Tao su kien Test Immutable"}
+            {"draft_input": "Tạo sự kiện Test Immutable"}
         )
         session.action_send_message()
         with self.assertRaises(UserError):
             session.message_ids.unlink()
-

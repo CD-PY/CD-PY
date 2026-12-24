@@ -60,3 +60,12 @@ Khắc phục hạn chế của phiên bản `ODOO-30` cũ (chỉ gắn trên `e
   `docker compose run --rm odoo odoo -d odoo19 -u cdpy_event_workflow --test-tags /cdpy_event_workflow --stop-after-init` (`0 failed, 0 error(s)`).
 - [ ] Kiểm thử giao diện thật bằng Playwright headless trên `http://localhost:8069`: mở menu **`Events → Trợ lý AI (BTC)`**, tạo phiên chat từ con số 0 (chưa có `event_id`), đi qua `G1 → G2 → G3 → G4 (Calendar) → G5`, reload kiểm tra lưu lịch sử, `0 errors` JS/Console và chụp ảnh minh chứng.
 
+---
+
+## 6. Nhật ký cập nhật (Revision)
+- `2026-12-24 (ODOO-30 — Nâng cấp Agentic Worker trên PR #44)`:
+  - Chuyển sang cơ chế **nhờ AI làm việc thật sự** ngay trong 1 luồng chat: tự tạo `event.event` nháp, tự tách & tạo/cập nhật `event.event.ticket` (hiểu hạng vé + giá vé `500k` / `200.000đ` / `1.5tr` / `miễn phí`, số lượng vé, ngày giờ, địa điểm `res.partner` có kiểm tra `has_access("create")`), và tự động **Trình duyệt (`action_submit`)** các cổng `G1 → G5`.
+  - Giữ nguyên tuyệt đối `BR-04`: AI không tự `action_approve()`, không tự bật `website_published`, không tự hủy sự kiện; Admin chỉ cần bấm `Mở Sự kiện & Cổng kiểm soát` để duyệt.
+  - Tinh gọn giao diện `<header>` (bỏ dàn 6 nút thừa, bỏ ký tự `**` thô), bổ sung tab `Cổng kiểm soát (G1–G5)` và `Hạng vé & Giá vé` ngay trên màn hình Copilot.
+  - Xác nhận pass `0 failed, 0 error(s) of 17 tests` (`25` stats tests) trên Docker Odoo 19 và Playwright E2E `GATE_ROWS: 5`, `TICKET_ROWS: 2`, `JS_ERRORS: 0`.
+
