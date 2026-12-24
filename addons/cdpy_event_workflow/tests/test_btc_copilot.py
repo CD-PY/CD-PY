@@ -24,6 +24,24 @@ class TestCdpyBtcCopilot(TransactionCase):
                 ],
             }
         )
+        cls.pm_user = cls.env["res.users"].create(
+            {
+                "name": "Copilot Gate Approver",
+                "login": "cdpy_copilot_pm_test",
+                "email": "copilot.pm@example.com",
+                "group_ids": [
+                    (
+                        6,
+                        0,
+                        [
+                            cls.env.ref("base.group_user").id,
+                            cls.env.ref("event.group_event_user").id,
+                            cls.env.ref("cdpy_event_workflow.group_cdpy_gate_approver").id,
+                        ],
+                    )
+                ],
+            }
+        )
         cls.basic_user = cls.env["res.users"].create(
             {
                 "name": "Copilot Basic User",
@@ -34,103 +52,141 @@ class TestCdpyBtcCopilot(TransactionCase):
         )
         cls.venue = cls.env["res.partner"].create({"name": "Hội trường A"})
 
-    def test_01_agentic_g1_to_g5_with_tickets_prices_and_auto_submit(self):
-        """AI auto-creates draft event, parses tickets+prices+venue+date, auto-submits G1-G5, NEVER auto-approves."""
-        Session = self.env["cdpy.btc.chat.session"].with_user(self.event_user)
-        session = Session.create({"draft_input": "Tạo sự kiện Đón năm mới 2027"})
-        self.assertFalse(session.event_id)
+    def _gate(self, event, code):
+        return event.cdpy_gate_ids.filtered(lambda g: g.gate_code == code)
 
-        # G1: AI auto-creates draft event (unpublished) and auto-submits G1
+    def test_01_g1_blocks_until_all_5_fields_collected(self):
+        """G1 MUST NOT create event.event when only the event name is given; requires all 5/5 items."""
+        Session = self.env["cdpy.btc.chat.session"].with_user(self.event_user)
+        session = Session.create({"draft_input": "Tạo sự kiện Gala Cuối Năm"})
+
+        session.action_send_message()
+        self.assertFalse(session.event_id)
+        self.assertEqual(session.proposed_event_name, "Gala Cuối Năm")
+        self.assertEqual(session.current_gate, "G1")
+        self.assertIn("4/5", session.last_ai_reply)
+
+        session.draft_input = "ngày 31/12/2026 lúc 19h tại Hội trường A"
+        session.action_send_message()
+        self.assertFalse(session.event_id)
+        self.assertIn("2/5", session.last_ai_reply)
+
+        session.draft_input = "200 người, mô tả: Chương trình giao lưu tổng kết năm"
         session.action_send_message()
         self.assertTrue(session.event_id)
-        self.assertEqual(session.event_id.name, "Đón năm mới 2027")
+        self.assertEqual(session.event_id.name, "Gala Cuối Năm")
         self.assertFalse(session.event_id.is_published)
-        self.assertEqual(len(session.event_id.cdpy_gate_ids), 5)
-        g1 = session.event_id.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
-        self.assertEqual(g1.state, "submitted")
-        self.assertNotIn("**", session.last_ai_reply)
+        self.assertEqual(self._gate(session.event_id, "G1").state, "submitted")
+        self.assertEqual(self._gate(session.event_id, "G2").state, "pending")
 
-        # G2: Natural chat with venue, seats, multiple tickets + Vietnamese prices (500k, 200k)
-        session.draft_input = (
-            "ngày 31/12/2026 lúc 19h tại Hội trường A, 200 người, "
-            "vé VIP 500k 50 vé, vé Thường 200k 150 vé"
+    def test_02_strict_ticket_quota_and_proactive_gate_signals(self):
+        """Ticket sum MUST equal seats_max (no unlimited tickets); Gate approve/reopen proactively updates chat."""
+        Session = self.env["cdpy.btc.chat.session"].with_user(self.event_user)
+        session = Session.create(
+            {
+                "draft_input": (
+                    "Tạo sự kiện Đón năm mới 2027 ngày 31/12/2026 lúc 19h tại Hội trường A, "
+                    "200 người, mô tả: Đêm nhạc đón giao thừa"
+                )
+            }
         )
         session.action_send_message()
         event = session.event_id
-        self.assertEqual(event.seats_max, 200)
-        self.assertEqual(event.address_id.name, "Hội trường A")
-        self.assertEqual(len(event.event_ticket_ids), 2)
-        vip = event.event_ticket_ids.filtered(lambda t: "vip" in t.name.lower())
-        std = event.event_ticket_ids.filtered(lambda t: "thường" in t.name.lower())
-        self.assertEqual(vip.seats_max, 50)
-        self.assertEqual(std.seats_max, 150)
-        if "price" in event.event_ticket_ids._fields:
-            self.assertEqual(vip.price, 500000.0)
-            self.assertEqual(std.price, 200000.0)
+        self.assertTrue(event)
+        self.assertEqual(self._gate(event, "G1").state, "submitted")
 
-        # Upsert existing ticket (same name updates instead of duplicating)
-        session.draft_input = "vé VIP 600k 60 vé"
+        # Admin approves G1 -> AI PROACTIVELY updates current_gate to G2 & prompts for 200 tickets (no user msg!)
+        before_msgs = len(session.message_ids)
+        self._gate(event, "G1").with_user(self.pm_user).action_approve()
+        self.assertEqual(session.current_gate, "G2")
+        self.assertGreater(len(session.message_ids), before_msgs)
+        self.assertIn("PHÊ DUYỆT cổng G1", session.last_ai_reply)
+
+        # Ticket WITHOUT quantity -> rejected (no unlimited ticket created!)
+        session.draft_input = "vé VIP 500k"
+        session.action_send_message()
+        self.assertEqual(len(event.event_ticket_ids), 0)
+        self.assertIn("thiếu số lượng vé", session.last_ai_reply)
+
+        # Under-allocated tickets (50 + 100 = 150 < 200) -> G2 NOT submitted!
+        session.draft_input = "vé VIP 500k 50 vé, vé Thường 200k 100 vé"
         session.action_send_message()
         self.assertEqual(len(event.event_ticket_ids), 2)
-        self.assertEqual(vip.seats_max, 60)
-        if "price" in event.event_ticket_ids._fields:
-            self.assertEqual(vip.price, 600000.0)
+        self.assertEqual(self._gate(event, "G2").state, "pending")
+        self.assertIn("còn thiếu 50 vé", session.last_ai_reply)
 
-        # G2 & G3 auto-submitted, NEVER auto-approved (BR-04!)
-        g2 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G2")
-        g3 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G3")
-        self.assertEqual(g2.state, "submitted")
-        self.assertEqual(g3.state, "submitted")
-        self.assertFalse(event.is_published)
+        # Over-allocated tickets (50 + 200 = 250 > 200) -> G2 NOT submitted!
+        session.draft_input = "vé Thường 200k 200 vé"
+        session.action_send_message()
+        self.assertEqual(self._gate(event, "G2").state, "pending")
+        self.assertIn("đang dư 50 vé", session.last_ai_reply)
 
-        # G4: auto-creates 2 non-duplicate Calendar reminders + auto-submits G4
+        # Exact allocation (50 + 150 = 200 == seats_max) -> G2 auto-submitted!
+        session.draft_input = "vé Thường 200k 150 vé"
+        session.action_send_message()
+        self.assertEqual(self._gate(event, "G2").state, "submitted")
+
+        # Admin approves G2 -> AI PROACTIVELY checks conflict & auto-submits G3 (no user msg needed!)
+        self._gate(event, "G2").with_user(self.pm_user).action_approve()
+        self.assertEqual(session.current_gate, "G3")
+        self.assertEqual(self._gate(event, "G3").state, "submitted")
+        self.assertIn("PHÊ DUYỆT cổng G2", session.last_ai_reply)
+
+        # Admin reopens G2 -> AI PROACTIVELY rolls back current_gate to G2 & notifies!
+        self._gate(event, "G2").with_user(self.pm_user).action_reopen()
+        self.assertEqual(session.current_gate, "G2")
+        self.assertIn("HOÀN TÁC DUYỆT từ cổng G2", session.last_ai_reply)
+
+        # Re-approve G2 & G3 -> AI PROACTIVELY prompts G4 Calendar
+        self._gate(event, "G2").with_user(self.event_user).action_submit()
+        self._gate(event, "G2").with_user(self.pm_user).action_approve()
+        self._gate(event, "G3").with_user(self.pm_user).action_approve()
+        self.assertEqual(session.current_gate, "G4")
+        self.assertIn("PHÊ DUYỆT cổng G3", session.last_ai_reply)
+
+        # G4 Calendar -> Admin approves G4 -> AI PROACTIVELY prompts G5
         session.draft_input = "Tạo nhắc lịch calendar"
         session.action_send_message()
         self.assertEqual(len(session.calendar_event_ids), 2)
-        g4 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G4")
-        self.assertEqual(g4.state, "submitted")
-        session.draft_input = "nhắc lịch lại"
-        session.action_send_message()
-        self.assertEqual(len(session.calendar_event_ids), 2)
+        self.assertEqual(self._gate(event, "G4").state, "submitted")
+        self._gate(event, "G4").with_user(self.pm_user).action_approve()
+        self.assertEqual(session.current_gate, "G5")
+        self.assertIn("PHÊ DUYỆT cổng G4", session.last_ai_reply)
 
-        # G5: posts real ORM report + auto-submits G5
+        # G5 report -> Admin approves G5 -> session completed!
         session.draft_input = "Báo cáo sau sự kiện"
         session.action_send_message()
+        self.assertEqual(self._gate(event, "G5").state, "submitted")
+        self._gate(event, "G5").with_user(self.pm_user).action_approve()
         self.assertEqual(session.state, "completed")
-        self.assertIn("G5", event.cdpy_ai_brief_summary)
-        g5 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G5")
-        self.assertEqual(g5.state, "submitted")
+        self.assertIn("PHÊ DUYỆT cổng G5", session.last_ai_reply)
 
-    def test_02_g3_cancel_branch_requires_reason_and_never_auto_cancels(self):
-        """G3 cancel branch requires valid reason and waits for Admin approval (BR-04)."""
-        session = self.env["cdpy.btc.chat.session"].with_user(self.event_user).create(
-            {"draft_input": "Tạo sự kiện Test Hủy"}
-        )
-        session.action_send_message()
-        event = session.event_id
-
-        # Cancel without reason -> AI asks for reason, does NOT cancel
-        session.draft_input = "Hủy sự kiện"
-        session.action_send_message()
-        self.assertEqual(session.state, "active")
-        self.assertFalse(session.proposed_cancel_reason)
-
-        # Cancel with valid reason -> logs request for Admin, does NOT auto-cancel event
-        session.draft_input = "Hủy sự kiện vì thiếu diễn giả chính"
-        session.action_send_message()
-        self.assertEqual(session.state, "cancelled")
-        self.assertIn("thiếu diễn giả chính", session.proposed_cancel_reason)
-        self.assertFalse(event.cdpy_cancel_reason)
-
-    def test_03_rbac_and_immutable_history(self):
-        """Non-event user cannot access Copilot; chat history messages cannot be deleted."""
+    def test_03_g3_cancel_branch_and_rbac_immutable_history(self):
+        """Cancel requires valid reason & waits for Admin; non-event user blocked; history immutable."""
         with self.assertRaises(AccessError):
             self.env["cdpy.btc.chat.session"].with_user(self.basic_user).create(
                 {"draft_input": "Hack"}
             )
         session = self.env["cdpy.btc.chat.session"].with_user(self.event_user).create(
-            {"draft_input": "Tạo sự kiện Test Immutable"}
+            {
+                "draft_input": (
+                    "Tạo sự kiện Test Hủy ngày 30/12/2026 lúc 14h Online, 50 người, "
+                    "mô tả: Kiểm thử luồng hủy sự kiện"
+                )
+            }
         )
         session.action_send_message()
+        event = session.event_id
+        self.assertTrue(event)
+
+        session.draft_input = "Hủy sự kiện"
+        session.action_send_message()
+        self.assertEqual(session.state, "active")
+
+        session.draft_input = "Hủy sự kiện vì thiếu diễn giả chính"
+        session.action_send_message()
+        self.assertEqual(session.state, "cancelled")
+        self.assertFalse(event.cdpy_cancel_reason)
+
         with self.assertRaises(UserError):
             session.message_ids.unlink()

@@ -16,7 +16,7 @@
         </field>
     </record>
 
-    <!-- Global BTC Event Copilot Form View (Minimalist Agentic UI — Admin just approves gates) -->
+    <!-- Global BTC Event Copilot Form View (Strict G1-G5 + Direct Gate Approve/Reopen) -->
     <record id="view_cdpy_btc_chat_session_form" model="ir.ui.view">
         <field name="name">cdpy.btc.chat.session.form</field>
         <field name="model">cdpy.btc.chat.session</field>
@@ -59,7 +59,7 @@
                     <!-- Clean Full-width Agentic Chat Box -->
                     <div class="card mb-3">
                         <div class="card-header fw-bold d-flex justify-content-between align-items-center">
-                            <span>Nhờ Trợ lý AI làm việc (tự tạo nháp, điền vé/lịch &amp; trình duyệt G1 → G5)</span>
+                            <span>Nhờ Trợ lý AI làm việc (thu thập đủ 5 mục G1 → tuần tự G2, G3, G4, G5)</span>
                             <button
                                 name="action_send_message"
                                 type="object"
@@ -72,7 +72,7 @@
                                 name="draft_input"
                                 nolabel="1"
                                 class="w-100"
-                                placeholder="Ví dụ: 'Tạo sự kiện Đón năm mới ngày 31/12 lúc 19h tại Hội trường A, 200 người, vé VIP 500k 50 vé, vé Thường 200k 150 vé' | 'Tạo nhắc lịch' | 'Báo cáo sau sự kiện' | 'Hủy sự kiện vì thiếu diễn giả'"/>
+                                placeholder="G1 (đủ 5 mục): 'Tạo sự kiện Đón năm mới ngày 31/12/2026 lúc 19h tại Hội trường A, 200 người, mô tả: Giao lưu tổng kết cuối năm' | G2: 'vé VIP 500k 50 vé, vé Thường 200k 150 vé' | G4: 'Tạo nhắc lịch' | G5: 'Báo cáo sau sự kiện'"/>
                             <div class="alert alert-info mt-2 mb-0" role="status" invisible="not last_ai_reply">
                                 <field name="last_ai_reply" readonly="1" nolabel="1"/>
                             </div>
@@ -80,14 +80,55 @@
                     </div>
 
                     <notebook>
+                        <page name="copilot_g1_draft" string="Tiến độ thu thập G1 (5/5 mục)" invisible="event_id != False">
+                            <group>
+                                <group>
+                                    <field name="proposed_event_name" readonly="1"/>
+                                    <field name="proposed_date_begin" readonly="1"/>
+                                    <field name="proposed_date_end" readonly="1"/>
+                                </group>
+                                <group>
+                                    <field name="proposed_venue_name" readonly="1"/>
+                                    <field name="proposed_seats_max" readonly="1"/>
+                                    <field name="proposed_description" readonly="1"/>
+                                </group>
+                            </group>
+                        </page>
                         <page name="copilot_gates" string="Cổng kiểm soát (G1–G5)" invisible="event_id == False">
-                            <field name="gate_ids" readonly="1" nolabel="1">
+                            <field name="gate_ids" nolabel="1">
                                 <list string="Cổng kiểm soát (G1–G5)" create="0" edit="0" delete="0">
                                     <field name="gate_code"/>
-                                    <field name="state" widget="badge"/>
+                                    <field
+                                        name="state"
+                                        widget="badge"
+                                        decoration-muted="state == 'pending'"
+                                        decoration-info="state == 'submitted'"
+                                        decoration-success="state == 'approved'"
+                                        decoration-danger="state == 'rejected'"/>
                                     <field name="submitted_by"/>
                                     <field name="approver_id"/>
                                     <field name="approved_at"/>
+                                    <button
+                                        name="action_approve"
+                                        type="object"
+                                        string="Phê duyệt"
+                                        class="btn-primary"
+                                        invisible="state == 'approved'"
+                                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                                    <button
+                                        name="action_reject"
+                                        type="object"
+                                        string="Từ chối"
+                                        class="btn-danger"
+                                        invisible="state in ('approved', 'rejected')"
+                                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                                    <button
+                                        name="action_reopen"
+                                        type="object"
+                                        string="Hoàn tác duyệt"
+                                        class="btn-warning"
+                                        invisible="state != 'approved'"
+                                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                                 </list>
                             </field>
                         </page>

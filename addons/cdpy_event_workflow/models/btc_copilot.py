@@ -15,7 +15,6 @@ _CREATE_NAME_RE = re.compile(
 _CANCEL_RE = re.compile(r"\b(hủy|huy|cancel|dừng|dung|bỏ sự kiện|bo su kien)\b", re.IGNORECASE)
 _CALENDAR_RE = re.compile(r"\b(lịch|lich|nhắc lịch|nhac lich|calendar|reminder|tổng duyệt|tong duyet)\b", re.IGNORECASE)
 _REPORT_RE = re.compile(r"\b(báo cáo|bao cao|tổng kết|tong ket|sau sự kiện|sau su kien|report|đóng sự kiện|dong su kien|g5)\b", re.IGNORECASE)
-_SUBMIT_G3_RE = re.compile(r"\b(mở bán|mo ban|sẵn sàng|san sang|trình\s*(?:duyệt)?\s*g3|g3)\b", re.IGNORECASE)
 _SEATS_RE = re.compile(r"\b(\d{1,5})\s*(?:người|nguoi|khách|khach|chỗ|attendee|seat)s?\b", re.IGNORECASE)
 _DATE_RE = re.compile(
     r"(?:ngày|ngay)?\s*(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?(?:\s*(?:lúc|luc|từ|tu)?\s*(\d{1,2})(?:h|:)(\d{2})?)?",
@@ -25,16 +24,13 @@ _VENUE_RE = re.compile(
     r"(?:tại|tai|địa\s*điểm|dia\s*diem)\s*[:\-]?\s*([^,;\n\.]+)",
     re.IGNORECASE,
 )
+_ONLINE_RE = re.compile(r"\b(online|trực\s*tuyến|truc\s*tuyen)\b", re.IGNORECASE)
 _DESC_RE = re.compile(
-    r"(?:mô\s*tả|mo\s*ta|nội\s*dung|noi\s*dung)\s*[:\-]\s*([^\n]+)",
+    r"(?:mô\s*tả|mo\s*ta|mục\s*tiêu|muc\s*tieu|nội\s*dung|noi\s*dung)\s*[:\-]?\s*([^;\n]+)",
     re.IGNORECASE,
 )
 _TICKET_SEG_RE = re.compile(
     r"(?:hạng\s*vé|hang\s*ve|loại\s*vé|loai\s*ve|vé|ve)\s+([^,;\n]+)",
-    re.IGNORECASE,
-)
-_PRICE_RE = re.compile(
-    r"(miễn\s*phí|mien\s*phi|free|(\d+(?:[.,]\d+)?)\s*(tr|triệu|trieu|k|nghìn|nghin|ngàn|ngan|đ|vnd|d\b)?)",
     re.IGNORECASE,
 )
 _TICKET_QTY_RE = re.compile(
@@ -43,9 +39,10 @@ _TICKET_QTY_RE = re.compile(
 )
 
 PROPOSED_ACTION_SELECTION = [
-    ("none", "Đang theo dõi"),
+    ("none", "Đang thu thập / theo dõi"),
     ("create_event_g1", "G1 — Đã tạo sự kiện nháp & Trình duyệt G1"),
-    ("update_details_g2", "G2 — Đã cập nhật thông tin / vé"),
+    ("update_details_g2", "G2 — Đã cập nhật chi tiết / vé"),
+    ("submit_g2", "G2 — Đã trình duyệt G2 (Chờ Admin duyệt)"),
     ("submit_gate", "G3 — Đã trình duyệt G3 (Chờ Admin duyệt)"),
     ("request_cancel_g3", "G3 — Đã gửi yêu cầu hủy (Chờ Admin duyệt)"),
     ("create_calendar_g4", "G4 — Đã tạo lịch Calendar & Trình duyệt G4"),
@@ -104,7 +101,7 @@ class CdpyBtcChatMessage(models.Model):
 
 class CdpyBtcChatSession(models.Model):
     _name = "cdpy.btc.chat.session"
-    _description = "Phiên Trợ lý AI BTC toàn cục (Agentic Copilot G1–G5 & Calendar)"
+    _description = "Phiên Trợ lý AI BTC toàn cục (Strict G1–G5 & Calendar)"
     _order = "write_date desc, id desc"
 
     name = fields.Char(
@@ -124,7 +121,7 @@ class CdpyBtcChatSession(models.Model):
         string="Sự kiện liên kết",
         ondelete="set null",
         index=True,
-        help="Để trống khi bắt đầu ở G1; AI tự tạo sự kiện nháp và gắn vào đây.",
+        help="Trống khi đang gom đủ 5/5 mục ở G1; AI tự tạo sự kiện nháp khi đủ điều kiện G1.",
     )
     current_gate = fields.Selection(
         selection=GATE_SELECTION,
@@ -144,7 +141,7 @@ class CdpyBtcChatSession(models.Model):
     )
     draft_input = fields.Text(
         string="Nhắn yêu cầu cho Trợ lý AI",
-        help="Ví dụ: 'Tạo sự kiện Đón năm mới ngày 31/12 lúc 19h tại Hội trường A, 200 người, vé VIP 500k 50 vé, vé Thường 200k 150 vé'",
+        help="G1 cần đủ 5 mục: Tên + Ngày + Địa điểm/Online + Sức chứa + Mô tả ngắn.",
     )
     proposed_action = fields.Selection(
         selection=PROPOSED_ACTION_SELECTION,
@@ -152,15 +149,16 @@ class CdpyBtcChatSession(models.Model):
         default="none",
         readonly=True,
     )
-    proposed_event_name = fields.Char(string="Tên sự kiện")
-    proposed_date_begin = fields.Datetime(string="Bắt đầu")
-    proposed_date_end = fields.Datetime(string="Kết thúc")
-    proposed_seats_max = fields.Integer(string="Sức chứa tối đa", default=100)
+    proposed_event_name = fields.Char(string="Tên sự kiện (G1)")
+    proposed_date_begin = fields.Datetime(string="Ngày bắt đầu (G1)")
+    proposed_date_end = fields.Datetime(string="Ngày kết thúc (G1)")
+    proposed_seats_max = fields.Integer(string="Sức chứa dự kiến (G1)", default=0)
+    proposed_venue_name = fields.Char(string="Địa điểm / Online (G1)")
     proposed_venue_id = fields.Many2one(
         comodel_name="res.partner",
-        string="Địa điểm",
+        string="Đối tác địa điểm",
     )
-    proposed_description = fields.Text(string="Mô tả chương trình")
+    proposed_description = fields.Text(string="Mục tiêu / Mô tả ngắn (G1)")
     proposed_cancel_reason = fields.Text(string="Lý do hủy (G3)")
     message_ids = fields.One2many(
         comodel_name="cdpy.btc.chat.message",
@@ -211,7 +209,7 @@ class CdpyBtcChatSession(models.Model):
             else:
                 session.gate_ids = [(6, 0, [])]
                 session.ticket_ids = [(6, 0, [])]
-                session.ticket_summary = "Chưa liên kết sự kiện."
+                session.ticket_summary = "Chưa tạo sự kiện (đang thu thập 5 mục G1)."
 
     @api.depends("event_id")
     def _compute_calendar_event_ids(self):
@@ -251,26 +249,19 @@ class CdpyBtcChatSession(models.Model):
             self.last_ai_reply = body
         return msg
 
-    def _get_missing_g2_fields(self, event):
-        missing = []
-        if not event.date_begin or not event.date_end:
-            missing.append("ngày giờ bắt đầu / kết thúc")
-        if not event.address_id:
-            missing.append("địa điểm tổ chức")
-        if not event.seats_limited or not event.seats_max:
-            missing.append("sức chứa tối đa")
-        if not event.event_ticket_ids:
-            missing.append("hạng vé & giá vé")
-        if not event.description:
-            missing.append("mô tả nội dung chương trình")
-        return missing
-
-    def _auto_submit_gate(self, event, gate_code):
-        """Auto-submit a gate (never auto-approve: BR-04 strictly enforced)."""
-        gate = self.env["cdpy.event.gate"].search(
+    def _get_gate_record(self, event, gate_code):
+        return self.env["cdpy.event.gate"].search(
             [("event_id", "=", event.id), ("gate_code", "=", gate_code)],
             limit=1,
         )
+
+    def _is_gate_approved(self, event, gate_code):
+        gate = self._get_gate_record(event, gate_code)
+        return bool(gate and gate.state == "approved")
+
+    def _auto_submit_gate(self, event, gate_code):
+        """Auto-submit a gate (NEVER auto-approve: BR-04 strictly enforced)."""
+        gate = self._get_gate_record(event, gate_code)
         if not gate:
             return None
         if gate.state in ("pending", "rejected"):
@@ -278,14 +269,63 @@ class CdpyBtcChatSession(models.Model):
         return gate
 
     # ------------------------------------------------------------------
-    # Vietnamese Natural Language Parsers (Tickets, Prices, Dates, Venue)
+    # Strict Gate Readiness Checks (G1: 5/5 items, G2: all details + tickets)
+    # ------------------------------------------------------------------
+    def _get_missing_g1_fields(self):
+        self.ensure_one()
+        missing = []
+        if not (self.proposed_event_name or "").strip():
+            missing.append("Tên sự kiện")
+        if not self.proposed_date_begin or not self.proposed_date_end:
+            missing.append("Ngày giờ dự kiến (vd: ngày 31/12/2026 lúc 19h)")
+        if not self.proposed_venue_id and not (self.proposed_venue_name or "").strip():
+            missing.append("Địa điểm tổ chức (hoặc 'Online')")
+        if not self.proposed_seats_max or self.proposed_seats_max <= 0:
+            missing.append("Quy mô / Sức chứa dự kiến (vd: 200 người)")
+        if not (self.proposed_description or "").strip():
+            missing.append("Mục tiêu / Mô tả ngắn (vd: mô tả: Hội thảo chia sẻ AI)")
+        return missing
+
+    def _get_missing_g2_fields(self, event):
+        missing = []
+        if not event.date_begin or not event.date_end:
+            missing.append("ngày giờ bắt đầu / kết thúc")
+        if not event.address_id and not (self.proposed_venue_name or "").strip():
+            missing.append("địa điểm tổ chức")
+        if not event.seats_limited or not event.seats_max:
+            missing.append("sức chứa tối đa")
+        if not event.event_ticket_ids:
+            missing.append(
+                f"ít nhất 1 hạng vé có giới hạn số lượng (tổng vé phải bằng đúng {event.seats_max} chỗ)"
+            )
+        else:
+            unlimited = event.event_ticket_ids.filtered(lambda t: not t.seats_max or t.seats_max <= 0)
+            if unlimited:
+                names = ", ".join(unlimited.mapped("name"))
+                missing.append(f"giới hạn số lượng bán (> 0) cho hạng vé: {names}")
+            else:
+                total_tickets = sum(event.event_ticket_ids.mapped("seats_max"))
+                if event.seats_max and total_tickets < event.seats_max:
+                    diff = event.seats_max - total_tickets
+                    missing.append(
+                        f"tổng số vé ({total_tickets}) chưa đủ sức chứa sự kiện ({event.seats_max}) — còn thiếu {diff} vé"
+                    )
+                elif event.seats_max and total_tickets > event.seats_max:
+                    diff = total_tickets - event.seats_max
+                    missing.append(
+                        f"tổng số vé ({total_tickets}) vượt quá sức chứa sự kiện ({event.seats_max}) — đang dư {diff} vé"
+                    )
+        if not event.description:
+            missing.append("mô tả nội dung chương trình")
+        return missing
+
+    # ------------------------------------------------------------------
+    # Vietnamese Natural Language Parsers
     # ------------------------------------------------------------------
     def _parse_price_value(self, segment):
         if re.search(r"miễn\s*phí|mien\s*phi|\bfree\b", segment, re.IGNORECASE):
             return 0.0
-        # Remove ticket quantities ("50 vé") before extracting price so qty is not mistaken for price
         cleaned = _TICKET_QTY_RE.sub(" ", segment)
-        # Match explicit k / tr / đ / vnd OR standalone >= 4-digit numbers (e.g. 200000 or 200.000)
         m_unit = re.search(
             r"(\d+(?:[.,]\d+)?)\s*(tr|triệu|trieu|k|nghìn|nghin|ngàn|ngan|đ|vnd)\b",
             cleaned,
@@ -305,10 +345,12 @@ class CdpyBtcChatSession(models.Model):
         return None
 
     def _parse_tickets(self, text):
-        """Extract list of dicts [{name, price, seats_max}] from natural Vietnamese text."""
         tickets = []
-        # Split on comma, semicolon, newline, or " và " when followed by "vé"
-        parts = re.split(r"[,;\n]+|\s+và\s+(?=(?:hạng\s*vé|loại\s*vé|vé|ve)\b)", text or "", flags=re.IGNORECASE)
+        parts = re.split(
+            r"[,;\n]+|\s+và\s+(?=(?:hạng\s*vé|loại\s*vé|vé|ve)\b)",
+            text or "",
+            flags=re.IGNORECASE,
+        )
         for part in parts:
             m_seg = _TICKET_SEG_RE.search(part)
             if not m_seg:
@@ -322,14 +364,8 @@ class CdpyBtcChatSession(models.Model):
             if price is None and not qty_match:
                 continue
 
-            # Extract clean ticket name by stripping price/qty phrases
             name_part = _TICKET_QTY_RE.sub("", seg)
-            name_part = re.sub(
-                r"(?:giá|gia)\s*[:\-]?\s*",
-                "",
-                name_part,
-                flags=re.IGNORECASE,
-            )
+            name_part = re.sub(r"(?:giá|gia)\s*[:\-]?\s*", "", name_part, flags=re.IGNORECASE)
             name_part = re.sub(
                 r"(?:miễn\s*phí|mien\s*phi|\bfree\b|\d+(?:[.,]\d+)?\s*(?:tr|triệu|trieu|k|nghìn|nghin|ngàn|ngan|đ|vnd)\b|\b\d{1,3}(?:[.,]\d{3})+\b|\b\d{4,9}\b)",
                 "",
@@ -351,21 +387,28 @@ class CdpyBtcChatSession(models.Model):
         return tickets
 
     def _upsert_tickets(self, event, tickets):
-        """Create or update event.event.ticket records safely (handles optional event_product price field)."""
         Ticket = self.env["event.event.ticket"]
         has_price_field = "price" in Ticket._fields
         has_seats_limited = "seats_limited" in Ticket._fields
         summary_items = []
+        warnings = []
         for item in tickets:
+            if item["seats_max"] <= 0:
+                warnings.append(
+                    f"Chưa tạo '{item['name']}' vì thiếu số lượng vé bán ra (> 0). "
+                    f"Ví dụ: '{item['name']} {int(item['price']//1000)}k 50 vé'."
+                )
+                continue
             existing = Ticket.search(
                 [("event_id", "=", event.id), ("name", "=ilike", item["name"])],
                 limit=1,
             )
-            vals = {"name": item["name"]}
-            if item["seats_max"] > 0:
-                vals["seats_max"] = item["seats_max"]
-                if has_seats_limited:
-                    vals["seats_limited"] = True
+            vals = {
+                "name": item["name"],
+                "seats_max": item["seats_max"],
+            }
+            if has_seats_limited:
+                vals["seats_limited"] = True
             if has_price_field:
                 vals["price"] = item["price"]
             if existing:
@@ -376,9 +419,8 @@ class CdpyBtcChatSession(models.Model):
                 Ticket.create(vals)
                 action_label = "tạo mới"
             price_str = f"{item['price']:,.0f} đ" if item["price"] > 0 else "Miễn phí"
-            qty_str = f"{item['seats_max']} vé" if item["seats_max"] > 0 else "không giới hạn"
-            summary_items.append(f"{item['name']} ({price_str}, {qty_str} — {action_label})")
-        return summary_items
+            summary_items.append(f"{item['name']} ({price_str}, {item['seats_max']} vé — {action_label})")
+        return summary_items, warnings
 
     def _parse_datetime(self, text):
         m = _DATE_RE.search(text or "")
@@ -404,14 +446,24 @@ class CdpyBtcChatSession(models.Model):
         except ValueError:
             return None, None
 
-    def _resolve_venue_partner(self, text):
+    def _extract_venue_name(self, text):
         m = _VENUE_RE.search(text or "")
-        if not m:
-            return None
-        venue_name = m.group(1).strip(" .,:;-'\"")
-        # Stop if venue phrase accidentally includes seats/ticket clauses
-        venue_name = re.split(r"\b(?:cho\s+\d+|hạng\s*vé|vé\s+|ngày\s+\d+)", venue_name, maxsplit=1, flags=re.IGNORECASE)[0].strip(" .,:;-'\"")
-        if not venue_name or len(venue_name) < 2:
+        if m:
+            venue_name = m.group(1).strip(" .,:;-'\"")
+            venue_name = re.split(
+                r"\b(?:cho\s+\d+|hạng\s*vé|vé\s+|ngày\s+\d+|mô\s*tả|mục\s*tiêu|nội\s*dung)\b",
+                venue_name,
+                maxsplit=1,
+                flags=re.IGNORECASE,
+            )[0].strip(" .,:;-'\"")
+            if venue_name and len(venue_name) >= 2:
+                return venue_name
+        if _ONLINE_RE.search(text or ""):
+            return "Online"
+        return None
+
+    def _resolve_venue_partner(self, venue_name):
+        if not venue_name:
             return None
         Partner = self.env["res.partner"]
         partner = Partner.search([("name", "=ilike", venue_name)], limit=1)
@@ -422,18 +474,56 @@ class CdpyBtcChatSession(models.Model):
     def _extract_event_name(self, text):
         cleaned = " ".join((text or "").split()).strip()
         match = _CREATE_NAME_RE.match(cleaned)
-        candidate = match.group(1).strip() if match else cleaned
-        # Strip trailing detail clauses (ngày, tại, cho X người, vé ...)
+        if not match:
+            return None
+        candidate = match.group(1).strip()
         candidate = re.split(
-            r"\b(?:ngày|ngay|lúc|luc|tại|tai|địa\s*điểm|cho\s+\d+|hạng\s*vé|vé\s+|mô\s*tả)\b|[,;\n]",
+            r"\b(?:ngày|ngay|lúc|luc|tại|tai|địa\s*điểm|cho\s+\d+|hạng\s*vé|vé\s+|mô\s*tả|mục\s*tiêu|nội\s*dung|online|trực\s*tuyến)\b|[,;\n]",
             candidate,
             maxsplit=1,
             flags=re.IGNORECASE,
         )[0].strip(" .,:;-'\"")
-        return candidate or cleaned
+        return candidate or None
+
+    def _collect_g1_draft(self, text):
+        """Accumulate G1 required fields into session draft without creating event.event yet."""
+        collected = []
+        if not self.proposed_event_name:
+            name = self._extract_event_name(text)
+            if name:
+                self.proposed_event_name = name
+                collected.append(f"Tên: {name}")
+
+        begin_dt, end_dt = self._parse_datetime(text)
+        if begin_dt and end_dt:
+            self.proposed_date_begin = begin_dt
+            self.proposed_date_end = end_dt
+            collected.append(f"Ngày: {begin_dt.strftime('%d/%m/%Y %H:%M')}")
+
+        venue_name = self._extract_venue_name(text)
+        if venue_name:
+            self.proposed_venue_name = venue_name
+            partner = self._resolve_venue_partner(venue_name)
+            if partner:
+                self.proposed_venue_id = partner.id
+            collected.append(f"Địa điểm: {venue_name}")
+
+        seats_match = _SEATS_RE.search(text or "")
+        if seats_match:
+            seats = max(1, int(seats_match.group(1)))
+            self.proposed_seats_max = seats
+            collected.append(f"Sức chứa: {seats} người")
+
+        desc_match = _DESC_RE.search(text or "")
+        if desc_match:
+            desc_val = desc_match.group(1).strip(" .")
+            if desc_val:
+                self.proposed_description = desc_val
+                collected.append(f"Mô tả: {desc_val}")
+        return collected
 
     def _apply_details_to_event(self, event, text):
-        """Parse & immediately apply details + tickets to draft event (never publishes)."""
+        """Parse & immediately apply details + tickets to existing draft event (never publishes)."""
         changes = []
         vals = {}
         begin_dt, end_dt = self._parse_datetime(text)
@@ -444,11 +534,14 @@ class CdpyBtcChatSession(models.Model):
             self.proposed_date_end = end_dt
             changes.append(f"thời gian {begin_dt.strftime('%d/%m/%Y %H:%M')}")
 
-        venue = self._resolve_venue_partner(text)
-        if venue:
-            vals["address_id"] = venue.id
-            self.proposed_venue_id = venue.id
-            changes.append(f"địa điểm '{venue.name}'")
+        venue_name = self._extract_venue_name(text)
+        if venue_name:
+            self.proposed_venue_name = venue_name
+            partner = self._resolve_venue_partner(venue_name)
+            if partner:
+                vals["address_id"] = partner.id
+                self.proposed_venue_id = partner.id
+            changes.append(f"địa điểm '{venue_name}'")
 
         seats_match = _SEATS_RE.search(text or "")
         if seats_match:
@@ -460,41 +553,28 @@ class CdpyBtcChatSession(models.Model):
 
         desc_match = _DESC_RE.search(text or "")
         if desc_match:
-            desc_val = desc_match.group(1).strip()
-            vals["description"] = desc_val
-            self.proposed_description = desc_val
-            changes.append("mô tả chương trình")
-        elif not event.description:
-            auto_desc = f"Chương trình '{event.name}' dành cho {vals.get('seats_max', event.seats_max or 100)} khách tham dự."
-            vals["description"] = auto_desc
-            self.proposed_description = auto_desc
+            desc_val = desc_match.group(1).strip(" .")
+            if desc_val:
+                vals["description"] = desc_val
+                self.proposed_description = desc_val
+                changes.append("mô tả chương trình")
 
         if vals:
             event.write(vals)
             event.action_check_schedule_conflict()
 
         tickets = self._parse_tickets(text)
+        warnings = []
         if tickets:
-            ticket_msgs = self._upsert_tickets(event, tickets)
-            changes.append("hạng vé: " + "; ".join(ticket_msgs))
-            # If seats_max was not explicitly set yet, infer total seats from ticket quotas
-            if not seats_match and not event.seats_max:
-                total_ticket_seats = sum(t["seats_max"] for t in tickets if t["seats_max"] > 0)
-                if total_ticket_seats > 0:
-                    event.write({"seats_limited": True, "seats_max": total_ticket_seats})
-                    self.proposed_seats_max = total_ticket_seats
-                    changes.append(f"tổng sức chứa {total_ticket_seats} chỗ")
-        return changes
+            ticket_msgs, warnings = self._upsert_tickets(event, tickets)
+            if ticket_msgs:
+                changes.append("hạng vé: " + "; ".join(ticket_msgs))
+        return changes, warnings
 
     # ------------------------------------------------------------------
-    # Main Agentic Chat Entrypoint (Auto-does draft work + Auto-submits)
+    # Main Agentic Chat Entrypoint (Strict Sequential G1 -> G5)
     # ------------------------------------------------------------------
     def action_send_message(self):
-        """Agentic Worker: parses natural chat, executes draft work + auto-submits G1-G5.
-
-        BR-04 strictly enforced: AI NEVER calls action_approve(), NEVER publishes, NEVER cancels.
-        Admin only needs to review & Approve/Reject gates in Cổng kiểm soát (G1-G5).
-        """
         self.ensure_one()
         self._check_btc_access()
         user_text = (self.draft_input or "").strip()
@@ -533,8 +613,67 @@ class CdpyBtcChatSession(models.Model):
     def _execute_agent_turn(self, text):
         self.ensure_one()
 
-        # 1. Cancel intent (G3 branch) — requires valid reason, NEVER auto-cancels (BR-04)
-        if self.event_id and _CANCEL_RE.search(text):
+        # 1. G1 — No event yet: MUST collect all 5/5 mandatory items before creating event.event!
+        if not self.event_id:
+            collected = self._collect_g1_draft(text)
+            missing_g1 = self._get_missing_g1_fields()
+            if missing_g1:
+                lines = ["[Cổng G1 — Thu thập thông tin ý tưởng (Chưa đủ điều kiện tạo sự kiện)]"]
+                if collected:
+                    lines.append(f"- Đã ghi nhận: {', '.join(collected)}.")
+                lines.append(f"- Còn thiếu ({len(missing_g1)}/5 mục bắt buộc để mở cổng G1):")
+                for item in missing_g1:
+                    lines.append(f"  + {item}")
+                lines.append("- Vui lòng nhắn bổ sung các mục còn thiếu (có thể nhắn gộp trong 1 câu). AI chỉ tạo sự kiện nháp & trình duyệt G1 khi đủ 5/5 mục.")
+                return "\n".join(lines), "none", "G1"
+
+            # All 5/5 G1 fields collected -> create draft event.event + auto-submit G1 ONLY!
+            dup = self.env["event.event"].search([("name", "=ilike", self.proposed_event_name)], limit=1)
+            event_vals = {
+                "name": self.proposed_event_name,
+                "date_begin": self.proposed_date_begin,
+                "date_end": self.proposed_date_end,
+                "seats_limited": True,
+                "seats_max": self.proposed_seats_max,
+                "description": self.proposed_description,
+                "is_published": False,
+            }
+            if self.proposed_venue_id:
+                event_vals["address_id"] = self.proposed_venue_id.id
+            event = self.env["event.event"].create(event_vals)
+            event.action_check_schedule_conflict()
+            self.event_id = event.id
+            self.name = f"Copilot — {event.name}"
+
+            # If user also included tickets in the same message, save valid ones ready for G2
+            tickets = self._parse_tickets(text)
+            ticket_msgs, ticket_warnings = self._upsert_tickets(event, tickets) if tickets else ([], [])
+
+            self._auto_submit_gate(event, "G1")
+            event.with_context(cdpy_skip_ai_hook=True).message_post(
+                body=Markup(
+                    "<p><strong>[Copilot G1]</strong> Đã thu thập đủ 5/5 mục ý tưởng theo yêu cầu của %s, khởi tạo sự kiện nháp và trình duyệt cổng G1.</p>"
+                )
+                % escape(self.env.user.name),
+                subtype_xmlid="mail.mt_note",
+            )
+            lines = [
+                f"[Cổng G1 — Đã đủ 5/5 mục! Đã tạo sự kiện nháp '{event.name}' (ID #{event.id}) & Trình duyệt G1]",
+                f"- Thông tin đã lưu: ngày {self.proposed_date_begin.strftime('%d/%m/%Y %H:%M')}, địa điểm '{self.proposed_venue_name}', sức chứa {self.proposed_seats_max} người.",
+            ]
+            if dup:
+                lines.append(f"- Lưu ý: Hệ thống đã có sự kiện cùng tên '{dup.name}' (ID #{dup.id}).")
+            if ticket_msgs:
+                lines.append(f"- Đã lưu sẵn hạng vé cho G2: {'; '.join(ticket_msgs)}.")
+            for warn in ticket_warnings:
+                lines.append(f"- Lưu ý vé: {warn}")
+            lines.append("- Bước tiếp theo: Admin vui lòng vào tab Cổng kiểm soát (G1–G5) bấm Phê duyệt cổng G1 — AI sẽ tự nhận tín hiệu và hướng dẫn tiếp G2.")
+            return "\n".join(lines), "create_event_g1", "G1"
+
+        event = self.event_id
+
+        # 2. Cancel intent (G3 branch) — allowed once event exists, requires reason, NEVER auto-cancels
+        if _CANCEL_RE.search(text):
             reason = ""
             for sep in ("vì ", "do ", "lý do ", "ly do ", "reason "):
                 idx = text.lower().find(sep)
@@ -543,7 +682,7 @@ class CdpyBtcChatSession(models.Model):
                     break
             if not reason:
                 return (
-                    f"[Cổng G3 — Yêu cầu lý do hủy cho '{self.event_id.name}']\n"
+                    f"[Cổng G3 — Yêu cầu lý do hủy cho '{event.name}']\n"
                     "- Để gửi Admin duyệt hủy, bạn bắt buộc nêu rõ lý do hợp lý.\n"
                     "- Ví dụ: 'Hủy sự kiện vì thiếu diễn giả chính'.",
                     "none",
@@ -551,183 +690,234 @@ class CdpyBtcChatSession(models.Model):
                 )
             self.proposed_cancel_reason = reason
             self.state = "cancelled"
-            self.event_id.with_context(cdpy_skip_ai_hook=True).message_post(
+            event.with_context(cdpy_skip_ai_hook=True).message_post(
                 body=Markup(
                     "<p><strong>[Copilot G3 — Yêu cầu hủy sự kiện]</strong> Người đề xuất: %s</p>"
                     "<p>Lý do hủy: %s</p>"
-                    "<p><em>AI không tự hủy sự kiện. Chờ Admin / Gate Approver xác nhận qua nút Hủy sự kiện (BR-04).</em></p>"
+                    "<p><em>AI không tự hủy sự kiện. Chờ Admin / Gate Approver xác nhận (BR-04).</em></p>"
                 )
                 % (escape(self.env.user.name), escape(reason)),
                 subtype_xmlid="mail.mt_note",
             )
             return (
-                f"[Cổng G3 — Đã gửi yêu cầu hủy '{self.event_id.name}']\n"
+                f"[Cổng G3 — Đã gửi yêu cầu hủy '{event.name}']\n"
                 f"- Lý do hủy đã ghi vào Chatter: {reason}\n"
-                "- AI không tự hủy sự kiện (BR-04). Admin chỉ cần bấm 'Mở Sự kiện & Cổng kiểm soát' hoặc 'Admin duyệt hủy (G3)' để phê duyệt.",
+                "- AI không tự hủy sự kiện (BR-04). Admin vui lòng bấm 'Admin duyệt hủy (G3)' hoặc vào form sự kiện để xác nhận.",
                 "request_cancel_g3",
                 "G3",
             )
 
-        # 2. G4 Calendar reminder intent — auto-creates 2 non-duplicate calendar.event + auto-submits G4
-        if self.event_id and _CALENDAR_RE.search(text):
-            created_names = self._create_calendar_reminders(self.event_id)
-            self._auto_submit_gate(self.event_id, "G4")
+        # 3. G4 Calendar reminder intent — strictly requires G3 approved!
+        if _CALENDAR_RE.search(text):
+            if not self._is_gate_approved(event, "G3"):
+                return (
+                    f"[Chặn tuần tự G4 — Cổng G3 chưa được Admin phê duyệt]\n"
+                    f"- Không thể tạo lịch nhắc vận hành (G4) cho '{event.name}' khi cổng G3 chưa được duyệt.\n"
+                    "- Vui lòng hoàn tất và nhờ Admin phê duyệt tuần tự G1 -> G2 -> G3 trước.",
+                    "none",
+                    self.current_gate,
+                )
+            created_names = self._create_calendar_reminders(event)
+            self._auto_submit_gate(event, "G4")
             cal_line = (
                 f"Đã tự động tạo {len(created_names)} lịch nhắc trong Odoo Calendar: {', '.join(created_names)}."
                 if created_names
                 else "Các lịch nhắc nhở G4 đã tồn tại trong Odoo Calendar (không tạo trùng)."
             )
             return (
-                f"[Cổng G4 — Đã hoàn tất nhắc lịch Calendar]\n"
+                f"[Cổng G4 — Đã hoàn tất nhắc lịch Calendar & Trình duyệt G4]\n"
                 f"- {cal_line}\n"
-                "- Đã tự động Trình duyệt cổng G4. Admin chỉ cần vào Cổng kiểm soát bấm Phê duyệt.\n"
-                "- Sau khi sự kiện diễn ra, nhắn 'Báo cáo sau sự kiện' để sang cổng G5.",
+                "- Admin vui lòng vào tab Cổng kiểm soát bấm Phê duyệt G4 trước khi sang báo cáo G5.",
                 "create_calendar_g4",
                 "G4",
             )
 
-        # 3. G5 Post-event report intent — reads real ORM, posts report, auto-submits G5
-        if self.event_id and _REPORT_RE.search(text):
-            report_text = self._post_g5_report(self.event_id)
-            self._auto_submit_gate(self.event_id, "G5")
+        # 4. G5 Post-event report intent — strictly requires G4 approved!
+        if _REPORT_RE.search(text):
+            if not self._is_gate_approved(event, "G4"):
+                return (
+                    f"[Chặn tuần tự G5 — Cổng G4 chưa được Admin phê duyệt]\n"
+                    f"- Không thể trình duyệt đóng sự kiện (G5) cho '{event.name}' khi cổng G4 chưa được duyệt.\n"
+                    "- Vui lòng hoàn tất và nhờ Admin phê duyệt cổng G4 trước.",
+                    "none",
+                    self.current_gate,
+                )
+            report_text = self._post_g5_report(event)
+            self._auto_submit_gate(event, "G5")
             self.state = "completed"
             return (
                 f"{report_text}\n"
-                "- Đã tự động ghi báo cáo vào Chatter và Trình duyệt cổng G5. Admin chỉ cần vào Cổng kiểm soát bấm Phê duyệt đóng sự kiện.",
+                "- Đã tự động ghi báo cáo vào Chatter và Trình duyệt cổng G5. Admin vui lòng bấm Phê duyệt G5 để đóng sự kiện.",
                 "post_report_g5",
                 "G5",
             )
 
-        # 4. G1 — No event yet: auto-create draft event (New, unpublished) + auto-submit G1!
-        if not self.event_id:
-            event_name = self._extract_event_name(text)
-            if not event_name:
-                return (
-                    "[Cổng G1 — Khởi tạo sự kiện]\n"
-                    "- Vui lòng cho biết tên sự kiện bạn muốn tạo (ví dụ: 'Tạo sự kiện Đón năm mới').",
-                    "none",
-                    "G1",
-                )
-            dup = self.env["event.event"].search([("name", "=ilike", event_name)], limit=1)
-            now = fields.Datetime.now()
-            begin_dt, end_dt = self._parse_datetime(text)
-            date_begin = begin_dt or (now + timedelta(days=7))
-            date_end = end_dt or (date_begin + timedelta(hours=3))
-            seats_match = _SEATS_RE.search(text)
-            seats_max = max(1, int(seats_match.group(1))) if seats_match else 0
+        # 5. Apply any details / tickets sent by user to draft event (always allowed)
+        changes, ticket_warnings = self._apply_details_to_event(event, text)
 
-            event_vals = {
-                "name": event_name,
-                "date_begin": date_begin,
-                "date_end": date_end,
-                "is_published": False,
-            }
-            if seats_max > 0:
-                event_vals["seats_limited"] = True
-                event_vals["seats_max"] = seats_max
-
-            event = self.env["event.event"].create(event_vals)
-            self.event_id = event.id
-            self.name = f"Copilot — {event.name}"
-            self.proposed_event_name = event.name
-            self.proposed_date_begin = date_begin
-            self.proposed_date_end = date_end
-            if seats_max > 0:
-                self.proposed_seats_max = seats_max
-
-            # Also apply any venue / tickets / description included in the first message!
-            extra_changes = self._apply_details_to_event(event, text)
+        # Strict sequential evaluation: G1 -> G2 -> G3 -> G4 -> G5
+        if not self._is_gate_approved(event, "G1"):
             self._auto_submit_gate(event, "G1")
-
-            event.with_context(cdpy_skip_ai_hook=True).message_post(
-                body=Markup(
-                    "<p><strong>[Copilot G1]</strong> AI đã tự động khởi tạo sự kiện nháp theo yêu cầu của %s và trình duyệt cổng G1.</p>"
-                )
-                % escape(self.env.user.name),
-                subtype_xmlid="mail.mt_note",
-            )
-
-            missing = self._get_missing_g2_fields(event)
-            lines = [
-                f"[Cổng G1 — Đã tạo sự kiện nháp '{event.name}' (ID #{event.id}) & Trình duyệt G1]",
-            ]
-            if dup:
-                lines.append(f"- Lưu ý: Hệ thống đã có sự kiện cùng tên '{dup.name}' (ID #{dup.id}).")
-            if extra_changes:
-                lines.append(f"- Đã tự động cập nhật sẵn: {', '.join(extra_changes)}.")
-            if not missing:
-                self._auto_submit_gate(event, "G2")
-                self._auto_submit_gate(event, "G3")
-                lines.append("- Toàn bộ thông tin G2 (ngày, địa điểm, sức chứa, hạng vé & giá vé) đã đầy đủ!")
-                lines.append("- Đã tự động Trình duyệt G1, G2, G3. Admin chỉ cần vào tab Cổng kiểm soát bấm Phê duyệt từng cổng.")
-                return "\n".join(lines), "submit_gate", "G3"
-
-            lines.append(f"- Chuyển sang Cổng G2 — còn thiếu: {', '.join(missing)}.")
-            lines.append("- Bạn cứ nhắn tiếp tự nhiên (ví dụ: 'tại Hội trường A, 200 người, vé VIP 500k 50 vé, vé Thường 200k 150 vé'), AI sẽ tự điền giúp!")
-            return "\n".join(lines), "create_event_g1", "G2"
-
-        # 5. G2 / G3 — Event already exists: parse & apply any new details / tickets immediately
-        changes = self._apply_details_to_event(self.event_id, text)
-        missing = self._get_missing_g2_fields(self.event_id)
-        conflict = self.event_id.cdpy_schedule_conflict_note
-
-        if changes or missing:
-            lines = [f"[Cổng G2 — Đã cập nhật sự kiện '{self.event_id.name}']"]
+            lines = [f"[Cổng G1 — Đang chờ Admin phê duyệt G1 cho '{event.name}']"]
             if changes:
-                lines.append(f"- Đã lưu tự động: {', '.join(changes)}.")
-            if conflict:
-                lines.append(f"- Cảnh báo trùng lịch: {conflict}")
-            if missing:
-                lines.append(f"- Còn thiếu trước khi hoàn tất G2: {', '.join(missing)}.")
-                lines.append("- Nhắn bổ sung trực tiếp (ví dụ: 'tại Hội trường A, vé VIP 500k 50 vé, vé Thường 200k 150 vé') hoặc nhắn 'Hủy sự kiện vì <lý do>'.")
-                return "\n".join(lines), "update_details_g2", "G2"
+                lines.append(f"- Đã lưu bổ sung trước cho sự kiện: {', '.join(changes)}.")
+            for warn in ticket_warnings:
+                lines.append(f"- Lưu ý vé: {warn}")
+            lines.append("- Cổng G1 đang ở trạng thái Đã trình duyệt. AI chưa trình duyệt G2 cho tới khi Admin bấm Phê duyệt G1.")
+            return "\n".join(lines), "update_details_g2" if changes else "none", "G1"
 
-            # All G2 items complete -> auto-submit G2 & G3!
-            self._auto_submit_gate(self.event_id, "G2")
-            self._auto_submit_gate(self.event_id, "G3")
-            lines.append("- Đã đủ toàn bộ thông tin chi tiết và hạng vé!")
-            lines.append("- AI đã tự động Trình duyệt cổng G2 và G3. Admin chỉ cần vào Cổng kiểm soát bấm Phê duyệt (duyệt xong G3 mới mở bán `/event`).")
-            lines.append("- Bước tiếp theo: nhắn 'Tạo nhắc lịch' để tạo lịch trên Odoo Calendar (G4).")
+        if not self._is_gate_approved(event, "G2"):
+            missing_g2 = self._get_missing_g2_fields(event)
+            lines = [f"[Cổng G2 — Kế hoạch chi tiết & Hạng vé cho '{event.name}']"]
+            if changes:
+                lines.append(f"- Đã tự động lưu: {', '.join(changes)}.")
+            for warn in ticket_warnings:
+                lines.append(f"- Lưu ý vé: {warn}")
+            if event.cdpy_schedule_conflict_note:
+                lines.append(f"- Cảnh báo trùng lịch: {event.cdpy_schedule_conflict_note}")
+            if missing_g2:
+                lines.append(f"- Chưa đủ điều kiện qua G2 — còn thiếu: {', '.join(missing_g2)}.")
+                lines.append(f"- Lưu ý nghiệp vụ: Tổng số lượng các hạng vé bắt buộc bằng đúng sức chứa {event.seats_max} chỗ (vd: 'vé VIP 500k 50 vé, vé Thường 200k 150 vé').")
+                return "\n".join(lines), "update_details_g2", "G2"
+            self._auto_submit_gate(event, "G2")
+            lines.append(f"- Đã đủ 100% thông tin kế hoạch & phân bổ đủ {event.seats_max}/{event.seats_max} vé!")
+            lines.append("- AI đã tự động Trình duyệt cổng G2. Admin bấm Phê duyệt G2 — AI sẽ tự động nhận tín hiệu và chuyển sang G3.")
+            return "\n".join(lines), "submit_g2", "G2"
+
+        if not self._is_gate_approved(event, "G3"):
+            event.action_check_schedule_conflict()
+            if event.cdpy_schedule_conflict_note:
+                return (
+                    f"[Cổng G3 — Chưa thể trình duyệt G3 do trùng lịch]\n"
+                    f"- Cảnh báo trùng lịch: {event.cdpy_schedule_conflict_note}\n"
+                    "- Vui lòng đổi ngày/giờ hoặc địa điểm khác (hoặc nhắn 'Hủy sự kiện vì <lý do>').",
+                    "none",
+                    "G3",
+                )
+            self._auto_submit_gate(event, "G3")
+            lines = [f"[Cổng G3 — Sẵn sàng mở bán cho '{event.name}']"]
+            if changes:
+                lines.append(f"- Đã cập nhật thêm: {', '.join(changes)}.")
+            lines.append("- Cổng G2 đã được duyệt và không phát hiện trùng lịch.")
+            lines.append("- AI đã tự động Trình duyệt cổng G3. Admin vui lòng bấm Phê duyệt G3 để mở khóa công khai `/event` (hoặc nhắn 'Hủy sự kiện vì <lý do>').")
             return "\n".join(lines), "submit_gate", "G3"
 
-        # 6. Explicit G3 readiness or next-step guidance
-        if _SUBMIT_G3_RE.search(text):
-            self._auto_submit_gate(self.event_id, "G3")
+        if not self._is_gate_approved(event, "G4"):
             return (
-                f"[Cổng G3 — Đã trình duyệt G3 cho '{self.event_id.name}']\n"
-                "- Admin chỉ cần vào Cổng kiểm soát bấm Phê duyệt G3 để mở khóa công khai /event.\n"
-                "- Hoặc nhắn 'Tạo nhắc lịch' (G4) / 'Hủy sự kiện vì <lý do>'.",
-                "submit_gate",
-                "G3",
-            )
-
-        # Fallback contextual status summary
-        gate_states = {g.gate_code: g.state for g in self.event_id.cdpy_gate_ids}
-        if gate_states.get("G3") != "approved":
-            self._auto_submit_gate(self.event_id, "G3")
-            return (
-                f"[Cổng G3 — '{self.event_id.name}' đã sẵn sàng chờ Admin duyệt]\n"
-                "- Trạng thái các cổng: " + ", ".join(f"{c}: {gate_states.get(c, 'pending')}" for c in GATE_SEQUENCE) + ".\n"
-                "- Bạn có thể nhắn thêm/sửa vé (vd: 'vé VIP 500k 50 vé'), nhắn 'Tạo nhắc lịch' (G4), hoặc 'Hủy sự kiện vì <lý do>'.",
-                "submit_gate",
-                "G3",
-            )
-        if not self.calendar_event_ids:
-            return (
-                f"[Cổng G4 — Nhắc lịch Odoo Calendar cho '{self.event_id.name}']\n"
-                "- Cổng G3 đã được duyệt! Nhắn 'Tạo nhắc lịch' để AI tự tạo lịch tổng duyệt & khai mạc vào Odoo Calendar.",
+                f"[Cổng G4 — Sẵn sàng vận hành cho '{event.name}']\n"
+                "- Cổng G3 đã được Admin phê duyệt! Nhắn 'Tạo nhắc lịch' để AI tự tạo lịch tổng duyệt & khai mạc vào Odoo Calendar và trình duyệt G4.",
                 "none",
                 "G4",
             )
+
         return (
-            f"[Cổng G5 — Báo cáo sau sự kiện '{self.event_id.name}']\n"
-            "- Nhắn 'Báo cáo sau sự kiện' để AI tổng hợp số liệu thật từ ORM và trình duyệt đóng cổng G5.",
+            f"[Cổng G5 — Báo cáo & Đóng sự kiện '{event.name}']\n"
+            "- Cổng G4 đã được Admin phê duyệt! Nhắn 'Báo cáo sau sự kiện' để AI tổng hợp số liệu thật từ ORM, ghi Chatter và trình duyệt G5.",
             "none",
             "G5",
         )
 
+    def on_gate_state_changed(self, gate, action_type):
+        """Proactively react in chat when Admin approves, rejects, or reopens a gate (Event-Driven)."""
+        for session in self:
+            event = session.event_id
+            if not event or event.id != gate.event_id.id:
+                continue
+
+            if action_type == "approved":
+                if gate.gate_code == "G1":
+                    session.current_gate = "G2"
+                    missing_g2 = session._get_missing_g2_fields(event)
+                    if not missing_g2:
+                        session._auto_submit_gate(event, "G2")
+                        session.proposed_action = "submit_g2"
+                        reply = (
+                            f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G1 cho '{event.name}'!\n"
+                            f"- Thông tin kế hoạch và tổng số vé ({event.seats_max}/{event.seats_max} vé) đã khớp sức chứa.\n"
+                            "- AI đã tự động Trình duyệt cổng G2 — mời Admin tiếp tục bấm Phê duyệt G2."
+                        )
+                    else:
+                        session.proposed_action = "none"
+                        reply = (
+                            f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G1 cho '{event.name}'!\n"
+                            f"- Chuyển sang Cổng G2 (Kế hoạch & Hạng vé). Còn thiếu: {', '.join(missing_g2)}.\n"
+                            f"- Gợi ý: Sự kiện có sức chứa {event.seats_max} chỗ — hãy nhắn các hạng vé & giá vé sao cho tổng số vé bằng đúng {event.seats_max} (vd: 'vé VIP 500k 50 vé, vé Thường 200k {max(1, event.seats_max - 50)} vé')."
+                        )
+                    session._log_message("assistant", reply, gate_code="G2", suggested_action=session.proposed_action)
+
+                elif gate.gate_code == "G2":
+                    session.current_gate = "G3"
+                    event.action_check_schedule_conflict()
+                    if event.cdpy_schedule_conflict_note:
+                        session.proposed_action = "none"
+                        reply = (
+                            f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G2 cho '{event.name}'!\n"
+                            f"- Tuy nhiên phát hiện trùng lịch: {event.cdpy_schedule_conflict_note}\n"
+                            "- Vui lòng nhắn đổi ngày/giờ hoặc địa điểm khác trước khi trình duyệt G3 (hoặc nhắn 'Hủy sự kiện vì <lý do>')."
+                        )
+                    else:
+                        session._auto_submit_gate(event, "G3")
+                        session.proposed_action = "submit_gate"
+                        reply = (
+                            f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G2 cho '{event.name}'!\n"
+                            "- Không phát hiện trùng lịch -> AI đã tự động Trình duyệt cổng G3.\n"
+                            "- Admin bấm Phê duyệt G3 để mở khóa công khai /event (hoặc nhắn 'Hủy sự kiện vì <lý do>' nếu muốn hủy)."
+                        )
+                    session._log_message("assistant", reply, gate_code="G3", suggested_action=session.proposed_action)
+
+                elif gate.gate_code == "G3":
+                    session.current_gate = "G4"
+                    session.proposed_action = "none"
+                    reply = (
+                        f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G3 cho '{event.name}'!\n"
+                        "- Sự kiện đã đủ điều kiện công bố mở bán trên /event.\n"
+                        "- Bước tiếp theo (Cổng G4): nhắn 'Tạo nhắc lịch' để AI tự tạo 2 lịch tổng duyệt & khai mạc vào Odoo Calendar và trình duyệt G4."
+                    )
+                    session._log_message("assistant", reply, gate_code="G4", suggested_action="none")
+
+                elif gate.gate_code == "G4":
+                    session.current_gate = "G5"
+                    session.proposed_action = "none"
+                    reply = (
+                        f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G4 cho '{event.name}'!\n"
+                        "- Lịch nhắc nhở vận hành đã chốt xong.\n"
+                        "- Bước cuối (Cổng G5): sau khi sự kiện diễn ra, nhắn 'Báo cáo sau sự kiện' để AI tổng hợp số liệu ORM và trình duyệt đóng sự kiện."
+                    )
+                    session._log_message("assistant", reply, gate_code="G5", suggested_action="none")
+
+                elif gate.gate_code == "G5":
+                    session.current_gate = "G5"
+                    session.state = "completed"
+                    session.proposed_action = "none"
+                    reply = (
+                        f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G5 cho '{event.name}'!\n"
+                        "- Hoàn tất trọn vẹn 5 cổng kiểm soát G1–G5 và đóng vòng đời sự kiện."
+                    )
+                    session._log_message("assistant", reply, gate_code="G5", suggested_action="none")
+
+            elif action_type == "rejected":
+                session.current_gate = gate.gate_code
+                session.state = "active"
+                session.proposed_action = "none"
+                note_part = f" Lý do từ chối: {gate.note}" if gate.note else ""
+                reply = (
+                    f"[Tín hiệu Cổng kiểm soát] Admin đã TỪ CHỐI cổng {gate.gate_code} cho '{event.name}'.{note_part}\n"
+                    f"- Phiên đã lùi về cổng {gate.gate_code}. Vui lòng nhắn thông tin điều chỉnh để AI cập nhật và trình duyệt lại."
+                )
+                session._log_message("assistant", reply, gate_code=gate.gate_code, suggested_action="none")
+
+            elif action_type == "reopened":
+                session.current_gate = gate.gate_code
+                session.state = "active"
+                session.proposed_action = "none"
+                reply = (
+                    f"[Tín hiệu Cổng kiểm soát] Admin đã HOÀN TÁC DUYỆT từ cổng {gate.gate_code} cho '{event.name}' về Chờ trình duyệt.\n"
+                    f"- Phiên đã lùi về cổng {gate.gate_code}. Vui lòng nhắn thông tin cần chỉnh sửa để AI cập nhật và trình duyệt lại."
+                )
+                session._log_message("assistant", reply, gate_code=gate.gate_code, suggested_action="none")
+
     # ------------------------------------------------------------------
-    # Internal Helpers & Convenience Actions
+    # Internal Helpers & Navigation Actions
     # ------------------------------------------------------------------
     def _create_calendar_reminders(self, event):
         if not event.date_begin or not event.date_end:
@@ -763,6 +953,7 @@ class CdpyBtcChatSession(models.Model):
                 }
             )
             created_names.append(cal_name)
+        self.invalidate_recordset(["calendar_event_ids"])
         return created_names
 
     def _post_g5_report(self, event):
@@ -791,11 +982,10 @@ class CdpyBtcChatSession(models.Model):
         return report_text
 
     def action_open_event_gates(self):
-        """Open the linked event.event form directly so Admin can review & approve G1-G5."""
         self.ensure_one()
         self._check_btc_access()
         if not self.event_id:
-            raise UserError(_("Chưa có sự kiện nào được tạo trong phiên này."))
+            raise UserError(_("Chưa có sự kiện nào được tạo trong phiên này (đang thu thập 5 mục G1)."))
         return {
             "type": "ir.actions.act_window",
             "name": self.event_id.name,
@@ -806,7 +996,6 @@ class CdpyBtcChatSession(models.Model):
         }
 
     def action_confirm_request_cancel_g3(self):
-        """Admin / Gate Approver opens Cancel Wizard pre-filled with G3 reason."""
         self.ensure_one()
         self._check_btc_access()
         if not self.event_id:
