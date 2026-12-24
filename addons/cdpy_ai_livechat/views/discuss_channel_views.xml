@@ -5,11 +5,44 @@
         <field name="model">discuss.channel</field>
         <field name="inherit_id" ref="im_livechat.discuss_channel_view_form"/>
         <field name="arch" type="xml">
+            <xpath expr="//sheet" position="before">
+                <header>
+                    <button name="action_cdpy_handover_to_human"
+                            type="object"
+                            string="Chuyển CSKH thủ công"
+                            class="btn-secondary"
+                            invisible="cdpy_ai_mode != 'ai_active'"
+                            groups="im_livechat.im_livechat_group_user"/>
+                    <button name="action_cdpy_resume_ai"
+                            type="object"
+                            string="Kích hoạt lại Trợ lý AI"
+                            class="btn-primary"
+                            invisible="cdpy_ai_mode != 'handed_off'"
+                            groups="im_livechat.im_livechat_group_user"/>
+                </header>
+            </xpath>
             <xpath expr="//div[hasclass('float-start')]/group" position="inside">
                 <field name="cdpy_event_id" readonly="1"/>
                 <field name="cdpy_ai_mode" readonly="1"/>
                 <field name="cdpy_handoff_reason" readonly="1" invisible="not cdpy_handoff_reason"/>
                 <field name="cdpy_handoff_at" readonly="1" invisible="not cdpy_handoff_at"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="discuss_channel_view_tree_cdpy_livechat" model="ir.ui.view">
+        <field name="name">discuss.channel.list.cdpy.livechat</field>
+        <field name="model">discuss.channel</field>
+        <field name="inherit_id" ref="im_livechat.discuss_channel_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='livechat_channel_id']" position="after">
+                <field name="cdpy_event_id" optional="show"/>
+                <field name="cdpy_ai_mode" widget="badge"
+                       decoration-success="cdpy_ai_mode == 'ai_active'"
+                       decoration-warning="cdpy_ai_mode == 'handed_off'"
+                       decoration-muted="cdpy_ai_mode == 'ai_disabled'"
+                       optional="show"/>
+                <field name="cdpy_handoff_reason" optional="hide"/>
             </xpath>
         </field>
     </record>

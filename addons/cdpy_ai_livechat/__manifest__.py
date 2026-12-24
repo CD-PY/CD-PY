@@ -21,6 +21,16 @@
         "views/im_livechat_channel_views.xml",
         "views/website_event_templates.xml",
     ],
+    "assets": {
+        "web.assets_frontend": [
+            "cdpy_ai_livechat/static/src/css/event_ai_chatbox.css",
+            "cdpy_ai_livechat/static/src/js/event_ai_chatbox.js",
+        ],
+        "web.assets_backend": [
+            "cdpy_ai_livechat/static/src/backend/livechat_session_bar.js",
+            "cdpy_ai_livechat/static/src/backend/livechat_session_bar.xml",
+        ],
+    },
     "installable": True,
     "application": False,
 }

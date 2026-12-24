@@ -14,6 +14,7 @@
         "views/event_btc_assistant_views.xml",
         "views/btc_copilot_views.xml",
     ],
+    "demo": ["demo/demo_events.xml"],
     "installable": True,
     "application": False,
 }
