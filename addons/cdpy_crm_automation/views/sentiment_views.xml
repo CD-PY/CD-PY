@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- 1. Discuss / Live Chat Session Form: button, ☹️ badge, linked Lead & PII-safe summary -->
+    <record id="discuss_channel_view_form_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">discuss.channel.form.cdpy.sentiment</field>
+        <field name="model">discuss.channel</field>
+        <field name="inherit_id" ref="cdpy_ai_livechat.discuss_channel_view_form_cdpy_livechat"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_cdpy_analyze_sentiment"
+                        type="object"
+                        string="Phân tích cảm xúc &amp; Tóm tắt AI"
+                        class="btn-primary"
+                        groups="im_livechat.im_livechat_group_user,sales_team.group_sale_salesman,event.group_event_user"/>
+            </xpath>
+            <xpath expr="//div[hasclass('float-start')]/group" position="inside">
+                <field name="cdpy_sentiment_label"
+                       widget="badge"
+                       readonly="1"
+                       decoration-danger="cdpy_sentiment_label == 'negative'"
+                       decoration-success="cdpy_sentiment_label == 'positive'"
+                       decoration-muted="cdpy_sentiment_label == 'neutral'"/>
+                <field name="cdpy_lead_id" readonly="1" invisible="not cdpy_lead_id"/>
+            </xpath>
+            <xpath expr="//sheet" position="inside">
+                <div class="clearfix"/>
+                <div class="alert alert-danger mt-2 mb-2"
+                     role="alert"
+                     invisible="cdpy_sentiment_label != 'negative'">
+                    <strong>Cảnh báo cảm xúc tiêu cực (☹️):</strong> Phiên chat có dấu hiệu bất mãn/khiếu nại, cần CSKH/Sales ưu tiên xử lý.
+                </div>
+                <group string="Tóm tắt hội thoại AI (Đã lọc PII)" name="cdpy_sentiment_summary_group">
+                    <field name="cdpy_ai_conversation_summary"
+                           nolabel="1"
+                           readonly="1"
+                           placeholder="Nhấn 'Phân tích cảm xúc &amp; Tóm tắt AI' để sinh bản tóm tắt nguyên nhân không chứa PII..."/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 2. Discuss / Live Chat Session List -->
+    <record id="discuss_channel_view_list_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">discuss.channel.list.cdpy.sentiment</field>
+        <field name="model">discuss.channel</field>
+        <field name="inherit_id" ref="im_livechat.discuss_channel_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='rating_last_text']" position="after">
+                <field name="cdpy_sentiment_label"
+                       string="Cảm xúc AI"
+                       widget="badge"
+                       decoration-danger="cdpy_sentiment_label == 'negative'"
+                       decoration-success="cdpy_sentiment_label == 'positive'"
+                       decoration-muted="cdpy_sentiment_label == 'neutral'"
+                       optional="show"/>
+                <field name="cdpy_lead_id" optional="hide"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 3. Discuss / Live Chat Session Search -->
+    <record id="discuss_channel_view_search_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">discuss.channel.search.cdpy.sentiment</field>
+        <field name="model">discuss.channel</field>
+        <field name="inherit_id" ref="im_livechat.discuss_channel_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='fiter_session_rating_unhappy']" position="after">
+                <filter name="filter_cdpy_sentiment_negative"
+                        string="Cảm xúc AI tiêu cực ☹️"
+                        domain="[('cdpy_sentiment_label', '=', 'negative')]"/>
+            </xpath>
+            <xpath expr="//filter[@name='group_by_rating']" position="after">
+                <filter name="group_by_cdpy_sentiment"
+                        string="Cảm xúc AI"
+                        domain="[]"
+                        context="{'group_by': 'cdpy_sentiment_label'}"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 4. CRM Lead / Opportunity Form -->
+    <record id="crm_lead_view_form_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">crm.lead.form.cdpy.sentiment</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/field[@name='stage_id']" position="before">
+                <button name="action_cdpy_sync_chat_sentiment"
+                        type="object"
+                        string="Đồng bộ tóm tắt chat AI"
+                        class="btn-secondary"
+                        invisible="not cdpy_livechat_channel_id"
+                        groups="sales_team.group_sale_salesman"/>
+            </xpath>
+            <xpath expr="//notebook" position="before">
+                <div class="alert alert-danger mb-2"
+                     role="alert"
+                     invisible="cdpy_sentiment_label != 'negative'">
+                    <strong>Cảnh báo cảm xúc tiêu cực (☹️):</strong> Phiên Live Chat liên kết ghi nhận khách hàng không hài lòng, cần ưu tiên chăm sóc.
+                </div>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="cdpy_ai_sentiment_page" string="Tóm tắt hội thoại AI">
+                    <group>
+                        <group>
+                            <field name="cdpy_livechat_channel_id"/>
+                            <field name="cdpy_sentiment_label"
+                                   widget="badge"
+                                   readonly="1"
+                                   decoration-danger="cdpy_sentiment_label == 'negative'"
+                                   decoration-success="cdpy_sentiment_label == 'positive'"
+                                   decoration-muted="cdpy_sentiment_label == 'neutral'"/>
+                        </group>
+                    </group>
+                    <group string="Tóm tắt nguyên nhân (Đã lọc PII)" col="1">
+                        <field name="cdpy_ai_chat_summary"
+                               nolabel="1"
+                               colspan="1"
+                               readonly="1"
+                               placeholder="Bản tóm tắt hội thoại đã che PII sẽ tự đồng bộ từ phiên Live Chat liên kết..."/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 5. CRM Leads List -->
+    <record id="crm_case_tree_view_leads_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">crm.lead.list.leads.cdpy.sentiment</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_leads"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='email_from']" position="after">
+                <field name="cdpy_sentiment_label"
+                       string="Cảm xúc AI"
+                       widget="badge"
+                       decoration-danger="cdpy_sentiment_label == 'negative'"
+                       decoration-success="cdpy_sentiment_label == 'positive'"
+                       decoration-muted="cdpy_sentiment_label == 'neutral'"
+                       optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 6. CRM Opportunities List -->
+    <record id="crm_case_tree_view_oppor_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">crm.lead.list.oppor.cdpy.sentiment</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='email_from']" position="after">
+                <field name="cdpy_sentiment_label"
+                       string="Cảm xúc AI"
+                       widget="badge"
+                       decoration-danger="cdpy_sentiment_label == 'negative'"
+                       decoration-success="cdpy_sentiment_label == 'positive'"
+                       decoration-muted="cdpy_sentiment_label == 'neutral'"
+                       optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 7. CRM Opportunities Kanban -->
+    <record id="crm_case_kanban_view_leads_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">crm.lead.kanban.cdpy.sentiment</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_kanban_view_leads"/>
+        <field name="arch" type="xml">
+            <xpath expr="//kanban/field[@name='won_status']" position="after">
+                <field name="cdpy_sentiment_label"/>
+            </xpath>
+            <xpath expr="//t[@t-name='card']//field[@name='name']" position="after">
+                <div t-if="record.cdpy_sentiment_label.raw_value == 'negative'" class="mt-1">
+                    <span class="badge text-bg-danger">☹️ Cảm xúc tiêu cực</span>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- 8. CRM Leads & Opportunities Search Filters -->
+    <record id="view_crm_case_leads_filter_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">crm.lead.search.leads.cdpy.sentiment</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.view_crm_case_leads_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[1]" position="before">
+                <filter name="filter_cdpy_negative_sentiment"
+                        string="Cảm xúc tiêu cực ☹️"
+                        domain="[('cdpy_sentiment_label', '=', 'negative')]"/>
+                <separator/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_crm_case_oppor_filter_cdpy_sentiment" model="ir.ui.view">
+        <field name="name">crm.lead.search.oppor.cdpy.sentiment</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.view_crm_case_opportunities_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[1]" position="before">
+                <filter name="filter_cdpy_negative_sentiment"
+                        string="Cảm xúc tiêu cực ☹️"
+                        domain="[('cdpy_sentiment_label', '=', 'negative')]"/>
+                <separator/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
