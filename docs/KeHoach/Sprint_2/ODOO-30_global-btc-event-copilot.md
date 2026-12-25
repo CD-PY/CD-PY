@@ -60,3 +60,19 @@ Khắc phục hạn chế của phiên bản `ODOO-30` cũ (chỉ gắn trên `e
   `docker compose run --rm odoo odoo -d odoo19 -u cdpy_event_workflow --test-tags /cdpy_event_workflow --stop-after-init` (`0 failed, 0 error(s)`).
 - [ ] Kiểm thử giao diện thật bằng Playwright headless trên `http://localhost:8069`: mở menu **`Events → Trợ lý AI (BTC)`**, tạo phiên chat từ con số 0 (chưa có `event_id`), đi qua `G1 → G2 → G3 → G4 (Calendar) → G5`, reload kiểm tra lưu lịch sử, `0 errors` JS/Console và chụp ảnh minh chứng.
 
+---
+
+## 6. Nhật ký cập nhật (Revision)
+- `2026-12-24 (ODOO-30 — Nâng cấp Agentic Worker trên PR #44)`:
+  - Chuyển sang cơ chế **nhờ AI làm việc thật sự** ngay trong 1 luồng chat: tự tạo `event.event` nháp, tự tách & tạo/cập nhật `event.event.ticket` (hiểu hạng vé + giá vé `500k` / `200.000đ` / `1.5tr` / `miễn phí`, số lượng vé, ngày giờ, địa điểm `res.partner` có kiểm tra `has_access("create")`), và tự động **Trình duyệt (`action_submit`)** các cổng `G1 → G5`.
+  - Giữ nguyên tuyệt đối `BR-04`: AI không tự `action_approve()`, không tự bật `website_published`, không tự hủy sự kiện; Admin chỉ cần bấm `Mở Sự kiện & Cổng kiểm soát` để duyệt.
+  - Tinh gọn giao diện `<header>` (bỏ dàn 6 nút thừa, bỏ ký tự `**` thô), bổ sung tab `Cổng kiểm soát (G1–G5)` và `Hạng vé & Giá vé` ngay trên màn hình Copilot.
+  - Xác nhận pass `0 failed, 0 error(s) of 17 tests` (`25` stats tests) trên Docker Odoo 19 và Playwright E2E `GATE_ROWS: 5`, `TICKET_ROWS: 2`, `JS_ERRORS: 0`.
+- `2026-12-24 (ODOO-30 — Chuẩn hóa chặt điều kiện 5/5 mục G1, tuần tự G1→G5 & Hoàn tác duyệt cổng)`:
+  - Bổ sung `action_reopen()` (`Hoàn tác duyệt`) cho `group_cdpy_gate_approver` trên `cdpy.event.gate` (cascade hạ các cổng sau về `pending`, tự tắt `website_published` nếu hoàn tác từ `G1–G3`, ghi log Chatter) + nút trên `event_gate_views.xml` và `btc_copilot_views.xml`.
+  - Chuẩn hóa G1 yêu cầu đủ 5/5 mục (Tên + Ngày giờ + Địa điểm/Online + Sức chứa + Mô tả ngắn) mới tạo `event.event` nháp & trình duyệt G1; siết tuần tự chặt `G1 → G2 → G3 → G4 → G5` (mỗi cổng chỉ trình duyệt khi cổng trước đã `approved`).
+  - Bổ sung tab `Tiến độ thu thập G1 (5/5 mục)` và nút Duyệt/Từ chối/Hoàn tác trực tiếp trên tab `Cổng kiểm soát (G1–G5)` của Copilot.
+  - Bổ sung ràng buộc chặt tổng số vé ở G2 phải bằng đúng sức chứa sự kiện (`sum(ticket.seats_max) == event.seats_max`, chặn tạo vé không giới hạn `seats_max = 0`).
+  - Bổ sung cơ chế tín hiệu chủ động (Event-Driven `_notify_copilot_sessions` → `on_gate_state_changed`): khi Admin bấm Phê duyệt / Từ chối / Hoàn tác duyệt cổng, AI tự cập nhật cổng và chủ động nhắn gợi ý bước tiếp theo ngay trên khung chat.
+  - Xác nhận pass `0 failed, 0 error(s) of 18 tests` (`26` stats tests) trên Docker Odoo 19 và Playwright E2E `PROACTIVE_AI_ON_APPROVE: True`, `UNLIMITED_TICKET_BLOCKED: True`, `JS_ERRORS: 0` (kèm xác minh gọi Gemini thật `gemini-flash-lite-latest`).
+

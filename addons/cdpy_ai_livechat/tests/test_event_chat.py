@@ -536,3 +536,28 @@ class TestCdpyEventChatboxHttp(HttpCase):
         self.assertTrue(session["channel_uuid"])
         self.assertEqual(session["event_id"], ev.id)
         self.assertFalse(session["operator_available"])
+
+    def test_tc_lc_07c_hide_chatbox_for_internal_user(self):
+        """Internal users (base.group_user) must NOT see the customer /event AI chatbox widget."""
+        now = fields.Datetime.now()
+        ev = self.env["event.event"].create({
+            "name": "Internal Visibility Check Event",
+            "date_begin": now + timedelta(days=6),
+            "date_end": now + timedelta(days=6, hours=2),
+            "seats_limited": True,
+            "seats_max": 30,
+        })
+        TestCdpyPublicEventChat._publish_public_events(ev)
+        ev_url = f"/event/{ev.id}/register"
+
+        # Public visitor sees the chatbox widget.
+        pub_resp = self.url_open(ev_url)
+        self.assertEqual(pub_resp.status_code, 200)
+        self.assertIn('id="cdpy_livechat_root"', pub_resp.text)
+
+        # Logged-in internal user (admin) must NOT see the customer chatbox widget.
+        self.authenticate("admin", "admin")
+        adm_resp = self.url_open(ev_url)
+        self.assertEqual(adm_resp.status_code, 200)
+        self.assertNotIn('id="cdpy_livechat_root"', adm_resp.text)
+        self.assertNotIn('id="cdpy_chatbox_launcher"', adm_resp.text)
