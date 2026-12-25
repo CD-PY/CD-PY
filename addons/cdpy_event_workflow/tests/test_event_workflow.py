@@ -447,8 +447,15 @@ class TestCdpyEventWorkflow(TransactionCase):
         g2 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G2")
         g3 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G3")
 
-        (g1 | g2 | g3).with_user(self.event_user).action_submit()
-        (g1 | g2 | g3).with_user(self.pm_user).action_approve()
+        g1.with_user(self.event_user).action_submit()
+        g1.with_user(self.pm_user).action_approve()
+        booked_ids = event._get_booked_stage_ids()
+        if booked_ids:
+            event.with_user(self.event_user).write({"stage_id": min(booked_ids)})
+        g2.with_user(self.event_user).action_submit()
+        g2.with_user(self.pm_user).action_approve()
+        g3.with_user(self.event_user).action_submit()
+        g3.with_user(self.pm_user).action_approve()
         event.with_user(self.pm_user).write({"website_published": True})
         self.assertTrue(event.website_published)
 
