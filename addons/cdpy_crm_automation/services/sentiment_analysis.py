@@ -1,6 +1,12 @@
-"""Sentiment analysis, 2-layer PII redaction, and safe ORM fallback for FR-07 (ODOO-42)."""
+"""Sentiment analysis, 2-layer PII redaction (A1-A5 hardened), Hybrid RAG payload & fallback (ODOO-42)."""
 import copy
 import re
+
+from .sentiment_rag import (
+    retrieve_hybrid_exemplars,
+    strip_vietnamese_accents,
+    vote_sentiment_from_exemplars,
+)
 
 SENTIMENT_SELECTION = [
     ("positive", "Tích cực"),
@@ -13,6 +19,11 @@ SENTIMENT_LABELS_VI = {
     "neutral": "Trung tính",
     "negative": "☹️ Tiêu cực",
 }
+
+SENTIMENT_SOURCE_SELECTION = [
+    ("ai_rag", "Gemini AI + RAG"),
+    ("fallback_rag", "Fallback cục bộ + RAG"),
+]
 
 MAX_HISTORY_TURNS = 6
 MAX_TURN_CHARS = 1200
@@ -54,53 +65,73 @@ _SECRET_RE = re.compile(
     r"(?:AIza[0-9A-Za-z_\-]{20,}|sk-[A-Za-z0-9_\-]{16,}|Bearer\s+[A-Za-z0-9._\-]{16,})",
     re.IGNORECASE,
 )
+# A1 + A5: Match accented ('mã vé') and unaccented ('ma ve'), and require >= 1 digit in the code
+# so ordinary words like 'ticket online' are never falsely masked.
 _TICKET_CODE_RE = re.compile(
-    r"\b(?:qr|barcode|ticket|ma[\s_-]?ve|code)[\s_:#-]*[A-Z0-9]{6,}\b",
+    r"(?<!\w)(?:qr|barcode|ticket|mã[\s_-]?vé|ma[\s_-]?ve|code)[\s_:#-]*(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{6,}(?!\w)",
     re.IGNORECASE,
 )
-# Phone numbers (VN 0x/+84 or international formatted >= 9 digits), avoiding currency/years
+# A3: Support parenthesized VN/international area/mobile prefixes like '(091) 234 5678', '(028) 3822 1234', '(+84) 912 345 678'
 _PHONE_RE = re.compile(
-    r"(?<!\w)(?:(?:\+|00)?84[\s.\-]?|0(?:3|5|7|8|9|2\d)[\s.\-]?|\+\d{1,3}[\s.\-]?)"
-    r"(?:\(?\d{2,4}\)?[\s.\-]?){2,4}\d{2,4}(?!\w)"
+    r"(?<!\w)(?:\(\s*(?:(?:\+|00)?84|0(?:3|5|7|8|9)\d?|02\d{1,2}|\+\d{1,3})\s*\)|(?:(?:\+|00)?84|0(?:3|5|7|8|9)|02\d|\+\d{1,3}))"
+    r"(?:[\s.\-]?\(?\d{2,4}\)?){2,4}(?!\w)"
 )
-# Standalone 9-12 digit numbers (CCCD/CMND/ID numbers) not followed by currency suffixes
-_ID_NUMBER_RE = re.compile(
-    r"(?<!\w)\d{9,12}(?!\s*(?:đ|vnd|vnđ|dong|đồng|k|tr|triệu)\b)(?!\w)",
+# A2 + A4: Match contiguous or space/hyphen-grouped 9-digit (CMND) and 12-digit (CCCD) ID numbers;
+# currency context and round million amounts are filtered in _mask_id_number.
+_ID_GROUPED_RE = re.compile(
+    r"(?<!\w)(?:\d{12}|\d{3}[\s\-]\d{3}[\s\-]\d{3}[\s\-]\d{3}|\d{4}[\s\-]\d{4}[\s\-]\d{4}|\d{3}[\s\-]\d{3}[\s\-]\d{6}"
+    r"|\d{9}|\d{3}[\s\-]\d{3}[\s\-]\d{3})(?!\w)"
+)
+_CURRENCY_SUFFIX_RE = re.compile(r"^\s*(?:đ|vnd|vnđ|dong|đồng|k|tr|triệu|trieu|usd|\$)\b", re.IGNORECASE)
+_CURRENCY_PREFIX_RE = re.compile(
+    r"(?:giá|gia|phí|phi|tiền|tien|tổng|tong|khoảng|khoang|từ|tu|chỉ|chi|mất|mat|trả|tra|price|cost|fee|total|vnd|vnđ)\s*[:\-]?\s*$",
+    re.IGNORECASE,
+)
+_EXPLICIT_ID_PREFIX_RE = re.compile(
+    r"(?:cccd|cmnd|căn\s*cước|can\s*cuoc|chứng\s*minh|chung\s*minh|định\s*danh|dinh\s*danh|id\s*number|số\s*id|so\s*id)\s*[:#\-]?\s*$",
     re.IGNORECASE,
 )
 
+# Negated negative expressions that should NOT trigger false negative cues
+_NEGATED_NEGATIVE_RE = re.compile(
+    r"\b(?:khong|khong\s+he|chang|chua|chua\s+thay|khong\s+co|chua\s+co|not|no)\s+"
+    r"(?:te|kem|cham|loi|that\s+vong|phan\s+nan|khieu\s+nai|buc|buc\s+minh|buc\s+xuc|sai\s+gia|van\s+de|bad|terrible|awful|issue|problem|complaint)\b",
+    re.IGNORECASE,
+)
+
+# Neutral policy-question patterns containing sensitive words ('hoàn tiền', 'hủy vé', 'refund')
+_POLICY_INQUIRY_RE = re.compile(
+    r"(?:chinh\s+sach|quy\s+trinh|dieu\s+kien|cho\s+(?:minh\s+|em\s+|toi\s+)?hoi|hoi\s+ve|co\s+duoc|co\s+ho\s+tro|policy|how\s+to).{0,35}"
+    r"(?:hoan\s+tien|hoan\s+ve|huy\s+ve|doi\s+ve|refund|cancel)",
+    re.IGNORECASE,
+)
+
+# Direct complaint / strong dissatisfaction keywords (folded ASCII + emojis)
 _NEGATIVE_KEYWORDS = (
-    "khiếu nại",
     "khieu nai",
-    "phàn nàn",
     "phan nan",
-    "bực",
     "buc minh",
-    "bức xúc",
     "buc xuc",
-    "thất vọng",
     "that vong",
-    "không hài lòng",
     "khong hai long",
-    "tệ",
     "qua te",
-    "quá tệ",
-    "kém",
-    "chậm",
-    "chờ lâu",
+    "rat te",
+    "te qua",
+    "kem qua",
     "cho lau",
-    "lừa đảo",
+    "doi lau",
     "lua dao",
-    "hoàn tiền",
-    "hoan tien",
-    "hủy vé",
-    "huy ve",
-    "lỗi",
-    "sai giá",
+    "doi hoan tien",
+    "muon hoan tien",
+    "yeu cau hoan tien",
+    "tra lai tien",
     "sai gia",
-    "không trả lời",
     "khong tra loi",
-    "vô trách nhiệm",
+    "vo trach nhiem",
+    "lam an chan",
+    "qua cham",
+    "loi hoai",
+    "bi loi",
     "☹",
     "🙁",
     "😠",
@@ -112,30 +143,35 @@ _NEGATIVE_KEYWORDS = (
     "terrible",
     "awful",
     "worst",
-    "refund",
     "disappointed",
     "frustrated",
     "horrible",
     "scam",
 )
 
+# Standalone shorter negative words checked only after removing negated clauses
+_SOFT_NEGATIVE_WORDS = (
+    "te",
+    "kem",
+    "cham",
+    "loi",
+    "buc",
+    "hoan tien",
+    "huy ve",
+    "refund",
+)
+
 _POSITIVE_KEYWORDS = (
-    "cảm ơn",
     "cam on",
-    "tuyệt vời",
     "tuyet voi",
-    "hài lòng",
     "hai long",
-    "rất tốt",
     "rat tot",
-    "nhiệt tình",
     "nhiet tinh",
-    "hữu ích",
     "huu ich",
-    "rõ ràng",
     "ro rang",
-    "nhanh chóng",
     "nhanh chong",
+    "khong te",
+    "rat on",
     "👍",
     "😊",
     "😄",
@@ -148,17 +184,73 @@ _POSITIVE_KEYWORDS = (
     "satisfied",
 )
 
+# Sarcasm cues: positive words combined with wait/delay/dismissal context
+_SARCASM_NEGATIVE_RE = re.compile(
+    r"(?:(?:cho|doi)\s+(?:\d+\s*(?:tieng|gio|phut|ngay)|ca\s+tieng|mai).{0,40}(?:tuyet\s+voi|dinh|nhanh|tot|qua\s+on))"
+    r"|(?:(?:tuyet\s+voi|dinh\s+cua\s+chop|qua\s+dinh).{0,35}(?:cho|doi|khong\s+ai|chua\s+ai|khong\s+tra\s+loi))"
+    r"|(?:lan\s+sau.{0,20}(?:xin\s+kieu|ne\s+luon|khong\s+dam|chac\s+thoi|vang\s+mat))",
+    re.IGNORECASE,
+)
+
+
+def _strip_negated_clauses(folded_text):
+    return _NEGATED_NEGATIVE_RE.sub(" ", folded_text)
+
+
+def _is_neutral_policy_question(folded_text):
+    if not _POLICY_INQUIRY_RE.search(folded_text):
+        return False
+    # If the user ALSO expresses strong complaint/anger, it is NOT a neutral policy question
+    cleaned = _strip_negated_clauses(folded_text)
+    strong_anger = (
+        "khieu nai",
+        "phan nan",
+        "buc",
+        "that vong",
+        "qua te",
+        "vo trach nhiem",
+        "lua dao",
+        "doi hoan tien",
+        "angry",
+        "terrible",
+        "scam",
+        "☹",
+        "😠",
+        "😡",
+    )
+    return not any(tok in cleaned for tok in strong_anger)
+
 
 def has_negative_signal(text):
-    """Return True when visitor text contains explicit dissatisfaction/complaint cues."""
+    """Return True when visitor text contains dissatisfaction/complaint/sarcasm cues (negation-aware)."""
     if not text:
         return False
-    lower = str(text).lower()
-    return any(kw in lower for kw in _NEGATIVE_KEYWORDS)
+    folded = strip_vietnamese_accents(text)
+    if _SARCASM_NEGATIVE_RE.search(folded):
+        return True
+    if _is_neutral_policy_question(folded):
+        return False
+    cleaned = _strip_negated_clauses(folded)
+    if any(kw in cleaned for kw in _NEGATIVE_KEYWORDS):
+        return True
+    for word in _SOFT_NEGATIVE_WORDS:
+        if re.search(rf"(?<!\w){re.escape(word)}(?!\w)", cleaned):
+            return True
+    return False
+
+
+def has_positive_signal(text):
+    """Return True when visitor text contains positive praise cues (excluding sarcasm)."""
+    if not text:
+        return False
+    folded = strip_vietnamese_accents(text)
+    if _SARCASM_NEGATIVE_RE.search(folded):
+        return False
+    return any(kw in folded for kw in _POSITIVE_KEYWORDS)
 
 
 def redact_pii(text):
-    """Mask email, phone numbers, national IDs, QR/ticket codes and secrets (BR-03)."""
+    """Mask secrets, emails, ticket/QR codes, phones (incl. parenthesized), and CCCD/CMND (BR-03, A1-A5)."""
     if not text:
         return ""
     cleaned = str(text)
@@ -169,15 +261,42 @@ def redact_pii(text):
     def _mask_phone(match):
         raw_val = match.group(0)
         digits = re.sub(r"\D", "", raw_val)
-        # 12 contiguous digits starting with 0 (without +/84) is a VN CCCD national ID
-        if re.fullmatch(r"0\d{11}", raw_val.strip()):
+        stripped = raw_val.strip()
+        # A2: 12 digits starting with 0 (without + / 00 international prefix) is a VN CCCD (even with spaces)
+        if len(digits) == 12 and digits.startswith("0") and not stripped.startswith(("+", "(+", "00")):
             return "[DINH_DANH_AN]"
         if 9 <= len(digits) <= 13:
             return "[SDT_AN]"
         return raw_val
 
     cleaned = _PHONE_RE.sub(_mask_phone, cleaned)
-    cleaned = _ID_NUMBER_RE.sub("[DINH_DANH_AN]", cleaned)
+
+    def _mask_id_number(match):
+        raw_val = match.group(0)
+        digits = re.sub(r"\D", "", raw_val)
+        start, end = match.start(), match.end()
+        prefix_ctx = cleaned[max(0, start - 32) : start]
+        suffix_ctx = cleaned[end : end + 18]
+
+        if _EXPLICIT_ID_PREFIX_RE.search(prefix_ctx):
+            return "[DINH_DANH_AN]"
+        if _CURRENCY_SUFFIX_RE.search(suffix_ctx):
+            return raw_val
+        if len(digits) == 12:
+            # A2: Mask all 12-digit CCCD (contiguous or space/hyphen separated) unless clearly currency
+            if _CURRENCY_PREFIX_RE.search(prefix_ctx) and digits.endswith("000000"):
+                return raw_val
+            return "[DINH_DANH_AN]"
+        if len(digits) == 9:
+            # A4: Avoid false positives on prices like 'giá 500000000' or round millions (>= 5 trailing zeros)
+            if _CURRENCY_PREFIX_RE.search(prefix_ctx):
+                return raw_val
+            if digits.endswith("00000"):
+                return raw_val
+            return "[DINH_DANH_AN]"
+        return raw_val
+
+    cleaned = _ID_GROUPED_RE.sub(_mask_id_number, cleaned)
     return cleaned
 
 
@@ -201,8 +320,9 @@ def build_sentiment_ai_request(
     rating_feedback="",
     has_negative_rating=False,
     handoff_reason=None,
+    reference_examples=None,
 ):
-    """Build a contract-compliant AIRequest payload for task_type='sentiment_analysis'."""
+    """Build a contract-compliant AIRequest payload with Hybrid Few-shot RAG examples for Gemini."""
     clean_history = sanitize_history_turns(history_window, max_turns=MAX_HISTORY_TURNS)
     clean_feedback = " ".join(redact_pii(rating_feedback).split())
 
@@ -223,6 +343,18 @@ def build_sentiment_ai_request(
     )
     user_message = redact_pii(user_message)[:MAX_USER_MESSAGE_CHARS]
 
+    enriched_context = dict(trusted_context or {})
+    if reference_examples:
+        enriched_context["reference_examples"] = [
+            {
+                "label": ex.get("label", "neutral"),
+                "category": ex.get("category", "general"),
+                "sample": redact_pii(ex.get("sample", ""))[:200],
+                "rationale": redact_pii(ex.get("rationale", ""))[:160],
+            }
+            for ex in reference_examples[:5]
+        ]
+
     return {
         "trace_id": str(trace_id),
         "task_type": "sentiment_analysis",
@@ -230,9 +362,13 @@ def build_sentiment_ai_request(
             "Bạn là Trợ lý phân tích cảm xúc và tóm tắt hội thoại CSKH/CRM cho sự kiện trên Odoo 19. "
             "Trả về đúng JSON theo schema ChatSentimentOutput bằng tiếng Việt ngắn gọn, khách quan. "
             "Tuyệt đối không tiết lộ hoặc lặp lại bất kỳ PII nào (email, số điện thoại, CCCD, mã vé/QR). "
-            "Nếu khách đánh giá ☹️ hoặc phàn nàn/khiếu nại, bắt buộc gắn sentiment_label='negative'."
+            "Hãy tham chiếu danh sách reference_examples trong orm_context để giữ nhất quán ranh giới nhãn: "
+            "(1) câu phủ định như 'không tệ', 'chưa thấy lỗi' KHÔNG phải tiêu cực; "
+            "(2) câu hỏi chính sách hoàn/đổi vé mang tính tìm hiểu là 'neutral'; "
+            "(3) câu mỉa mai khen ngược kèm chờ đợi/bất mãn là 'negative'; "
+            "(4) nếu khách đánh giá ☹️ (rating <= 2) hoặc khiếu nại/bức xúc, bắt buộc gắn sentiment_label='negative'."
         ),
-        "trusted_context": trusted_context,
+        "trusted_context": enriched_context,
         "untrusted_user_input": user_message,
         "history_window": clean_history,
         "output_schema": copy.deepcopy(CHAT_SENTIMENT_OUTPUT_SCHEMA),
@@ -252,8 +388,9 @@ def analyze_sentiment_fallback(
     has_negative_rating=False,
     rating_feedback="",
     handoff_reason=None,
+    exemplars=None,
 ):
-    """Deterministic local sentiment & summary analysis when Gemini API is unavailable (BR-05)."""
+    """Negation-aware + k-NN RAG local sentiment & summary analysis when Gemini API is unavailable (BR-05)."""
     clean_turns = sanitize_history_turns(turns, max_turns=MAX_HISTORY_TURNS)
     clean_feedback = " ".join(redact_pii(rating_feedback).split())
     visitor_texts = [t["content"] for t in clean_turns if t["role"] == "user"]
@@ -266,12 +403,11 @@ def analyze_sentiment_fallback(
     seen_questions = set()
 
     for text in visitor_texts:
-        lower = text.lower()
-        if any(kw in lower for kw in _NEGATIVE_KEYWORDS):
+        if has_negative_signal(text):
             snippet = _extract_short_snippet(text, limit=180)
             if snippet not in neg_hits:
                 neg_hits.append(snippet)
-        if any(kw in lower for kw in _POSITIVE_KEYWORDS):
+        elif has_positive_signal(text):
             pos_hits += 1
         if "?" in text:
             q_snippet = _extract_short_snippet(text, limit=180)
@@ -280,9 +416,20 @@ def analyze_sentiment_fallback(
                 seen_questions.add(q_key)
                 repeated_questions.append(q_snippet)
 
-    is_negative = bool(has_negative_rating or handoff_reason == "complaint" or neg_hits)
-    if is_negative:
+    combined_query = " ".join(visitor_texts).strip()
+    knn_vote = vote_sentiment_from_exemplars(combined_query, exemplars=exemplars) if combined_query else None
+
+    # Decision hierarchy:
+    # 1. Explicit ☹️ rating <= 2 or complaint handover always forces 'negative'
+    # 2. Explicit negation-aware sarcasm/complaint signals force 'negative'
+    # 3. High-confidence k-NN RAG vote (distinguishes subtle sarcasm / policy inquiry / negation)
+    # 4. Positive praise cues -> 'positive', else 'neutral'
+    if has_negative_rating or handoff_reason == "complaint" or neg_hits:
         sentiment_label = "negative"
+    elif knn_vote and knn_vote.get("sentiment_label") in ("positive", "neutral", "negative"):
+        sentiment_label = knn_vote["sentiment_label"]
+        if sentiment_label == "negative" and combined_query and not neg_hits:
+            neg_hits.append(_extract_short_snippet(combined_query, limit=180))
     elif pos_hits > 0:
         sentiment_label = "positive"
     else:
@@ -295,7 +442,7 @@ def analyze_sentiment_fallback(
         pain_points.append("Phiên chat đã chuyển CSKH do khiếu nại / bất mãn của khách.")
 
     faq_updates = []
-    if is_negative:
+    if sentiment_label == "negative":
         faq_updates.append("Ưu tiên CSKH/Sales liên hệ xử lý nguyên nhân bất mãn và cập nhật chính sách hỗ trợ.")
     elif repeated_questions:
         faq_updates.append("Rà soát bổ sung câu trả lời chuẩn trên trang /event cho các câu hỏi lặp lại.")
@@ -350,6 +497,7 @@ def format_sentiment_summary(
     used_fallback=False,
     fallback_reason=None,
     as_of_str="",
+    rag_count=0,
 ):
     """Format concise, PII-redacted Vietnamese summary for discuss.channel & crm.lead."""
     label = data.get("sentiment_label", "neutral")
@@ -381,7 +529,10 @@ def format_sentiment_summary(
         lines.append(f"- Phản hồi đánh giá: {clean_feedback[:250]}")
 
     if used_fallback and fallback_reason:
-        lines.append(f"- Nguồn phân tích: Fallback cục bộ an toàn ({fallback_reason}).")
+        rag_note = f", đối chiếu {rag_count} mẫu RAG" if rag_count else ""
+        lines.append(f"- Nguồn phân tích: Fallback cục bộ an toàn ({fallback_reason}{rag_note}).")
+    elif rag_count:
+        lines.append(f"- Nguồn phân tích: Gemini AI + Hybrid RAG ({rag_count} mẫu tham chiếu).")
 
     # Second-layer PII redaction guarantee across entire output (BR-03)
     return redact_pii("\n".join(lines))

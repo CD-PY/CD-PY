@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- List view (Odoo 19 standard <list>) -->
+    <record id="cdpy_sentiment_exemplar_view_list" model="ir.ui.view">
+        <field name="name">cdpy.sentiment.exemplar.list</field>
+        <field name="model">cdpy.sentiment.exemplar</field>
+        <field name="arch" type="xml">
+            <list string="Kho mẫu cảm xúc AI (RAG)">
+                <field name="name"/>
+                <field name="category" widget="badge"/>
+                <field name="sentiment_label"
+                       widget="badge"
+                       decoration-danger="sentiment_label == 'negative'"
+                       decoration-success="sentiment_label == 'positive'"
+                       decoration-muted="sentiment_label == 'neutral'"/>
+                <field name="is_anchor" string="Mẫu neo"/>
+                <field name="sample_text"/>
+                <field name="rationale" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Form view -->
+    <record id="cdpy_sentiment_exemplar_view_form" model="ir.ui.view">
+        <field name="name">cdpy.sentiment.exemplar.form</field>
+        <field name="model">cdpy.sentiment.exemplar</field>
+        <field name="arch" type="xml">
+            <form string="Mẫu cảm xúc AI (RAG)">
+                <sheet>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1>
+                            <field name="name" placeholder="Ví dụ: Mỉa mai chờ phản hồi lâu..."/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="sentiment_label"
+                                   widget="badge"
+                                   decoration-danger="sentiment_label == 'negative'"
+                                   decoration-success="sentiment_label == 'positive'"
+                                   decoration-muted="sentiment_label == 'neutral'"/>
+                            <field name="category"/>
+                        </group>
+                        <group>
+                            <field name="is_anchor"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+                    <group string="Nội dung hội thoại mẫu (Hệ thống tự lọc PII khi lưu)" col="1">
+                        <field name="sample_text" nolabel="1" placeholder="Nhập câu thoại mẫu đã ẩn danh..."/>
+                    </group>
+                    <group string="Giải thích tiêu chuẩn (Rationale cho Gemini AI)" col="1">
+                        <field name="rationale" nolabel="1" placeholder="Giải thích ngắn gọn vì sao mẫu này mang nhãn cảm xúc tương ứng..."/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search view -->
+    <record id="cdpy_sentiment_exemplar_view_search" model="ir.ui.view">
+        <field name="name">cdpy.sentiment.exemplar.search</field>
+        <field name="model">cdpy.sentiment.exemplar</field>
+        <field name="arch" type="xml">
+            <search string="Tìm kiếm mẫu cảm xúc RAG">
+                <field name="name"/>
+                <field name="sample_text"/>
+                <field name="rationale"/>
+                <filter name="filter_negative" string="☹️ Tiêu cực" domain="[('sentiment_label', '=', 'negative')]"/>
+                <filter name="filter_neutral" string="Trung tính" domain="[('sentiment_label', '=', 'neutral')]"/>
+                <filter name="filter_positive" string="Tích cực" domain="[('sentiment_label', '=', 'positive')]"/>
+                <separator/>
+                <filter name="filter_anchor" string="Mẫu neo cố định" domain="[('is_anchor', '=', True)]"/>
+                <filter name="filter_sarcasm" string="Mỉa mai" domain="[('category', '=', 'sarcasm')]"/>
+                <filter name="filter_negation" string="Phủ định" domain="[('category', '=', 'negation')]"/>
+                <filter name="filter_policy" string="Hỏi chính sách" domain="[('category', '=', 'policy_inquiry')]"/>
+                <group>
+                    <filter name="group_by_category" string="Nhóm tình huống" context="{'group_by': 'category'}"/>
+                    <filter name="group_by_label" string="Nhãn cảm xúc" context="{'group_by': 'sentiment_label'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Window Action -->
+    <record id="action_cdpy_sentiment_exemplar" model="ir.actions.act_window">
+        <field name="name">Kho mẫu cảm xúc AI (RAG)</field>
+        <field name="res_model">cdpy.sentiment.exemplar</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="cdpy_sentiment_exemplar_view_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Thêm mẫu hội thoại chuẩn cho Hybrid Few-shot RAG
+            </p>
+            <p>
+                Các mẫu này giúp Gemini AI và bộ dự phòng cục bộ phân biệt chính xác câu mỉa mai, phủ định, hỏi chính sách và khiếu nại.
+            </p>
+        </field>
+    </record>
+
+    <!-- Menu under CRM -> Configuration -->
+    <menuitem id="menu_cdpy_sentiment_exemplar"
+              name="Kho mẫu cảm xúc AI (RAG)"
+              parent="crm.crm_menu_config"
+              action="action_cdpy_sentiment_exemplar"
+              sequence="95"
+              groups="sales_team.group_sale_salesman,sales_team.group_sale_manager,base.group_system"/>
+</odoo>

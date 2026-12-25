@@ -12,6 +12,7 @@ from ..services.sentiment_analysis import (
     NEGATIVE_RATING_THRESHOLD,
     SENTIMENT_LABELS_VI,
     SENTIMENT_SELECTION,
+    SENTIMENT_SOURCE_SELECTION,
     analyze_sentiment_fallback,
     build_sentiment_ai_request,
     format_sentiment_summary,
@@ -20,8 +21,14 @@ from ..services.sentiment_analysis import (
     redact_pii,
     sanitize_history_turns,
 )
+from ..services.sentiment_rag import retrieve_hybrid_exemplars
 
 _logger = logging.getLogger(__name__)
+
+MAX_SENTIMENT_CRON_RETRIES = 2
+_RETRYABLE_FALLBACK_REASONS = frozenset(
+    {"api_error", "timeout", "invalid_output", "ai_client_exception", "invalid_response"}
+)
 
 
 class DiscussChannelSentiment(models.Model):
@@ -45,6 +52,26 @@ class DiscussChannelSentiment(models.Model):
         index=True,
         ondelete="set null",
         help="Hồ sơ CRM Lead gắn với phiên Live Chat này để đồng bộ tóm tắt hội thoại.",
+    )
+    cdpy_sentiment_pending = fields.Boolean(
+        string="Chờ phân tích AI (RAG)",
+        default=False,
+        index=True,
+        copy=False,
+        help="Đánh dấu phiên Live Chat có tin nhắn/đánh giá mới chờ ir.cron chạy nền gọi Gemini + Hybrid RAG.",
+    )
+    cdpy_sentiment_retry_count = fields.Integer(
+        string="Số lần thử lại AI",
+        default=0,
+        copy=False,
+        help="Số lần ir.cron đã thử lại sau lỗi tạm thời từ Gemini API (tối đa 2 lần).",
+    )
+    cdpy_sentiment_source = fields.Selection(
+        selection=SENTIMENT_SOURCE_SELECTION,
+        string="Nguồn phân tích cảm xúc",
+        readonly=True,
+        copy=False,
+        help="Cho biết kết quả cảm xúc gần nhất đến từ Gemini AI + Hybrid RAG hay Fallback cục bộ + RAG.",
     )
 
     def _check_cdpy_sentiment_staff_access(self):
@@ -140,7 +167,6 @@ class DiscussChannelSentiment(models.Model):
             "cdpy_ai_chat_summary": summary_text,
             "cdpy_sentiment_label": sentiment_label,
         }
-        # Sync fields cleanly; also backfill missing channel back-link on the lead
         leads_missing_link = target_leads.filtered(lambda l: not l.cdpy_livechat_channel_id)
         leads_with_link = target_leads - leads_missing_link
         if leads_with_link:
@@ -158,13 +184,20 @@ class DiscussChannelSentiment(models.Model):
         override_negative_rating=False,
         override_feedback="",
         post_internal_note=False,
+        from_cron=False,
+        mark_pending=False,
     ):
-        """Core batch sentiment analysis & PII-safe summary generator (FR-07, BR-03, BR-05)."""
+        """Core batch sentiment analysis with Hybrid Few-shot RAG & PII-safe fallback (FR-07, BR-03, BR-05)."""
         if not self:
             return {}
         target_channels = self.sudo() if use_sudo else self
         turns_by_ch, rating_by_ch, leads_by_ch = self._cdpy_collect_batch_conversation_data(target_channels)
         ai_client = self._cdpy_get_ai_client() if allow_ai else None
+        exemplars = (
+            self.env["cdpy.sentiment.exemplar"]._cdpy_get_active_exemplars_payload()
+            if "cdpy.sentiment.exemplar" in self.env
+            else []
+        )
         as_of_str = fields.Datetime.to_string(fields.Datetime.now())
         results = {}
 
@@ -188,6 +221,18 @@ class DiscussChannelSentiment(models.Model):
             event_id = event_rec.id if event_rec else None
             event_name = event_rec.name if event_rec else ""
 
+            visitor_query = " ".join(
+                [t["content"] for t in clean_turns if t["role"] == "user"]
+                + ([redact_pii(rating_feedback)] if rating_feedback else [])
+            ).strip()
+            rag_examples = retrieve_hybrid_exemplars(
+                visitor_query,
+                exemplars=exemplars,
+                top_k=3,
+                max_anchors=2,
+                redact_fn=redact_pii,
+            )
+
             used_fallback = False
             fallback_reason = None
             raw_data = None
@@ -210,6 +255,7 @@ class DiscussChannelSentiment(models.Model):
                     rating_feedback=rating_feedback,
                     has_negative_rating=has_negative_rating,
                     handoff_reason=handoff_reason,
+                    reference_examples=rag_examples,
                 )
                 session_key = f"sentiment-{ch_sudo.uuid or ch.id}"
                 try:
@@ -244,6 +290,7 @@ class DiscussChannelSentiment(models.Model):
                     has_negative_rating=has_negative_rating,
                     rating_feedback=rating_feedback,
                     handoff_reason=handoff_reason,
+                    exemplars=exemplars,
                 )
 
             normalized = normalize_sentiment_data(
@@ -259,18 +306,39 @@ class DiscussChannelSentiment(models.Model):
                 used_fallback=used_fallback,
                 fallback_reason=fallback_reason,
                 as_of_str=as_of_str,
+                rag_count=len(rag_examples),
             )
+
+            # Determine queue/retry state cleanly
+            if from_cron:
+                if not used_fallback:
+                    next_pending = False
+                    next_retry = 0
+                elif fallback_reason in _RETRYABLE_FALLBACK_REASONS:
+                    next_retry = (ch_sudo.cdpy_sentiment_retry_count or 0) + 1
+                    next_pending = next_retry <= MAX_SENTIMENT_CRON_RETRIES
+                else:
+                    # Non-retryable (e.g., AI_CHATBOT_ENABLED=false) -> stop retrying
+                    next_pending = False
+                    next_retry = ch_sudo.cdpy_sentiment_retry_count or 0
+            elif mark_pending:
+                next_pending = True
+                next_retry = 0
+            else:
+                next_pending = False
+                next_retry = 0
 
             ch_sudo.with_context(cdpy_syncing_sentiment=True).write(
                 {
                     "cdpy_sentiment_label": normalized["sentiment_label"],
                     "cdpy_ai_conversation_summary": summary_text,
+                    "cdpy_sentiment_pending": next_pending,
+                    "cdpy_sentiment_retry_count": next_retry,
+                    "cdpy_sentiment_source": "fallback_rag" if used_fallback else "ai_rag",
                 }
             )
 
             linked_leads = leads_by_ch.get(ch.id, self.env["crm.lead"])
-            # Narrow whitelisted sync of PII-redacted sentiment/summary fields onto linked leads
-            # after staff/hook authorization has already been verified.
             self._cdpy_sync_summary_to_leads(
                 ch,
                 linked_leads,
@@ -298,16 +366,53 @@ class DiscussChannelSentiment(models.Model):
                 "fallback": used_fallback,
                 "fallback_reason": fallback_reason,
                 "synced_lead_ids": linked_leads.ids,
+                "rag_examples_used": len(rag_examples),
+                "pending": next_pending,
+                "retry_count": next_retry,
             }
         return results
 
     def action_cdpy_analyze_sentiment(self):
-        """Manual trigger for CSKH/Sales/Event staff to run AI sentiment & summary analysis (FR-07)."""
+        """Manual trigger for CSKH/Sales/Event staff to run AI + Hybrid RAG sentiment analysis (FR-07)."""
         self._check_cdpy_sentiment_staff_access()
         return self._cdpy_run_sentiment_analysis(
             allow_ai=True,
             use_sudo=False,
             post_internal_note=True,
+            from_cron=False,
+            mark_pending=False,
+        )
+
+    @api.model
+    def _cron_cdpy_process_pending_sentiment(self, limit=10):
+        """Background ir.cron worker: analyze pending livechat sessions with Gemini + Hybrid RAG (batch <= 10)."""
+        batch_limit = max(1, min(int(limit or 10), 25))
+        candidates = self.sudo().search(
+            [
+                ("channel_type", "=", "livechat"),
+                ("cdpy_sentiment_pending", "=", True),
+            ],
+            order="write_date desc, id desc",
+            limit=batch_limit * 3,
+        )
+        if not candidates:
+            return {}
+
+        # Prioritize negative-rated or handed-off sessions first before general sessions
+        prioritized = sorted(
+            candidates,
+            key=lambda c: (
+                0 if (c.cdpy_sentiment_label == "negative" or c.cdpy_ai_mode == "handed_off") else 1,
+                c.cdpy_sentiment_retry_count or 0,
+                -c.id,
+            ),
+        )[:batch_limit]
+        batch_records = self.sudo().browse([c.id for c in prioritized])
+        return batch_records.with_context(cdpy_in_auto_sentiment=True)._cdpy_run_sentiment_analysis(
+            allow_ai=True,
+            use_sudo=True,
+            post_internal_note=False,
+            from_cron=True,
         )
 
     @api.model_create_multi
@@ -345,7 +450,7 @@ class DiscussChannelSentiment(models.Model):
         expected_channel_uuid=None,
         post_assistant=True,
     ):
-        """Re-sync local PII-safe sentiment summary after visitor turn is persisted (fixes /ask ordering)."""
+        """Queue every new visitor turn for background AI+RAG cron; run immediate local RAG on urgent cues."""
         res = super()._cdpy_record_chat_turn(
             user_message,
             reply_text=reply_text,
@@ -354,17 +459,18 @@ class DiscussChannelSentiment(models.Model):
         )
         if user_message and not self.env.context.get("cdpy_in_auto_sentiment"):
             ch_sudo = self.sudo()
-            should_sync = (
+            is_urgent = (
                 ch_sudo.cdpy_handoff_reason == "complaint"
                 or ch_sudo.cdpy_sentiment_label == "negative"
                 or has_negative_signal(user_message)
             )
-            if should_sync:
+            if is_urgent:
                 try:
                     self.with_context(cdpy_in_auto_sentiment=True)._cdpy_run_sentiment_analysis(
                         allow_ai=False,
                         use_sudo=True,
                         post_internal_note=False,
+                        mark_pending=True,
                     )
                 except Exception:
                     _logger.warning(
@@ -372,10 +478,24 @@ class DiscussChannelSentiment(models.Model):
                         self.ids,
                         exc_info=True,
                     )
+            else:
+                try:
+                    ch_sudo.with_context(cdpy_syncing_sentiment=True).write(
+                        {
+                            "cdpy_sentiment_pending": True,
+                            "cdpy_sentiment_retry_count": 0,
+                        }
+                    )
+                except Exception:
+                    _logger.warning(
+                        "CD-PY failed to queue channel %s for background RAG sentiment",
+                        self.ids,
+                        exc_info=True,
+                    )
         return res
 
     def cdpy_trigger_handover(self, reason="customer_request", expected_channel_uuid=None, note=None):
-        """Auto-flag negative sentiment & local PII-safe summary on complaint handover without extra HTTP latency."""
+        """Auto-flag negative sentiment & queue for background AI+RAG on complaint handover without HTTP lag."""
         res = super().cdpy_trigger_handover(
             reason=reason,
             expected_channel_uuid=expected_channel_uuid,
@@ -390,13 +510,14 @@ class DiscussChannelSentiment(models.Model):
                     allow_ai=False,
                     use_sudo=True,
                     post_internal_note=False,
+                    mark_pending=True,
                 )
             except Exception:
                 _logger.warning("CD-PY auto sentiment on handover failed safely for channel %s", self.ids, exc_info=True)
         return res
 
     def rating_apply(self, rate, token=None, rating=None, feedback=None, subtype_xmlid=None, notify_delay_send=False):
-        """Auto-analyze and flag ☹️ negative sentiment when a visitor submits a low livechat rating (<= 2)."""
+        """Auto-analyze on low rating (<= 2) and queue all rated channels for AI+RAG review."""
         res = super().rating_apply(
             rate,
             token=token,
@@ -418,9 +539,14 @@ class DiscussChannelSentiment(models.Model):
                     override_negative_rating=True,
                     override_feedback=feedback or "",
                     post_internal_note=False,
+                    mark_pending=not allow_ai,
                 )
             except Exception:
                 _logger.warning("CD-PY auto sentiment on rating_apply failed safely for channel %s", self.ids, exc_info=True)
+        elif rate_val > NEGATIVE_RATING_THRESHOLD and not self.env.context.get("cdpy_in_auto_sentiment"):
+            self.sudo().with_context(cdpy_syncing_sentiment=True).write(
+                {"cdpy_sentiment_pending": True, "cdpy_sentiment_retry_count": 0}
+            )
         return res
 
 
@@ -442,25 +568,42 @@ class RatingRatingSentiment(models.Model):
     def _cdpy_trigger_channel_negative_sentiment(self):
         if self.env.context.get("cdpy_in_auto_sentiment"):
             return
-        neg_ratings = self.sudo().filtered(
+        channel_ratings = self.sudo().filtered(
             lambda r: r.res_model == "discuss.channel"
             and r.res_id
             and r.consumed
-            and 0.0 < float(r.rating or 0.0) <= NEGATIVE_RATING_THRESHOLD
+            and float(r.rating or 0.0) > 0.0
         )
-        if not neg_ratings:
+        if not channel_ratings:
             return
-        channel_ids = list({r.res_id for r in neg_ratings})
-        channels = self.env["discuss.channel"].sudo().browse(channel_ids).exists()
-        if not channels:
-            return
-        allow_ai = bool(not self.env.user._is_public() and self.env.user.has_group("base.group_user"))
-        try:
-            channels.with_context(cdpy_in_auto_sentiment=True)._cdpy_run_sentiment_analysis(
-                allow_ai=allow_ai,
-                use_sudo=True,
-                override_negative_rating=True,
-                post_internal_note=False,
-            )
-        except Exception:
-            _logger.warning("CD-PY auto sentiment from rating.rating failed safely for channels %s", channel_ids, exc_info=True)
+        neg_ratings = channel_ratings.filtered(lambda r: float(r.rating or 0.0) <= NEGATIVE_RATING_THRESHOLD)
+        other_ratings = channel_ratings - neg_ratings
+
+        if neg_ratings:
+            channel_ids = list({r.res_id for r in neg_ratings})
+            channels = self.env["discuss.channel"].sudo().browse(channel_ids).exists()
+            if channels:
+                allow_ai = bool(not self.env.user._is_public() and self.env.user.has_group("base.group_user"))
+                try:
+                    channels.with_context(cdpy_in_auto_sentiment=True)._cdpy_run_sentiment_analysis(
+                        allow_ai=allow_ai,
+                        use_sudo=True,
+                        override_negative_rating=True,
+                        post_internal_note=False,
+                        mark_pending=not allow_ai,
+                    )
+                except Exception:
+                    _logger.warning(
+                        "CD-PY auto sentiment from rating.rating failed safely for channels %s",
+                        channel_ids,
+                        exc_info=True,
+                    )
+
+        if other_ratings:
+            other_ids = list({r.res_id for r in other_ratings} - {r.res_id for r in neg_ratings})
+            if other_ids:
+                other_channels = self.env["discuss.channel"].sudo().browse(other_ids).exists()
+                if other_channels:
+                    other_channels.with_context(cdpy_syncing_sentiment=True).write(
+                        {"cdpy_sentiment_pending": True, "cdpy_sentiment_retry_count": 0}
+                    )
