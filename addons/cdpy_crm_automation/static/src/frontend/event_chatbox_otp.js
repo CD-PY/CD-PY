@@ -98,12 +98,58 @@
             throw new Error("Không khởi tạo được phiên chat.");
         }
 
+        function sanitizeNameInput(value) {
+            return String(value || "")
+                .replace(/[^\p{L}\s]/gu, "")
+                .replace(/\s{2,}/g, " ")
+                .replace(/^\s+/, "");
+        }
+
+        function sanitizeEmailInput(value) {
+            return String(value || "").replace(/\s+/g, "").toLowerCase();
+        }
+
+        function sanitizePhoneInput(value) {
+            const raw = String(value || "");
+            const hasPlus = raw.startsWith("+");
+            const digits = raw.replace(/\D/g, "").slice(0, hasPlus ? 11 : 10);
+            return hasPlus ? "+" + digits : digits;
+        }
+
+        function sanitizeOtpInput(value) {
+            return String(value || "").replace(/\D/g, "").slice(0, 6);
+        }
+
+        function isValidEmail(email) {
+            return /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,24}$/.test(email);
+        }
+
+        function isValidPhone(phone) {
+            if (!phone) return true;
+            return /^(?:0\d{8,10}|\+84\d{8,10})$/.test(phone);
+        }
+
         async function handleSendOtp() {
-            const email = (emailEl.value || "").trim();
-            const contactName = (nameEl.value || "").trim();
-            const phone = (phoneEl.value || "").trim();
-            if (!email) {
-                setStatus("Vui lòng nhập email thật để nhận mã OTP.", "error");
+            const email = sanitizeEmailInput(emailEl.value);
+            const contactName = sanitizeNameInput(nameEl.value).trim();
+            const phone = sanitizePhoneInput(phoneEl.value);
+            emailEl.value = email;
+            nameEl.value = contactName;
+            phoneEl.value = phone;
+
+            if (!contactName || contactName.length < 2) {
+                setStatus("Vui lòng nhập họ và tên hợp lệ (chỉ gồm chữ cái).", "error");
+                if (nameEl) nameEl.focus();
+                return;
+            }
+            if (!isValidEmail(email)) {
+                setStatus("Vui lòng nhập địa chỉ email hợp lệ (vd: ten@gmail.com).", "error");
+                if (emailEl) emailEl.focus();
+                return;
+            }
+            if (!isValidPhone(phone)) {
+                setStatus("Số điện thoại không hợp lệ (9–11 số, bắt đầu bằng 0 hoặc +84).", "error");
+                if (phoneEl) phoneEl.focus();
                 return;
             }
             sendBtn.disabled = true;
@@ -169,6 +215,32 @@
             } finally {
                 verifyBtn.disabled = false;
             }
+        }
+
+        if (nameEl) {
+            nameEl.addEventListener("input", function () {
+                const clean = sanitizeNameInput(nameEl.value);
+                if (nameEl.value !== clean) nameEl.value = clean;
+            });
+        }
+        if (emailEl) {
+            emailEl.addEventListener("input", function () {
+                const clean = sanitizeEmailInput(emailEl.value);
+                if (emailEl.value !== clean) emailEl.value = clean;
+            });
+        }
+        if (phoneEl) {
+            phoneEl.setAttribute("inputmode", "tel");
+            phoneEl.addEventListener("input", function () {
+                const clean = sanitizePhoneInput(phoneEl.value);
+                if (phoneEl.value !== clean) phoneEl.value = clean;
+            });
+        }
+        if (codeEl) {
+            codeEl.addEventListener("input", function () {
+                const clean = sanitizeOtpInput(codeEl.value);
+                if (codeEl.value !== clean) codeEl.value = clean;
+            });
         }
 
         buyBtn.addEventListener("click", function () {
