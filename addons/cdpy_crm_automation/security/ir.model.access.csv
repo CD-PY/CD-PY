@@ -1,2 +1,2 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-
+access_cdpy_email_otp_system,cdpy.email.otp system audit,model_cdpy_email_otp,base.group_system,1,0,0,1

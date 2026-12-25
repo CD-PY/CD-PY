@@ -2,12 +2,13 @@
     "name": "CDPY CRM Automation",
     "version": "19.0.1.0.0",
     "category": "Sales/CRM",
-    "summary": "Automated CRM lead extraction, chat sentiment analysis and promo drafts",
+    "summary": "Automated CRM lead extraction (OTP + auth_signup), chat sentiment analysis and promo drafts",
     "author": "CD-PY Group HOW",
     "license": "LGPL-3",
     "depends": [
         "cdpy_core_ai",
         "cdpy_ai_livechat",
+        "auth_signup",
         "crm",
         "event_crm",
         "event",
@@ -16,13 +17,18 @@
     ],
     "data": [
         "security/ir.model.access.csv",
+        "data/ir_cron_data.xml",
         "views/sentiment_views.xml",
+        "views/lead_otp_views.xml",
         "views/website_event_rating_templates.xml",
+        "views/website_event_otp_templates.xml",
     ],
     "assets": {
         "web.assets_frontend": [
             "cdpy_crm_automation/static/src/frontend/event_chatbox_rating.css",
             "cdpy_crm_automation/static/src/frontend/event_chatbox_rating.js",
+            "cdpy_crm_automation/static/src/frontend/event_chatbox_otp.css",
+            "cdpy_crm_automation/static/src/frontend/event_chatbox_otp.js",
         ],
         "web.assets_backend": [
             "cdpy_crm_automation/static/src/backend/livechat_sentiment_bar.js",
