@@ -105,14 +105,15 @@
     margin-left: auto !important;
 }
 
-/* Compact embedded OTP verification card (never clips input box). */
+/* Compact inline OTP verification section (flush, no outer purple box). */
 .cdpy-otp-card {
     flex-shrink: 0;
-    margin: 6px 10px 4px;
-    padding: 8px 10px;
-    border: 1px solid #c7d2fe;
-    border-radius: 10px;
-    background: #f5f3ff;
+    margin: 0;
+    padding: 8px 12px 6px;
+    border: none;
+    border-top: 1px solid #e2e8f0;
+    border-radius: 0;
+    background: #ffffff;
     display: flex;
     flex-direction: column;
     gap: 6px;
