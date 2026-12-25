@@ -290,6 +290,41 @@ class TestCdpyPublicEventChat(TransactionCase):
         self.assertEqual(res_explicit["handover_reason"], "complaint")
         self.assertEqual(self.channel_a.cdpy_ai_mode, "handed_off")
 
+    def test_tc_lc_05c_out_of_scope_keeps_ai_active(self):
+        """Out-of-scope questions with insufficient ORM data must NOT lock the session into handed_off."""
+        if "cdpy.ai.client" not in self.env:
+            self.skipTest("cdpy_core_ai is not installed")
+        channel_as_guest = self.channel_a.with_user(self.public_user).with_context(guest=self.guest_a)
+        channel_as_guest.cdpy_bind_event(
+            self.event_public_a.id,
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+        ai_oos = {
+            "status": "success",
+            "fallback_required": False,
+            "structured_data": {
+                "reply_text": (
+                    "Hiện tôi chưa có căn cứ thông tin này trong dữ liệu sự kiện. "
+                    "Bạn muốn bấm nút 'Gặp CSKH' để liên hệ trực tiếp với nhân viên hỗ trợ, "
+                    "hay muốn hỏi câu hỏi khác về sự kiện?"
+                ),
+                "detected_intent": "out_of_scope",
+                "needs_handover": True,
+                "handover_reason": "insufficient_orm_data",
+                "cited_event_ids": [],
+                "extracted_lead_candidate": None,
+            },
+        }
+        with patch.object(type(self.env["cdpy.ai.client"]), "generate_structured", return_value=ai_oos):
+            res = channel_as_guest.cdpy_ask_public_assistant(
+                "Sự kiện này thanh toán bằng nhân dân tệ được không?",
+                expected_channel_uuid=self.channel_a.uuid,
+            )
+        self.assertEqual(res["status"], "success")
+        self.assertEqual(res["detected_intent"], "out_of_scope")
+        self.assertFalse(res["needs_handover"])
+        self.assertEqual(self.channel_a.cdpy_ai_mode, "ai_active")
+
         # Path 2: Subtle/indirect dissatisfaction detected by AI also switches session to CSKH.
         if "cdpy.ai.client" in self.env:
             channel_as_guest_b = self.channel_b.with_user(self.public_user).with_context(guest=self.guest_b)

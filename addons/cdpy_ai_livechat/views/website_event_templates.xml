@@ -17,9 +17,14 @@
                 <button type="button"
                         id="cdpy_chatbox_launcher"
                         class="cdpy-chatbox-launcher"
+                        title="Trợ lý AI Hỗ trợ Sự kiện"
                         aria-label="Mở Trợ lý AI hỗ trợ sự kiện">
                     <span class="cdpy-launcher-dot"/>
-                    <span>Trợ lý AI Sự kiện</span>
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        <path d="M12 7v4"/>
+                        <path d="M10 9h4"/>
+                    </svg>
                 </button>
 
                 <div id="cdpy_chatbox_panel" class="cdpy-chatbox-panel d-none" style="display: none;" role="dialog" aria-label="Trợ lý AI CD-PY">

@@ -5,6 +5,28 @@ body.cdpy-has-event-chatbox .o-mail-ChatWindowContainer {
     display: none !important;
 }
 
+/* Hide scrollbars visually on /event page & chatbox while keeping mouse/touch scroll working. */
+html:has(#cdpy_livechat_root),
+body:has(#cdpy_livechat_root),
+body:has(#cdpy_livechat_root) #wrapwrap,
+body.cdpy-has-event-chatbox,
+body.cdpy-has-event-chatbox #wrapwrap,
+.cdpy-chatbox-messages {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+html:has(#cdpy_livechat_root)::-webkit-scrollbar,
+body:has(#cdpy_livechat_root)::-webkit-scrollbar,
+body:has(#cdpy_livechat_root) #wrapwrap::-webkit-scrollbar,
+body.cdpy-has-event-chatbox::-webkit-scrollbar,
+body.cdpy-has-event-chatbox #wrapwrap::-webkit-scrollbar,
+.cdpy-chatbox-messages::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
 .cdpy-chatbox-root {
     position: fixed;
     right: 24px;
@@ -14,32 +36,37 @@ body.cdpy-has-event-chatbox .o-mail-ChatWindowContainer {
 }
 
 .cdpy-chatbox-launcher {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 11px 18px;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    padding: 0;
     border: none;
-    border-radius: 999px;
+    border-radius: 50%;
     background: linear-gradient(135deg, #4f46e5, #7c3aed);
     color: #ffffff;
-    font-size: 14px;
-    font-weight: 600;
     cursor: pointer;
     box-shadow: 0 10px 24px rgba(79, 70, 229, 0.35);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .cdpy-chatbox-launcher:hover {
-    transform: translateY(-2px);
+    transform: translateY(-2px) scale(1.04);
     box-shadow: 0 14px 28px rgba(79, 70, 229, 0.45);
 }
 
 .cdpy-launcher-dot {
-    width: 9px;
-    height: 9px;
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 11px;
+    height: 11px;
+    border: 2px solid #ffffff;
     border-radius: 50%;
     background: #34d399;
-    box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.25);
+    box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.28);
 }
 
 .cdpy-chatbox-panel {
