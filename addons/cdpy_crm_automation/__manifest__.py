@@ -18,7 +18,10 @@
     "data": [
         "security/ir.model.access.csv",
         "data/ir_cron_data.xml",
+        "data/sentiment_exemplar_data.xml",
+        "data/sentiment_cron.xml",
         "views/sentiment_views.xml",
+        "views/sentiment_exemplar_views.xml",
         "views/lead_otp_views.xml",
         "views/website_event_rating_templates.xml",
         "views/website_event_otp_templates.xml",

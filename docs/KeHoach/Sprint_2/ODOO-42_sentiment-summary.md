@@ -3,7 +3,7 @@
 - **Thẻ Jira:** [ODOO-42](https://chuyende-python-odoo.atlassian.net/browse/ODOO-42)
 - **Sprint:** `Sprint_2`
 - **Nhánh chính:** `feature/crm-automation`
-- **Nhánh con:** `crm-automation-ODOO-42-sentiment-summary`
+- **Nhánh con:** `crm-automation-ODOO-42-sentiment-summary` *(PR `#43` đã merge vào `feature/crm-automation`)* & `crm-automation-ODOO-42-rag-pii-hardening` *(đợt vá PII `A1–A5` + Hybrid Few-shot RAG + `ir.cron`)*
 - **Người thực hiện:** Trần Nhật Tân
 
 ---
@@ -45,6 +45,14 @@ Triển khai chức năng **Phân tích cảm xúc tiêu cực `☹️` & Tóm t
     - `discuss.channel` form/list/search: badge cảnh báo `☹️ Tiêu cực` / `Trung tính` / `Tích cực`, trường `cdpy_lead_id`, khung tóm tắt `cdpy_ai_conversation_summary`, bộ lọc "Cảm xúc tiêu cực ☹️" và nút **Phân tích cảm xúc & Tóm tắt AI**.
     - `crm.lead` form/list/kanban/search: badge `☹️ Tiêu cực`, liên kết `cdpy_livechat_channel_id`, tab/khối `Tóm tắt hội thoại AI` (`cdpy_ai_chat_summary`), bộ lọc "Cảm xúc tiêu cực ☹️" và nút **Đồng bộ tóm tắt chat AI**.
   - `addons/cdpy_crm_automation/tests/test_sentiment_summary.py` — Unit & RBAC Test phủ `FR-07`, `AC-07.1`, lọc PII 2 lớp, ưu tiên `rating <= 2`, tự động kích hoạt khi `complaint`/handover, đồng bộ 2 chiều `discuss.channel` ↔ `crm.lead`, Fallback khi Gemini lỗi/timeout/`429`/tắt AI, và kiểm tra phân quyền (gắn `@tagged("post_install", "-at_install", "cdpy_crm_automation")`).
+- **Files bổ sung ở đợt vá lỗi PII `A1–A5` & Hybrid Few-shot RAG (`crm-automation-ODOO-42-rag-pii-hardening`):**
+  - `addons/cdpy_crm_automation/services/sentiment_rag.py` — bộ truy xuất Hybrid Few-shot RAG (BM25 unigram+bigram tiếng Việt + tối đa 2 mẫu neo cố định) và k-NN weighted voting cho Fallback cục bộ.
+  - `addons/cdpy_crm_automation/models/sentiment_exemplar.py` *(Vùng đỏ)* — model `cdpy.sentiment.exemplar` lưu kho mẫu cảm xúc RAG (tự động lọc PII trong `create`/`write`).
+  - `addons/cdpy_crm_automation/data/sentiment_exemplar_data.xml` — nạp sẵn 36 mẫu hội thoại sự kiện Việt–Anh (`noupdate="1"`).
+  - `addons/cdpy_crm_automation/data/sentiment_cron.xml` — tác vụ nền `ir.cron` chạy mỗi 2 phút (`batch <= 10`, retry tối đa 2 lần).
+  - `addons/cdpy_crm_automation/views/sentiment_exemplar_views.xml` *(Vùng đỏ)* — giao diện `<list>`/`<form>`/`<search>` & menu **CRM → Configuration → Kho mẫu cảm xúc AI (RAG)**.
+  - `addons/cdpy_crm_automation/security/ir.model.access.csv` *(Vùng đỏ)* — phân quyền `cdpy.sentiment.exemplar` (Sales/CSKH/Event `read`, Sales Manager & Admin CRUD, chặn `public`/`portal`).
+  - `addons/cdpy_crm_automation/tests/test_sentiment_rag_pii.py` — 7 bộ test phủ `A1–A5`, Hybrid RAG, Fallback k-NN (phủ định/chính sách/mỉa mai), `ir.cron` batch + retry cap và RBAC kho mẫu.
 
 ---
 
@@ -91,18 +99,18 @@ Triển khai chức năng **Phân tích cảm xúc tiêu cực `☹️` & Tóm t
 
 ## 5. Cách kiểm tra (Verification & Regression Checklist)
 
-- [ ] Kiểm tra cú pháp Python: `python3 -m compileall -q addons` (`0` lỗi).
-- [ ] Kiểm tra XML hợp lệ toàn bộ `addons/cdpy_crm_automation/**/*.xml` và quét xác nhận không chứa `<tree>`, `mail.channel`, `crm.lead.mobile`.
-- [ ] Cài đặt / nâng cấp sạch `cdpy_crm_automation` và chạy bộ test trên Docker `odoo:19.0` + `postgres:16`:
-  - `odoo -d cdpy_odoo19_test -u cdpy_crm_automation --test-enable --stop-after-init --test-tags /cdpy_crm_automation`
-  - Pass `100%` Unit Test `FR-07` (`test_sentiment_summary.py`) + `test_demo_leads.py` với `0 ERROR` và `0 CRITICAL`.
-- [ ] **Test hồi quy (Regression Test — Vùng đỏ):**
-  - [ ] Chạy lại test `/cdpy_ai_livechat` (đảm bảo hook trên `discuss.channel` không làm vỡ `TC-LC-01..06` và luồng Handover `ODOO-33`).
-  - [ ] Form/List/Kanban của `discuss.channel` (Live Chat Sessions) và `crm.lead` mở sạch không lỗi XPath trên Odoo 19.
-  - [ ] `demo/demo_leads.xml` và `TestDemoLeads` tiếp tục pass sạch.
-- [ ] **Kiểm thử thực tế trên giao diện Odoo 19 (`http://localhost:8069`, DB `odoo19`) & ảnh minh chứng DoD:**
-  - [ ] Tạo/mở phiên `discuss.channel` có nội dung phàn nàn chứa PII giả lập + liên kết `crm.lead` → chạy phân tích cảm xúc → xác nhận trên Discuss hiển thị badge **`☹️ Tiêu cực`** + `cdpy_ai_conversation_summary` đã che sạch PII.
-  - [ ] Mở `crm.lead` tương ứng → xác nhận hiển thị badge **`☹️ Tiêu cực`** và `cdpy_ai_chat_summary` đã đồng bộ đúng nguyên nhân, không lộ PII.
+- [x] Kiểm tra cú pháp Python: `python -m compileall -q addons/cdpy_crm_automation` (`0` lỗi).
+- [x] Kiểm tra XML hợp lệ toàn bộ `addons/cdpy_crm_automation/**/*.xml` (`7/7` file hợp lệ, `0` `<tree>`, `0` `mail.channel`, `0` `crm.lead.mobile`).
+- [x] Cài đặt / nâng cấp sạch `cdpy_crm_automation` và chạy bộ test trên Docker `odoo:19.0` + `postgres:16`:
+  - `cdpy_odoo19_test` (`CDPY_EXPECT_DEMO=0`, `--test-tags /cdpy_crm_automation,/cdpy_ai_livechat`): **`0 failed, 0 error(s) of 27 tests`** (`26` stats `cdpy_crm_automation` + `13` stats `cdpy_ai_livechat`), `0 ERROR`, `0 CRITICAL`.
+- [x] **Test hồi quy (Regression Test — Vùng đỏ):**
+  - [x] `cdpy_ai_livechat` (`13` test stats, gồm `TC-LC-01..07` & Handover `ODOO-33`) pass 100%.
+  - [x] Form/List/Kanban của `discuss.channel` (Live Chat Sessions), `crm.lead` và `cdpy.sentiment.exemplar` nâng cấp sạch trên DB `odoo19` (`UPGRADE_EXIT=0`).
+  - [x] `demo/demo_leads.xml` và `TestDemoLeads` pass sạch.
+- [x] **Kiểm thử thực tế trên giao diện Odoo 19 (`http://localhost:8069`, DB `odoo19`):**
+  - [x] Kiểm thử 5 case PII `A1–A5` trên chatbox `/event` (`Visitor #72`, `id=73`) + bấm `☹️` + nút thủ công **Phân tích cảm xúc & Tóm tắt AI**: `A1` (`[MA_VE_AN]`), `A2` (`0` lộ `079 201 012 345`), `A3` (`[SDT_AN]`), `A4` (giữ `500000000`), `A5` (giữ `ticket online`) đều đạt, `0` lỗi JS/server.
+  - [x] Kiểm thử câu mỉa mai (`Visitor #73`, `id=74`, *"Chờ 2 tiếng mới có người trả lời, dịch vụ quá đỉnh, tuyệt vời thật sự!"*): gắn đúng `☹️ Tiêu cực` (đối chiếu 4 mẫu RAG).
+  - [x] Đồng bộ 2 chiều `discuss.channel` ↔ `crm.lead` sạch PII.
 
 ---
 
@@ -112,3 +120,8 @@ Triển khai chức năng **Phân tích cảm xúc tiêu cực `☹️` & Tóm t
 - `2026-12-23 (ODOO-42 — Fix UI Odoo 19 livechat_session_form)`: Trong Odoo 19, `im_livechat.discuss_channel_view_form` dùng `js_class="livechat_session_form"` nên OWL renderer thay thế `<header>`/`<sheet>` XML truyền thống. Đã bổ sung OWL patch `static/src/backend/livechat_sentiment_bar.js` + `livechat_sentiment_bar.xml` (khai báo trong `web.assets_backend`) kế thừa `im_livechat.LivechatDiscuss` để hiển thị nút **Phân tích cảm xúc & Tóm tắt AI**, badge `☹️ Tiêu cực`, liên kết `Lead CRM`, cảnh báo đỏ và khung tóm tắt đã lọc PII trực tiếp trên phiên Live Chat; đồng thời bổ sung đồng bộ `cdpy_livechat_channel_id` ngay trong `DiscussChannelSentiment.create()`.
 - `2026-12-24 (ODOO-42 — Fix tích hợp thứ tự /cdpy_ai_livechat/ask)`: Override `_cdpy_record_chat_turn()` trong `models/discuss_channel_sentiment.py` để đồng bộ lại nhãn cảm xúc và bản tóm tắt lọc PII ngay sau khi tin nhắn phàn nàn của khách trên `/event` được lưu vào `mail.message` (tránh thiếu nội dung tin nhắn cuối khi `cdpy_trigger_handover` chạy trước `_cdpy_record_chat_turn`), kèm unit test `test_09_public_ask_turn_ordering_captures_complaint_message`.
 - `2026-12-24 (ODOO-42 — Tích hợp thanh đánh giá 😊/😐/☹️ trên chatbox /event)`: Kế thừa QWeb `cdpy_ai_livechat.website_event_livechat_context` (`views/website_event_rating_templates.xml`) + frontend assets (`static/src/frontend/event_chatbox_rating.js`, `.css`) + route public `/cdpy_crm_automation/rate` (`controllers/main.py`, xác minh `_check_cdpy_visitor_access` chống giả mạo UUID `RBAC-03`, chỉ nhận điểm `1/3/5`, lọc PII feedback) để khách trên `/event` bấm trực tiếp `☹️` kích hoạt phân tích cảm xúc và đồng bộ `crm.lead`; kèm HTTP & security test `test_10_http_public_rating_triggers_negative_and_blocks_spoofing`.
+- `2026-12-25 (ODOO-42 — Vá 5 lỗi PII A1–A5 & Nâng cấp Hybrid Few-shot RAG + ir.cron)`: Trên nhánh `crm-automation-ODOO-42-rag-pii-hardening`:
+  - Vá triệt để 5 lỗi PII trong `services/sentiment_analysis.py`: A1 (`mã vé ABC123456` có dấu), A2 (`079 201 012 345` CCCD có dấu cách/gạch nối), A3 (`(091) 234 5678` đầu số SĐT trong ngoặc), A4 (`giá 500000000` không che nhầm số tiền 9 chữ số), A5 (`ticket online` không che nhầm chữ thường thiếu chữ số).
+  - Bổ sung Hybrid Few-shot RAG (`services/sentiment_rag.py` BM25 unigram+bigram + 2 mẫu neo mỉa mai/hỏi chính sách, model `cdpy.sentiment.exemplar`, 36 mẫu seed tại `data/sentiment_exemplar_data.xml`, menu **CRM → Configuration → Kho mẫu cảm xúc AI (RAG)**, RBAC: Sales/CSKH/Event `read`, Sales Manager/Admin CRUD, chặn `public`/`portal`).
+  - Nâng cấp Fallback cục bộ kết hợp luật phủ định + k-NN voting trên kho mẫu RAG, và bổ sung `ir.cron` chạy nền mỗi 2 phút (`batch <= 10`, ưu tiên phiên `☹️`/Handover, retry tối đa 2 lần khi gặp lỗi tạm `429`/timeout, dừng ngay khi tắt AI).
+  - Xác minh `27/27` tests (`0 failed, 0 error(s)`, gồm `10` test FR-07 + `7` test RAG/PII mới + `1` `TestDemoLeads` + `9` test hồi quy `cdpy_ai_livechat`) và kiểm thử E2E thực tế trên Chrome (`Visitor #72` cho `A1–A5`, `Visitor #73` cho câu mỉa mai RAG — `0` lỗi JS/server).

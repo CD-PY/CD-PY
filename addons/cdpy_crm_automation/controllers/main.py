@@ -60,12 +60,16 @@ class CdpyCrmSentimentController(http.Controller):
             }
         )
 
-        # For neutral/positive ratings when channel is not already flagged negative, keep label in sync locally.
-        if rating_val > NEGATIVE_RATING_THRESHOLD and channel_sudo.cdpy_sentiment_label != "negative":
-            new_label = "positive" if rating_val >= 5 else "neutral"
-            channel_sudo.with_context(cdpy_syncing_sentiment=True).write(
-                {"cdpy_sentiment_label": new_label}
-            )
+        # For neutral/positive ratings, keep tentative label in sync locally AND queue for background AI+RAG
+        # review so sarcasm or hidden complaints in chat text are still caught (A3 rule).
+        if rating_val > NEGATIVE_RATING_THRESHOLD:
+            update_vals = {
+                "cdpy_sentiment_pending": True,
+                "cdpy_sentiment_retry_count": 0,
+            }
+            if channel_sudo.cdpy_sentiment_label != "negative":
+                update_vals["cdpy_sentiment_label"] = "positive" if rating_val >= 5 else "neutral"
+            channel_sudo.with_context(cdpy_syncing_sentiment=True).write(update_vals)
 
         if rating_val <= NEGATIVE_RATING_THRESHOLD:
             reply_msg = (
