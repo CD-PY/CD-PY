@@ -9,18 +9,27 @@
                  t-att-data-event-id="event.id"
                  t-att-data-event-name="event.name"/>
 
+            <t t-set="cdpy_lc_ch" t-value="request.env['im_livechat.channel'].sudo().search([('cdpy_ai_enabled', '=', True)], limit=1)"/>
+            <t t-set="cdpy_theme_key" t-value="cdpy_lc_ch._cdpy_resolve_chat_theme_key() if cdpy_lc_ch else request.env['im_livechat.channel']._cdpy_resolve_chat_theme_key()"/>
+            <t t-set="cdpy_icon_url" t-value="cdpy_lc_ch._cdpy_resolve_chat_icon_url() if cdpy_lc_ch else request.env['im_livechat.channel']._cdpy_resolve_chat_icon_url()"/>
+            <t t-set="cdpy_bot_avatar_url" t-value="cdpy_lc_ch._cdpy_resolve_bot_avatar_url() if cdpy_lc_ch else request.env['im_livechat.channel']._cdpy_resolve_bot_avatar_url()"/>
             <div id="cdpy_livechat_root"
                  class="cdpy-chatbox-root"
-                 t-if="not request.env.user.has_group('base.group_user')"
+                 t-att-data-cdpy-theme="cdpy_theme_key"
+                 t-att-data-cdpy-bot-avatar="cdpy_bot_avatar_url"
                  t-att-data-event-id="event.id if (event and event.website_published) else ''"
                  t-att-data-event-name="event.name if (event and event.website_published) else ''">
                 <button type="button"
                         id="cdpy_chatbox_launcher"
-                        class="cdpy-chatbox-launcher"
+                        t-att-class="'cdpy-chatbox-launcher is-themed' if cdpy_icon_url else 'cdpy-chatbox-launcher'"
                         title="Trợ lý AI Hỗ trợ Sự kiện"
                         aria-label="Mở Trợ lý AI hỗ trợ sự kiện">
                     <span class="cdpy-launcher-dot"/>
-                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <img t-if="cdpy_icon_url"
+                         t-att-src="cdpy_icon_url"
+                         alt="Trợ lý AI Sự kiện"
+                         class="cdpy-launcher-img"/>
+                    <svg t-else="" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                         <path d="M12 7v4"/>
                         <path d="M10 9h4"/>
@@ -29,12 +38,9 @@
 
                 <div id="cdpy_chatbox_panel" class="cdpy-chatbox-panel d-none" style="display: none;" role="dialog" aria-label="Trợ lý AI CD-PY">
                     <div class="cdpy-chatbox-header">
+                        <img t-att-src="cdpy_bot_avatar_url" alt="Trợ lý AI" class="cdpy-header-avatar"/>
                         <div class="cdpy-chatbox-title-wrap">
                             <div class="cdpy-chatbox-title">Trợ lý AI Hỗ trợ Vé</div>
-                            <div id="cdpy_chatbox_subtitle" class="cdpy-chatbox-subtitle">
-                                <t t-if="event and event.website_published" t-out="event.name"/>
-                                <t t-else="">Hỏi đáp sự kiện công khai</t>
-                            </div>
                         </div>
                         <div class="cdpy-chatbox-header-actions">
                             <span id="cdpy_chatbox_mode_badge" class="cdpy-mode-badge">AI trực</span>
