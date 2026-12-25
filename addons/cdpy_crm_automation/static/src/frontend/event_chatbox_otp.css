@@ -1,4 +1,4 @@
-/* Modern, compact /event AI chatbox layout polish + inline conversational OTP actions (ODOO-34). */
+/* Modern, compact /event AI chatbox layout polish + in-bubble interactive OTP form (ODOO-34). */
 .cdpy-chatbox-panel {
     width: 380px !important;
     height: 545px !important;
@@ -105,42 +105,118 @@
     margin-left: auto !important;
 }
 
-/* Tiny inline pill buttons rendered right inside AI bubbles during conversational OTP. */
-.cdpy-otp-inline-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 7px;
+/* In-bubble interactive form rendered naturally inside an AI chat bubble. */
+.cdpy-msg-bubble.cdpy-inbubble-form-wrap {
+    width: 92%;
+    max-width: 310px;
+    padding: 10px 11px !important;
 }
 
-.cdpy-otp-inline-btn {
-    padding: 3px 9px;
-    border: 1px solid #cbd5e1;
-    border-radius: 999px;
+.cdpy-inbubble-intro {
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.cdpy-inbubble-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cdpy-inbubble-input {
+    width: 100%;
+    padding: 6px 9px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
     background: #ffffff;
-    color: #4338ca;
-    font-size: 11px;
+    font-size: 12.5px;
+    color: #0f172a;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cdpy-inbubble-input:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.14);
+}
+
+.cdpy-inbubble-input:disabled {
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: default;
+}
+
+.cdpy-inbubble-otp-input {
+    text-align: center;
+    letter-spacing: 6px;
+    font-weight: 700;
+    font-size: 16px;
+}
+
+.cdpy-inbubble-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.cdpy-inbubble-primary {
+    flex: 1;
+    padding: 6px 10px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    color: #ffffff;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s ease;
 }
 
-.cdpy-otp-inline-btn:hover:not(:disabled) {
-    background: #eef2ff;
-    border-color: #a5b4fc;
+.cdpy-inbubble-primary:hover:not(:disabled) {
+    filter: brightness(1.05);
 }
 
-.cdpy-otp-inline-btn:disabled {
+.cdpy-inbubble-primary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.cdpy-inbubble-secondary {
+    padding: 6px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.cdpy-inbubble-secondary:hover:not(:disabled) {
+    background: #f8fafc;
+    color: #0f172a;
+}
+
+.cdpy-inbubble-secondary:disabled {
     opacity: 0.55;
     cursor: not-allowed;
 }
 
-.cdpy-otp-inline-btn.is-muted {
-    color: #64748b;
+.cdpy-inbubble-status {
+    margin-top: 6px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: #475569;
 }
 
-.cdpy-otp-inline-btn.is-muted:hover:not(:disabled) {
-    background: #f1f5f9;
-    border-color: #94a3b8;
-    color: #334155;
+.cdpy-inbubble-status.is-error {
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.cdpy-inbubble-status.is-ok {
+    color: #047857;
+    font-weight: 600;
 }
