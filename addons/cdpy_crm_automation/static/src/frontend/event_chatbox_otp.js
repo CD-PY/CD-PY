@@ -243,6 +243,43 @@
             });
         }
 
+        const BUY_INTENT_KEYWORDS = [
+            "mua vé",
+            "mua ve",
+            "đặt vé",
+            "dat ve",
+            "đăng ký",
+            "dang ky",
+            "giữ chỗ",
+            "giu cho",
+            "buy ticket",
+            "book ticket",
+            "register",
+        ];
+
+        function hasBuyIntent(text) {
+            const low = String(text || "").trim().toLowerCase();
+            if (!low) return false;
+            return BUY_INTENT_KEYWORDS.some(function (kw) {
+                return low.includes(kw);
+            });
+        }
+
+        const chatForm = document.getElementById("cdpy_chatbox_form");
+        const chatInput = document.getElementById("cdpy_chatbox_input");
+        if (chatForm && chatInput) {
+            chatForm.addEventListener("submit", function () {
+                if (buyBtn.disabled) return;
+                const msg = (chatInput.value || "").trim();
+                if (hasBuyIntent(msg)) {
+                    window.setTimeout(function () {
+                        showEl(card, true);
+                        setStatus("Để tiếp tục đăng ký / mua vé, vui lòng xác thực email bằng mã OTP.", "");
+                    }, 150);
+                }
+            });
+        }
+
         buyBtn.addEventListener("click", function () {
             showEl(card, true);
             setStatus("", "");
