@@ -20,6 +20,7 @@
                        decoration-danger="cdpy_sentiment_label == 'negative'"
                        decoration-success="cdpy_sentiment_label == 'positive'"
                        decoration-muted="cdpy_sentiment_label == 'neutral'"/>
+                <field name="cdpy_sentiment_source" readonly="1" invisible="not cdpy_sentiment_source"/>
                 <field name="cdpy_lead_id" readonly="1" invisible="not cdpy_lead_id"/>
             </xpath>
             <xpath expr="//sheet" position="inside">
@@ -53,6 +54,8 @@
                        decoration-success="cdpy_sentiment_label == 'positive'"
                        decoration-muted="cdpy_sentiment_label == 'neutral'"
                        optional="show"/>
+                <field name="cdpy_sentiment_source" string="Nguồn RAG" optional="hide"/>
+                <field name="cdpy_sentiment_pending" string="Chờ AI" optional="hide"/>
                 <field name="cdpy_lead_id" optional="hide"/>
             </xpath>
         </field>
@@ -68,6 +71,9 @@
                 <filter name="filter_cdpy_sentiment_negative"
                         string="Cảm xúc AI tiêu cực ☹️"
                         domain="[('cdpy_sentiment_label', '=', 'negative')]"/>
+                <filter name="filter_cdpy_sentiment_pending"
+                        string="Chờ phân tích AI (RAG)"
+                        domain="[('cdpy_sentiment_pending', '=', True)]"/>
             </xpath>
             <xpath expr="//filter[@name='group_by_rating']" position="after">
                 <filter name="group_by_cdpy_sentiment"

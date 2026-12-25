@@ -1,2 +1,6 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
-
+access_cdpy_sentiment_exemplar_sales_read,cdpy.sentiment.exemplar sales read,model_cdpy_sentiment_exemplar,sales_team.group_sale_salesman,1,0,0,0
+access_cdpy_sentiment_exemplar_livechat_read,cdpy.sentiment.exemplar livechat read,model_cdpy_sentiment_exemplar,im_livechat.im_livechat_group_user,1,0,0,0
+access_cdpy_sentiment_exemplar_event_read,cdpy.sentiment.exemplar event read,model_cdpy_sentiment_exemplar,event.group_event_user,1,0,0,0
+access_cdpy_sentiment_exemplar_sales_mgr,cdpy.sentiment.exemplar sales manager,model_cdpy_sentiment_exemplar,sales_team.group_sale_manager,1,1,1,1
+access_cdpy_sentiment_exemplar_admin,cdpy.sentiment.exemplar system admin,model_cdpy_sentiment_exemplar,base.group_system,1,1,1,1
