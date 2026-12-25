@@ -439,3 +439,28 @@ class TestCdpyEventWorkflow(TransactionCase):
         demo_event = self.env["event.event"].sudo().with_context(install_mode=True).create(vals)
         self.assertTrue(demo_event.website_published)
         self.assertEqual(sorted(demo_event.cdpy_gate_ids.mapped("gate_code")), ["G1", "G2", "G3", "G4", "G5"])
+
+    def test_tc_ew_07_reopen_approved_gate_cascades_and_unpublishes(self):
+        """Gate Approver can undo approval; cascades subsequent gates to pending and unpublishes if <= G3."""
+        event = self._create_sample_event(name="[TEST] Reopen Gate Event")
+        g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        g2 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G2")
+        g3 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G3")
+
+        (g1 | g2 | g3).with_user(self.event_user).action_submit()
+        (g1 | g2 | g3).with_user(self.pm_user).action_approve()
+        event.with_user(self.pm_user).write({"website_published": True})
+        self.assertTrue(event.website_published)
+
+        # Normal event_user cannot reopen an approved gate
+        with self.assertRaises(AccessError):
+            g2.with_user(self.event_user).action_reopen()
+
+        # Gate Approver reopens G2 -> cascades G2 & G3 back to pending and unpublishes website_published
+        g2.with_user(self.pm_user).action_reopen()
+        self.assertEqual(g1.state, "approved")
+        self.assertEqual(g2.state, "pending")
+        self.assertEqual(g3.state, "pending")
+        self.assertEqual(event.cdpy_current_gate, "G1")
+        self.assertFalse(event.website_published)
+        self.assertIn("hoàn tác phê duyệt", self._joined_chatter_bodies(event))

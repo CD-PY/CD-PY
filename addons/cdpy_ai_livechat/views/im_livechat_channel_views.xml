@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="im_livechat_channel_view_form_cdpy" model="ir.ui.view">
+        <field name="name">im_livechat.channel.form.cdpy</field>
+        <field name="model">im_livechat.channel</field>
+        <field name="inherit_id" ref="im_livechat.im_livechat_channel_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='options']" position="inside">
+                <group string="Trợ lý AI CD-PY" name="cdpy_ai_settings">
+                    <field name="cdpy_ai_enabled"/>
+                    <field name="cdpy_ai_fallback_message" widget="text" invisible="not cdpy_ai_enabled"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+</odoo>

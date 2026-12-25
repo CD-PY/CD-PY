@@ -8,6 +8,7 @@
     "data": [
         "security/ir.model.access.csv",
     ],
+    "demo": ["demo/demo_leads.xml"],
     "installable": True,
     "application": False,
 }

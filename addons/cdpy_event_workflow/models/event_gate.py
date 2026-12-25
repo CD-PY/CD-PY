@@ -345,6 +345,7 @@ class CdpyEventGate(models.Model):
             if gate.note:
                 body += Markup("<p>Ghi chú duyệt: %s</p>") % gate.note
             gate.event_id.message_post(body=body, subtype_xmlid="mail.mt_note")
+        self._notify_copilot_sessions(ordered_gates, "approved")
         return res
 
     def action_reject(self):
@@ -383,4 +384,66 @@ class CdpyEventGate(models.Model):
             if gate.note:
                 body += Markup("<p>Lý do từ chối: %s</p>") % gate.note
             gate.event_id.message_post(body=body, subtype_xmlid="mail.mt_note")
+        self._notify_copilot_sessions(self, "rejected")
         return res
+
+    def action_reopen(self):
+        """Undo approval on a gate (Gate Approver only), cascading subsequent gates back to pending."""
+        self._check_approver_access()
+        for gate in self:
+            if gate.state != "approved":
+                raise UserError(
+                    _("Chỉ có thể hoàn tác cổng %s đang ở trạng thái Đã phê duyệt.", gate.gate_code)
+                )
+
+        g3_idx = GATE_SEQUENCE.index("G3")
+        for gate in self:
+            gate_idx = GATE_SEQUENCE.index(gate.gate_code)
+            affected_codes = list(GATE_SEQUENCE[gate_idx:])
+            gates_to_reset = self.search(
+                [
+                    ("event_id", "=", gate.event_id.id),
+                    ("gate_code", "in", affected_codes),
+                    ("state", "in", ("approved", "submitted")),
+                ]
+            )
+            reset_codes = sorted(gates_to_reset.mapped("gate_code"), key=lambda c: GATE_SEQUENCE.index(c))
+            if gates_to_reset:
+                super(CdpyEventGate, gates_to_reset).write(
+                    {
+                        "state": "pending",
+                        "submitted_by": False,
+                        "approver_id": False,
+                        "approved_at": False,
+                    }
+                )
+            unpublished = False
+            if gate_idx <= g3_idx and (gate.event_id.is_published or gate.event_id.website_published):
+                gate.event_id.write({"is_published": False})
+                unpublished = True
+
+            body = Markup(
+                "<p><strong>[%s]</strong> Đã được hoàn tác phê duyệt về Chờ trình duyệt bởi %s "
+                "(các cổng đặt lại: %s).</p>"
+            ) % (gate.gate_code, self.env.user.name, ", ".join(reset_codes))
+            if unpublished:
+                body += Markup(
+                    "<p><em>Hệ thống đã tự động gỡ công khai trên Website (/event) do hoàn tác từ cổng %s (RBAC-05).</em></p>"
+                ) % gate.gate_code
+            if gate.note:
+                body += Markup("<p>Ghi chú: %s</p>") % gate.note
+            gate.event_id.message_post(body=body, subtype_xmlid="mail.mt_note")
+        self._notify_copilot_sessions(self, "reopened")
+        return True
+
+    def _notify_copilot_sessions(self, gates, action_type):
+        """Proactively notify linked Global BTC Event Copilot sessions when a gate changes state."""
+        if "cdpy.btc.chat.session" not in self.env or not gates:
+            return
+        Session = self.env["cdpy.btc.chat.session"]
+        for gate in gates:
+            sessions = Session.search(
+                [("event_id", "=", gate.event_id.id), ("state", "in", ("active", "completed"))]
+            )
+            if sessions:
+                sessions.on_gate_state_changed(gate, action_type)

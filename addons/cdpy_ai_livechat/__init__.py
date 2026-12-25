@@ -1,2 +1,1 @@
-# Skeleton module for CDPY AI Livechat (ODOO-15)
-
+from . import controllers, models, services

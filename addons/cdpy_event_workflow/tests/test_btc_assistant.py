@@ -236,3 +236,44 @@ class TestCdpyBtcAssistant(TransactionCase):
             self.event_a.cdpy_ai_brief_summary,
         )
 
+    def test_06_chatter_ai_command_and_history(self):
+        """Log note starting with /ai triggers OdooBot reply and stores history in mail.message."""
+        bot_partner = self.env.ref("base.partner_root")
+        before_count = len(self.event_a.cdpy_ai_history_ids)
+
+        # Regular note without /ai must NOT trigger AI reply
+        self.event_a.with_user(self.event_user).message_post(
+            body="Ghi chu noi bo binh thuong",
+            subtype_xmlid="mail.mt_note",
+            message_type="comment",
+        )
+        self.assertEqual(len(self.event_a.cdpy_ai_history_ids), before_count)
+
+        # Send message (mt_comment) with /ai also triggers reply, always stored as internal Log note (BR-03)
+        mt_note = self.env.ref("mail.mt_note")
+        with patch.object(type(self.event_a), "_get_ai_client", return_value=None):
+            self.event_a.with_user(self.event_user).message_post(
+                body="/ai kiem tra tu send message",
+                subtype_xmlid="mail.mt_comment",
+                message_type="comment",
+            )
+        self.assertEqual(len(self.event_a.cdpy_ai_history_ids), before_count + 2)
+        bot_reply = self.event_a.cdpy_ai_history_ids.filtered(
+            lambda m: m.author_id.id == bot_partner.id
+        )[:1]
+        self.assertEqual(bot_reply.subtype_id.id, mt_note.id)
+
+        # Internal Log note with /ai triggers AI reply authored by OdooBot
+        with patch.object(type(self.event_a), "_get_ai_client", return_value=None):
+            self.event_a.with_user(self.event_user).message_post(
+                body="/ai con bao nhieu ve trong?",
+                subtype_xmlid="mail.mt_note",
+                message_type="comment",
+            )
+        history = self.event_a.cdpy_ai_history_ids
+        self.assertEqual(len(history), before_count + 4)
+        self.assertIn(bot_partner.id, history.mapped("author_id").ids)
+        self.assertIn("con bao nhieu ve trong?", self.event_a.cdpy_ai_brief_summary)
+        self.assertNotIn("ai_client_unavailable", self.event_a.cdpy_ai_brief_summary)
+
+

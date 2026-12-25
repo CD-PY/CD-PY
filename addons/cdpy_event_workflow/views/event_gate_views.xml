@@ -85,6 +85,13 @@
                                 class="btn-danger"
                                 invisible="state in ('approved', 'rejected')"
                                 groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                            <button
+                                name="action_reopen"
+                                type="object"
+                                string="Hoàn tác duyệt"
+                                class="btn-warning"
+                                invisible="state != 'approved'"
+                                groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                         </list>
                     </field>
                 </page>
@@ -164,6 +171,13 @@
                         string="Từ chối"
                         class="btn-danger"
                         invisible="state in ('approved', 'rejected')"
+                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                    <button
+                        name="action_reopen"
+                        type="object"
+                        string="Hoàn tác duyệt"
+                        class="btn-warning"
+                        invisible="state != 'approved'"
                         groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                     <field name="state" widget="statusbar" statusbar_visible="pending,submitted,approved"/>
                 </header>
