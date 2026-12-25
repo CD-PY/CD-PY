@@ -16,7 +16,9 @@
     ];
 
     const CANCEL_KEYWORDS = ["hủy", "huy", "thoát", "thoat", "cancel", "stop", "dừng"];
-    const SKIP_KEYWORDS = ["bỏ qua", "bo qua", "skip", "không", "khong"];
+
+    const EMAIL_EXTRACT_RE = /[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,24}/;
+    const PHONE_EXTRACT_RE = /(?:\+84|0)[0-9.\-\s]{8,13}/;
 
     async function jsonRpc(route, params) {
         const resp = await fetch(route, {
@@ -46,17 +48,13 @@
 
     function sanitizeName(value) {
         return String(value || "")
-            .replace(/[^\p{L}\s]/gu, "")
+            .replace(/[^\p{L}\s]/gu, " ")
             .replace(/\s{2,}/g, " ")
-            .replace(/^\s+/, "");
-    }
-
-    function sanitizeEmail(value) {
-        return String(value || "").replace(/\s+/g, "").toLowerCase();
+            .trim();
     }
 
     function sanitizePhone(value) {
-        const raw = String(value || "");
+        const raw = String(value || "").trim();
         const hasPlus = raw.startsWith("+");
         const digits = raw.replace(/\D/g, "").slice(0, hasPlus ? 11 : 10);
         return hasPlus ? "+" + digits : digits;
@@ -64,10 +62,6 @@
 
     function sanitizeOtp(value) {
         return String(value || "").replace(/\D/g, "").slice(0, 6);
-    }
-
-    function isValidEmail(email) {
-        return /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,24}$/.test(email);
     }
 
     function isValidPhone(phone) {
@@ -80,6 +74,44 @@
         return BUY_INTENT_KEYWORDS.some(function (kw) {
             return low.includes(kw);
         });
+    }
+
+    /**
+     * Pure-JS local parser (zero data sent to Gemini).
+     * Extracts name, email, and optional VN phone from a single message like:
+     *   "Nguyen Van A, a@gmail.com, 0901234567"
+     *   "Trần Thị B - b@gmail.com"
+     *   or partial updates across multiple messages.
+     */
+    function parseContactFields(text) {
+        let rest = String(text || "");
+        let email = "";
+        let phone = "";
+
+        const emailMatch = rest.match(EMAIL_EXTRACT_RE);
+        if (emailMatch) {
+            email = emailMatch[0].toLowerCase();
+            rest = rest.replace(emailMatch[0], " ");
+        }
+
+        const phoneMatch = rest.match(PHONE_EXTRACT_RE);
+        if (phoneMatch) {
+            const candidate = sanitizePhone(phoneMatch[0]);
+            if (isValidPhone(candidate)) {
+                phone = candidate;
+                rest = rest.replace(phoneMatch[0], " ");
+            }
+        }
+
+        // Strip common field labels before extracting the name.
+        rest = rest.replace(/\b(?:họ\s*(?:và)?\s*tên|ho\s*ten|tên|ten|email|mail|sđt|sdt|điện\s*thoại|phone)\b\s*:?/gi, " ");
+        const name = sanitizeName(rest);
+
+        return {
+            name: name.length >= 2 ? name : "",
+            email: email,
+            phone: phone,
+        };
     }
 
     function initConversationalOtp() {
@@ -99,7 +131,7 @@
         const storageKey = "cdpy_chat_uuid_" + (eventId || "catalog");
 
         const flow = {
-            step: "idle", // idle | ask_name | ask_email | ask_phone | ask_otp | verified
+            step: "idle", // idle | collecting_info | ask_otp | verified
             name: "",
             email: "",
             phone: "",
@@ -114,15 +146,15 @@
         }
 
         function updatePlaceholder() {
-            if (flow.step === "ask_name") {
-                chatInput.setAttribute("placeholder", "Nhập họ và tên của bạn...");
+            if (flow.step === "collecting_info") {
+                if (!flow.name && !flow.email) {
+                    chatInput.setAttribute("placeholder", "Vd: Nguyen Van A, a@gmail.com, 0901234567");
+                } else if (!flow.email) {
+                    chatInput.setAttribute("placeholder", "Nhập email thật (kèm SĐT nếu muốn)...");
+                } else {
+                    chatInput.setAttribute("placeholder", "Nhập họ và tên của bạn...");
+                }
                 chatInput.setAttribute("inputmode", "text");
-            } else if (flow.step === "ask_email") {
-                chatInput.setAttribute("placeholder", "Nhập email thật (vd: ten@gmail.com)...");
-                chatInput.setAttribute("inputmode", "email");
-            } else if (flow.step === "ask_phone") {
-                chatInput.setAttribute("placeholder", "Nhập SĐT (09xxxxxxxx) hoặc bấm Bỏ qua...");
-                chatInput.setAttribute("inputmode", "tel");
             } else if (flow.step === "ask_otp") {
                 chatInput.setAttribute("placeholder", "Nhập mã OTP 6 chữ số...");
                 chatInput.setAttribute("inputmode", "numeric");
@@ -230,12 +262,12 @@
                 chatInput.focus();
                 return;
             }
-            flow.step = "ask_name";
+            flow.step = "collecting_info";
             updatePlaceholder();
             appendBubble(
                 "assistant",
                 "Trợ lý AI",
-                "Dạ để hỗ trợ đăng ký / mua vé, bạn cho mình xin Họ và tên nhé?",
+                "Dạ để đăng ký / mua vé, bạn có thể nhắn gộp 1 lần gồm Họ tên, Email thật và SĐT (tùy chọn) — ví dụ: \"Nguyen Van A, a@gmail.com, 0901234567\" (hoặc nhập từng thông tin cũng được nhé!).",
                 [{ label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } }]
             );
             chatInput.focus();
@@ -273,7 +305,16 @@
                         retry
                             ? [
                                   { label: "Gửi lại (" + retry + "s)", ref: "resend", disabled: true, onClick: dispatchOtpRequest },
-                                  { label: "Đổi email", muted: true, onClick: function () { flow.step = "ask_email"; updatePlaceholder(); chatInput.focus(); } },
+                                  {
+                                      label: "Đổi email",
+                                      muted: true,
+                                      onClick: function () {
+                                          flow.email = "";
+                                          flow.step = "collecting_info";
+                                          updatePlaceholder();
+                                          chatInput.focus();
+                                      },
+                                  },
                                   { label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } },
                               ]
                             : [{ label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } }]
@@ -283,10 +324,11 @@
                 }
                 flow.step = "ask_otp";
                 updatePlaceholder();
+                const infoParts = [flow.name, flow.phone].filter(Boolean).join(" · ");
                 appendBubble(
                     "assistant",
                     "Trợ lý AI",
-                    res.message + " Bạn nhập mã OTP 6 số ngay vào ô chat bên dưới nhé (mã sẽ được tự động ẩn).",
+                    "Mình đã ghi nhận (" + infoParts + "). " + res.message + " Bạn nhập mã OTP 6 số ngay vào ô chat nhé (mã sẽ được tự động ẩn).",
                     [
                         { label: "Gửi lại (" + (res.retry_after || 60) + "s)", ref: "resend", disabled: true, onClick: dispatchOtpRequest },
                         { label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } },
@@ -311,91 +353,35 @@
                 return;
             }
 
-            if (flow.step === "ask_name") {
-                const name = sanitizeName(text).trim();
+            if (flow.step === "collecting_info") {
                 appendBubble("user", "Bạn", text);
-                if (name.length < 2) {
-                    appendBubble(
-                        "assistant",
-                        "Trợ lý AI",
-                        "Tên chưa hợp lệ ạ — bạn nhập giúp mình Họ và tên (chỉ gồm chữ cái, ít nhất 2 ký tự) nhé?",
-                        [{ label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } }]
-                    );
-                    return;
-                }
-                flow.name = name;
-                flow.step = "ask_email";
-                updatePlaceholder();
-                appendBubble(
-                    "assistant",
-                    "Trợ lý AI",
-                    "Cảm ơn " + name + "! Bạn cho mình xin địa chỉ Email thật để mình gửi mã OTP xác thực nhé?",
-                    [{ label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } }]
-                );
-                return;
-            }
+                const parsed = parseContactFields(text);
+                if (parsed.name) flow.name = parsed.name;
+                if (parsed.email) flow.email = parsed.email;
+                if (parsed.phone) flow.phone = parsed.phone;
 
-            if (flow.step === "ask_email") {
-                const email = sanitizeEmail(text);
-                appendBubble("user", "Bạn", text);
-                if (!isValidEmail(email)) {
-                    appendBubble(
-                        "assistant",
-                        "Trợ lý AI",
-                        "Email chưa đúng định dạng (ví dụ: ten@gmail.com). Bạn nhập lại giúp mình nhé?",
-                        [{ label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } }]
-                    );
-                    return;
-                }
-                flow.email = email;
-                flow.step = "ask_phone";
-                updatePlaceholder();
-                appendBubble(
-                    "assistant",
-                    "Trợ lý AI",
-                    "Bạn có muốn để lại Số điện thoại (9–11 số) để nhân viên liên hệ nhanh hơn không? (Hoặc bấm Bỏ qua để nhận mã OTP ngay.)",
-                    [
-                        {
-                            label: "Bỏ qua & gửi OTP",
-                            onClick: function () {
-                                flow.phone = "";
-                                dispatchOtpRequest();
-                            },
-                        },
-                        { label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } },
-                    ]
-                );
-                return;
-            }
-
-            if (flow.step === "ask_phone") {
-                appendBubble("user", "Bạn", text);
-                if (SKIP_KEYWORDS.includes(low)) {
-                    flow.phone = "";
+                // If both required fields (name + email) are now captured, dispatch OTP immediately!
+                if (flow.name && flow.email) {
                     await dispatchOtpRequest();
                     return;
                 }
-                const phone = sanitizePhone(text);
-                if (!isValidPhone(phone)) {
-                    appendBubble(
-                        "assistant",
-                        "Trợ lý AI",
-                        "Số điện thoại chưa hợp lệ (cần 9–11 chữ số, bắt đầu bằng 0 hoặc +84). Bạn nhập lại hoặc bấm Bỏ qua nhé?",
-                        [
-                            {
-                                label: "Bỏ qua & gửi OTP",
-                                onClick: function () {
-                                    flow.phone = "";
-                                    dispatchOtpRequest();
-                                },
-                            },
-                            { label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } },
-                        ]
-                    );
-                    return;
-                }
-                flow.phone = phone;
-                await dispatchOtpRequest();
+
+                updatePlaceholder();
+                const missing = [];
+                if (!flow.name) missing.push("Họ và tên");
+                if (!flow.email) missing.push("Email thật");
+                const captured = [];
+                if (flow.name) captured.push("Tên: " + flow.name);
+                if (flow.email) captured.push("Email: " + flow.email);
+                if (flow.phone) captured.push("SĐT: " + flow.phone);
+
+                const prefix = captured.length ? "Đã ghi nhận (" + captured.join(" · ") + "). " : "";
+                appendBubble(
+                    "assistant",
+                    "Trợ lý AI",
+                    prefix + "Bạn vui lòng bổ sung giúp mình " + missing.join(" và ") + " để nhận mã OTP nhé?",
+                    [{ label: "Hủy", muted: true, onClick: function () { cancelFlow(false); } }]
+                );
                 return;
             }
 
@@ -454,24 +440,15 @@
             }
         }
 
-        // Real-time character filtering right on the chat input during OTP steps.
+        // Strict digits-only filter when typing the 6-digit OTP code.
         chatInput.addEventListener("input", function () {
-            if (flow.step === "ask_name") {
-                const clean = sanitizeName(chatInput.value);
-                if (chatInput.value !== clean) chatInput.value = clean;
-            } else if (flow.step === "ask_email") {
-                const clean = sanitizeEmail(chatInput.value);
-                if (chatInput.value !== clean) chatInput.value = clean;
-            } else if (flow.step === "ask_phone") {
-                const clean = sanitizePhone(chatInput.value);
-                if (chatInput.value !== clean) chatInput.value = clean;
-            } else if (flow.step === "ask_otp") {
+            if (flow.step === "ask_otp") {
                 const clean = sanitizeOtp(chatInput.value);
                 if (chatInput.value !== clean) chatInput.value = clean;
             }
         });
 
-        // Capture-phase intercept keeps OTP/email/phone strictly out of Gemini & /ask!
+        // Capture-phase intercept keeps OTP/email/phone/name strictly out of Gemini & /ask!
         chatForm.addEventListener(
             "submit",
             function (ev) {
