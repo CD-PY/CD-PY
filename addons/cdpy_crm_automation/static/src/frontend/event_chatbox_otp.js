@@ -268,16 +268,20 @@
         const chatForm = document.getElementById("cdpy_chatbox_form");
         const chatInput = document.getElementById("cdpy_chatbox_input");
         if (chatForm && chatInput) {
-            chatForm.addEventListener("submit", function () {
-                if (buyBtn.disabled) return;
-                const msg = (chatInput.value || "").trim();
-                if (hasBuyIntent(msg)) {
-                    window.setTimeout(function () {
-                        showEl(card, true);
-                        setStatus("Để tiếp tục đăng ký / mua vé, vui lòng xác thực email bằng mã OTP.", "");
-                    }, 150);
-                }
-            });
+            chatForm.addEventListener(
+                "submit",
+                function () {
+                    if (buyBtn.disabled) return;
+                    const msg = (chatInput.value || "").trim();
+                    if (hasBuyIntent(msg)) {
+                        window.setTimeout(function () {
+                            showEl(card, true);
+                            setStatus("Để tiếp tục đăng ký / mua vé, vui lòng xác thực email bằng mã OTP.", "");
+                        }, 150);
+                    }
+                },
+                true
+            );
         }
 
         buyBtn.addEventListener("click", function () {
