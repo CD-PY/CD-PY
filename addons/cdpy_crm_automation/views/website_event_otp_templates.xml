@@ -1,38 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Extend floating /event chatbox with non-blocking "Mua vé" Email/OTP card (ODOO-34). -->
+    <!-- Extend floating /event chatbox with conversational "Mua vé / Tư vấn" trigger (ODOO-34). -->
     <template id="website_event_chatbox_otp"
               inherit_id="cdpy_ai_livechat.website_event_livechat_context"
-              name="CDPY Event Chatbox Email OTP Verification">
+              name="CDPY Event Chatbox Conversational OTP">
         <xpath expr="//button[@id='cdpy_chatbox_handover_btn']" position="before">
             <button type="button"
                     id="cdpy_chatbox_buy_btn"
                     class="cdpy-chip-btn cdpy-chip-buy">Mua vé / Tư vấn</button>
-        </xpath>
-        <xpath expr="//div[@id='cdpy_chatbox_quick_actions']" position="before">
-            <div id="cdpy_otp_card" class="cdpy-otp-card d-none" style="display: none;" role="region" aria-label="Xác thực email bằng mã OTP">
-                <div class="cdpy-otp-head">
-                    <span class="cdpy-otp-title">Xác thực email nhận tư vấn &amp; vé</span>
-                    <button type="button" id="cdpy_otp_cancel_btn" class="cdpy-otp-cancel" aria-label="Đóng biểu mẫu OTP">Hủy</button>
-                </div>
-
-                <div id="cdpy_otp_step_email" class="cdpy-otp-body">
-                    <input type="text" id="cdpy_otp_name" class="cdpy-otp-input" maxlength="120" placeholder="Họ và tên"/>
-                    <input type="email" id="cdpy_otp_email" class="cdpy-otp-input" maxlength="254" placeholder="Email thật để nhận mã OTP"/>
-                    <input type="tel" id="cdpy_otp_phone" class="cdpy-otp-input" maxlength="20" placeholder="Số điện thoại (tùy chọn)"/>
-                    <button type="button" id="cdpy_otp_send_btn" class="cdpy-otp-primary-btn">Gửi mã OTP</button>
-                </div>
-
-                <div id="cdpy_otp_step_code" class="cdpy-otp-body d-none" style="display: none;">
-                    <input type="text" id="cdpy_otp_code" class="cdpy-otp-input cdpy-otp-code-input" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="Nhập mã OTP 6 số"/>
-                    <div class="cdpy-otp-actions">
-                        <button type="button" id="cdpy_otp_verify_btn" class="cdpy-otp-primary-btn">Xác nhận OTP</button>
-                        <button type="button" id="cdpy_otp_resend_btn" class="cdpy-otp-secondary-btn">Gửi lại</button>
-                    </div>
-                </div>
-
-                <div id="cdpy_otp_status" class="cdpy-otp-status"/>
-            </div>
         </xpath>
     </template>
 </odoo>
