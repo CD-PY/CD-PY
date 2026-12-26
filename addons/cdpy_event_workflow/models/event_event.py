@@ -27,7 +27,6 @@ _CANCEL_STAGE_RE = re.compile(r"(?:^|\b)(?:cancel\w*|hủy|đã\s+hủy|da\s+huy
 _STAGE_RANK_REQUIRED_GATE = {
     1: ("G1", "chuyển sang giai đoạn Booked (Lập kế hoạch)"),
     2: ("G3", "chuyển sang giai đoạn Announced (Đã thông báo / Mở bán)"),
-    3: ("G4", "chuyển sang giai đoạn Ended (Kết thúc / Hậu sự kiện)"),
     3: ("G5", "chuyển sang giai đoạn Ended (Kết thúc / Đóng sự kiện)"),
 }
 
@@ -115,11 +114,6 @@ class EventEvent(models.Model):
         """Return {stage_id: rank} mapping Odoo event stages to CD-PY workflow phases.
 
         Ranks:
-            -1: Cancelled / Đã hủy
-             0: New (GĐ 1 — Khởi tạo & Phê duyệt ý tưởng, mở G1)
-             1: Booked (GĐ 2–3 — Lập kế hoạch & Chuẩn bị mở bán, mở G2 -> G3)
-             2: Announced (GĐ 4–5 — Mở bán, Chốt vận hành & Ngày diễn ra, mở G4)
-             3: Ended / Done (GĐ 6 — Hậu sự kiện & Đóng sự kiện, mở G5)
             -1: Cancelled / Đã hủy (terminal — locked)
              0: New (GĐ 1 — Khởi tạo & Phê duyệt ý tưởng, mở G1)
              1: Booked (GĐ 2–3 — Lập kế hoạch & Chuẩn bị mở bán, mở G2 -> G3)
@@ -396,9 +390,6 @@ class EventEvent(models.Model):
         events_reopening_from_cancel = self.browse()
         reopen_prev_reasons = {}
         if target_stage_id and not is_data_load:
-            if target_rank in _STAGE_RANK_REQUIRED_GATE:
-                req_gate, action_label = _STAGE_RANK_REQUIRED_GATE[target_rank]
-                self._check_gate_approved(req_gate, _(action_label))
             # Terminal lock on Ended (rank >= 3) for everyone; Cancelled (rank < 0) can only be reopened by Gate Approver/Admin
             for event in self:
                 if event.stage_id and event.stage_id.id != target_stage_id:

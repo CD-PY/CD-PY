@@ -27,8 +27,6 @@ GATE_REQUIRED_STAGE_RANK = {
     "G1": 0,  # New (Khởi tạo & Phê duyệt ý tưởng)
     "G2": 1,  # Booked (Lập kế hoạch chi tiết)
     "G3": 1,  # Booked (Chuẩn bị mở bán — mở sau khi duyệt G2 ở Booked)
-    "G4": 2,  # Announced (Mở bán, Chốt vận hành & Ngày diễn ra)
-    "G5": 3,  # Ended (Hậu sự kiện & Đóng sự kiện)
     "G4": 2,  # Announced (Mở bán & Sẵn sàng vận hành)
     "G5": 2,  # Announced (Đóng sự kiện — mở sau khi duyệt G4 ở Announced để duyệt trước khi chuyển Ended)
 }
@@ -38,7 +36,6 @@ GATE_REQUIRED_STAGE_LABEL = {
     "G2": "Booked (Lập kế hoạch)",
     "G3": "Booked (Chuẩn bị mở bán)",
     "G4": "Announced (Mở bán / Vận hành)",
-    "G5": "Ended (Hậu sự kiện)",
     "G5": "Announced (Mở bán / Đóng sự kiện)",
 }
 
@@ -253,30 +250,6 @@ class CdpyEventGate(models.Model):
                     gate.event_id.name,
                 )
             )
-        if "checklist_note" in val_keys:
-            if any(gate.state == "approved" for gate in self):
-                raise UserError(
-                    _("Không được chỉnh sửa ghi chú kiểm tra sau khi cổng đã được phê duyệt.")
-                )
-            if any(not gate.is_unlocked for gate in self):
-                raise UserError(
-                    _(
-                        "CDPY_GATE_NOT_APPROVED: Cổng kiểm soát chưa được mở theo giai đoạn; "
-                        "cần phê duyệt cổng trước và chuyển đúng giai đoạn sự kiện."
-                    )
-                )
-        return super().write(vals)
-
-    def _validate_gate_unlock_condition(self, gate, gate_states_by_event, stage_rank_map, action_label):
-        stage_rank = (
-            stage_rank_map.get(gate.event_id.stage_id.id, 0)
-            if gate.event_id and gate.event_id.stage_id
-            else 0
-        )
-        if stage_rank < 0:
-            raise UserError(
-                _(
-                    "Không thể %s cổng %s vì sự kiện '%s' đã ở trạng thái Đã hủy.",
         if stage_rank >= 3:
             raise UserError(
                 _(
@@ -376,9 +349,6 @@ class CdpyEventGate(models.Model):
                 raise UserError(
                     _("Cổng %s đã được phê duyệt trước đó.", gate.gate_code)
                 )
-            self._validate_gate_unlock_condition(
-                gate, gate_states_by_event, stage_rank_map, _("phê duyệt")
-            )
             if gate.state == "rejected":
                 raise UserError(
                     _(

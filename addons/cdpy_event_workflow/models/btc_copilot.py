@@ -324,14 +324,10 @@ class CdpyBtcChatSession(models.Model):
             booked_ids = event._get_booked_stage_ids()
             if booked_ids:
                 event.write({"stage_id": min(booked_ids)})
-        elif gate_code == "G4" and cur_rank < 2 and self._is_gate_approved(event, "G3"):
+        elif gate_code in ("G4", "G5") and cur_rank < 2 and self._is_gate_approved(event, "G3"):
             announced_ids = event._get_announced_stage_ids()
             if announced_ids:
                 event.write({"stage_id": min(announced_ids)})
-        elif gate_code == "G5" and cur_rank < 3 and self._is_gate_approved(event, "G4"):
-            done_ids = event._get_done_stage_ids()
-            if done_ids:
-                event.write({"stage_id": min(done_ids)})
 
     def _auto_submit_gate(self, event, gate_code):
         """Auto-submit a pending gate (NEVER auto-approve or bypass rejected lock: BR-04)."""

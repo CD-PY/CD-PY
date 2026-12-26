@@ -41,13 +41,6 @@
             </xpath>
             <xpath expr="//notebook" position="inside">
                 <page name="cdpy_event_gates" string="Cổng kiểm soát (G1–G5)" groups="event.group_event_user">
-                    <div class="text-muted small mb-2">
-                        Cổng kiểm soát mở tuần tự theo giai đoạn:
-                        <strong>New</strong> (G1) →
-                        <strong>Booked</strong> (G2, G3) →
-                        <strong>Announced</strong> (G4) →
-                        <strong>Ended</strong> (G5).
-                    </div>
                     <field name="cdpy_visible_gate_ids" nolabel="1">
                         <list editable="bottom" create="0" delete="0">
                             <field name="gate_code" readonly="1"/>
