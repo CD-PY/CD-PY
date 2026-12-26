@@ -1,0 +1,6 @@
+# Known issue — cdpy_crm_automation (ODOO-42)
+
+## Odoo 19 `im_livechat.discuss_channel_view_form` (`js_class="livechat_session_form"`) ignores standard XML `<header>`/`<sheet>` rendering
+
+- **Observed:** 23 Dec 2026 during live E2E browser verification on Odoo 19 (`odoo19`). Standard XML inheritance on `im_livechat.discuss_channel_view_form` injects fields into `record.data`, but `LivechatSessionFormRenderer` replaces standard `<header>`/`<sheet>` DOM with its OWL template `im_livechat.LivechatDiscuss`.
+- **Fix:** Keep XML `<field>` declarations in `views/sentiment_views.xml` so fields are loaded in `props.record.data`, and render interactive buttons, sentiment badges, alert banner and PII-redacted summary via OWL extension (`static/src/backend/livechat_sentiment_bar.js` & `livechat_sentiment_bar.xml`) under `web.assets_backend`, matching `cdpy_ai_livechat`'s `livechat_session_bar`.
