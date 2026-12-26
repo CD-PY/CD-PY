@@ -334,12 +334,13 @@ class CdpyBtcChatSession(models.Model):
                 event.write({"stage_id": min(done_ids)})
 
     def _auto_submit_gate(self, event, gate_code):
-        """Auto-submit a gate (NEVER auto-approve: BR-04 strictly enforced)."""
+        """Auto-submit a pending gate (NEVER auto-approve or bypass rejected lock: BR-04)."""
         gate = self._get_gate_record(event, gate_code)
         if not gate:
             return None
         if gate.state in ("pending", "rejected"):
             self._ensure_stage_for_gate(event, gate_code)
+        if gate.state == "pending":
             gate.action_submit()
         return gate
 
@@ -900,7 +901,13 @@ class CdpyBtcChatSession(models.Model):
                 continue
 
             if action_type == "approved":
+                stage_rank_map = self.env["event.event"]._get_stage_rank_map()
+                current_rank = stage_rank_map.get(event.stage_id.id, 0) if event.stage_id else 0
                 if gate.gate_code == "G1":
+                    if current_rank < 1:
+                        booked_stage = event._get_stage_by_rank(1)
+                        if booked_stage:
+                            event.write({"stage_id": booked_stage.id})
                     session.current_gate = "G2"
                     missing_g2 = session._get_missing_g2_fields(event)
                     if not missing_g2:
@@ -941,6 +948,10 @@ class CdpyBtcChatSession(models.Model):
                     session._log_message("assistant", reply, gate_code="G3", suggested_action=session.proposed_action)
 
                 elif gate.gate_code == "G3":
+                    if current_rank < 2:
+                        announced_stage = event._get_stage_by_rank(2)
+                        if announced_stage:
+                            event.write({"stage_id": announced_stage.id})
                     session.current_gate = "G4"
                     session.proposed_action = "none"
                     reply = (
@@ -977,7 +988,7 @@ class CdpyBtcChatSession(models.Model):
                 note_part = f" Lý do từ chối: {gate.note}" if gate.note else ""
                 reply = (
                     f"[Tín hiệu Cổng kiểm soát] Admin đã TỪ CHỐI cổng {gate.gate_code} cho '{event.name}'.{note_part}\n"
-                    f"- Phiên đã lùi về cổng {gate.gate_code}. Vui lòng nhắn thông tin điều chỉnh để AI cập nhật và trình duyệt lại."
+                    f"- Cổng {gate.gate_code} đang bị khóa ở trạng thái Từ chối; cần Trưởng ban / Admin bấm 'Hoàn tác / Mở lại' trước khi trình duyệt lại."
                 )
                 session._log_message("assistant", reply, gate_code=gate.gate_code, suggested_action="none")
 

@@ -69,6 +69,14 @@ class TestCdpyEventWorkflow(TransactionCase):
             cls.done_stage = cls.env["event.stage"].create(
                 {"name": "Ended", "sequence": 5, "pipe_end": True, "fold": True}
             )
+            cls.announced_stage = cls.env["event.stage"].create({"name": "Announced"})
+        cls.new_stage = cls.env.ref("event.event_stage_new", raise_if_not_found=False) or cls.env["event.stage"].search([], order="sequence asc", limit=1)
+        cls.booked_stage = cls.env["event.event"]._get_stage_by_rank(1)
+        if not cls.booked_stage:
+            cls.booked_stage = cls.env["event.stage"].create({"name": "Booked", "sequence": 2})
+        cls.done_stage = cls.env["event.event"]._get_stage_by_rank(3)
+        if not cls.done_stage:
+            cls.done_stage = cls.env["event.stage"].create({"name": "Ended", "sequence": 4, "pipe_end": True})
 
     def _create_sample_event(self, name="[TEST] Su kien ODOO-29", address=None, begin=None, end=None):
         return self.env["event.event"].with_user(self.event_user).create(
@@ -236,6 +244,9 @@ class TestCdpyEventWorkflow(TransactionCase):
         with self.assertRaises(UserError):
             gate_g1.with_user(self.pm_user).action_reject()
 
+        # Move to Booked stage after G1 is approved so G2 unlocks
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+
         # Cannot skip G2 to approve G3 directly
         with self.assertRaises(UserError) as err:
             gate_g3.with_user(self.pm_user).action_approve()
@@ -243,6 +254,7 @@ class TestCdpyEventWorkflow(TransactionCase):
 
         # Move event to Booked after G1, then batch approve in unsorted order [G3, G2] succeeds sequentially
         event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+        # Batch approve in unsorted order [G3, G2] succeeds sequentially once at Booked
         gate_g2 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G2")
         (gate_g3 | gate_g2).with_user(self.pm_user).action_approve()
         self.assertEqual(event.cdpy_current_gate, "G3")
@@ -273,6 +285,9 @@ class TestCdpyEventWorkflow(TransactionCase):
         gate_g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
         gate_g1.with_user(self.event_user).action_submit()
         gate_g1.with_user(self.pm_user).action_approve()
+        g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        g1.with_user(self.event_user).action_submit()
+        g1.with_user(self.pm_user).action_approve()
         event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
 
         for code in ("G2", "G3"):
@@ -309,6 +324,9 @@ class TestCdpyEventWorkflow(TransactionCase):
         # Approve G1 -> move Booked -> approve G2-G3 and publish first, then cancel via wizard
         gate_g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
         gate_g1.with_user(self.pm_user).action_approve()
+        # Approve G1 -> Booked -> G2-G3 and publish first, then cancel via wizard
+        g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        g1.with_user(self.pm_user).action_approve()
         event.with_user(self.pm_user).write({"stage_id": self.booked_stage.id})
         for code in ("G2", "G3"):
             gate = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == code)
@@ -452,6 +470,7 @@ class TestCdpyEventWorkflow(TransactionCase):
         booked_ids = event._get_booked_stage_ids()
         if booked_ids:
             event.with_user(self.event_user).write({"stage_id": min(booked_ids)})
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
         g2.with_user(self.event_user).action_submit()
         g2.with_user(self.pm_user).action_approve()
         g3.with_user(self.event_user).action_submit()
@@ -471,3 +490,216 @@ class TestCdpyEventWorkflow(TransactionCase):
         self.assertEqual(event.cdpy_current_gate, "G1")
         self.assertFalse(event.website_published)
         self.assertIn("hoàn tác phê duyệt", self._joined_chatter_bodies(event))
+
+    def _advance_event_to_announced_with_g4(self, name="[TEST] Full Lifecycle"):
+        event = self._create_sample_event(name=name)
+        g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        g2 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G2")
+        g3 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G3")
+        g4 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G4")
+
+        g1.with_user(self.event_user).action_submit()
+        g1.with_user(self.pm_user).action_approve()
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+
+        g2.with_user(self.event_user).action_submit()
+        g2.with_user(self.pm_user).action_approve()
+        g3.with_user(self.event_user).action_submit()
+        g3.with_user(self.pm_user).action_approve()
+        event.with_user(self.event_user).write({"stage_id": self.announced_stage.id})
+
+        g4.with_user(self.event_user).action_submit()
+        g4.with_user(self.pm_user).action_approve()
+        return event
+
+    def test_tc_ew_08_stage_bound_unlock_and_block_ended_without_g5(self):
+        """Bug 1: Cannot drag New/Booked/Announced directly to Ended without approving G5 sequentially."""
+        event = self._create_sample_event(name="[TEST] Bug 1 G5 Gate Lock")
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1"])
+
+        # Cannot jump from New -> Booked, Announced, or Ended
+        for target_stage, expected_gate in (
+            (self.booked_stage, "G1"),
+            (self.announced_stage, "G3"),
+            (self.done_stage, "G5"),
+        ):
+            with self.assertRaises(UserError) as err:
+                event.with_user(self.pm_user).write({"stage_id": target_stage.id})
+            self.assertIn("CDPY_GATE_NOT_APPROVED", str(err.exception))
+            self.assertIn(expected_gate, str(err.exception))
+
+        # Approve G1 -> move to Booked -> only G1, G2 visible; still blocked from Ended
+        g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+        g1.with_user(self.event_user).action_submit()
+        g1.with_user(self.pm_user).action_approve()
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2"])
+
+        with self.assertRaises(UserError) as err_booked_end:
+            event.with_user(self.pm_user).write({"stage_id": self.done_stage.id})
+        self.assertIn("G5", str(err_booked_end.exception))
+
+        # Approve G2 & G3 -> move to Announced -> G4 unlocks -> approve G4 -> G5 unlocks in Announced
+        for code in ("G2", "G3"):
+            g = event.cdpy_gate_ids.filtered(lambda x: x.gate_code == code)
+            g.with_user(self.event_user).action_submit()
+            g.with_user(self.pm_user).action_approve()
+        event.with_user(self.event_user).write({"stage_id": self.announced_stage.id})
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3", "G4"])
+
+        g4 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G4")
+        g4.with_user(self.event_user).action_submit()
+        g4.with_user(self.pm_user).action_approve()
+        self.assertEqual(event.cdpy_visible_gate_ids.mapped("gate_code"), ["G1", "G2", "G3", "G4", "G5"])
+
+        # Even with G4 approved, cannot move to Ended until G5 is approved!
+        with self.assertRaises(UserError) as err_ann_end:
+            event.with_user(self.pm_user).write({"stage_id": self.done_stage.id})
+        self.assertIn("G5", str(err_ann_end.exception))
+
+        g5 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G5")
+        g5.with_user(self.event_user).action_submit()
+        g5.with_user(self.pm_user).action_approve()
+        event.with_user(self.event_user).write({"stage_id": self.done_stage.id})
+        self.assertEqual(event.stage_id, self.done_stage)
+
+    def test_tc_ew_09_terminal_lock_ended_and_cancelled_block_rollback(self):
+        """Bug 2 & 3: Ended and Cancelled are terminal; cannot drag back to earlier stages or reopen gates."""
+        event = self._advance_event_to_announced_with_g4(name="[TEST] Bug 2 Terminal Lock")
+
+        # Active stages remain flexible (Announced -> Booked -> Announced allowed while not Ended)
+        event.with_user(self.event_user).write({"stage_id": self.booked_stage.id})
+        self.assertEqual(event.stage_id, self.booked_stage)
+        event.with_user(self.event_user).write({"stage_id": self.announced_stage.id})
+
+        g5 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G5")
+        g5.with_user(self.event_user).action_submit()
+        g5.with_user(self.pm_user).action_approve()
+        event.with_user(self.event_user).write({"stage_id": self.done_stage.id})
+
+        # Ended -> cannot move back to New, Booked, Announced, or Cancelled by either staff or PM
+        for target in (self.new_stage, self.booked_stage, self.announced_stage, self.cancel_stage):
+            with self.assertRaises(UserError) as err:
+                event.with_user(self.pm_user).write({"stage_id": target.id, "cdpy_cancel_reason": "Try bypass"})
+            self.assertIn("CDPY_STAGE_LOCKED", str(err.exception))
+        with self.assertRaises(UserError):
+            g5.with_user(self.pm_user).action_reopen()
+        with self.assertRaises(UserError):
+            event.with_user(self.pm_user).action_open_cancel_wizard()
+
+        # Cancelled -> regular staff (event_user) blocked by AccessError, while Gate Approver/Admin can reopen
+        cancelled_ev = self._create_sample_event(name="[TEST] Cancelled Reopen RBAC")
+        cancelled_ev.with_user(self.pm_user).write(
+            {"stage_id": self.cancel_stage.id, "cdpy_cancel_reason": "Huy theo quyet dinh BGD"}
+        )
+        for target in (self.new_stage, self.booked_stage):
+            with self.assertRaises(AccessError):
+                cancelled_ev.with_user(self.event_user).write({"stage_id": target.id})
+
+        # Gate Approver / Admin still cannot jump from Cancelled directly to Booked without G1
+        with self.assertRaises(UserError) as err_skip:
+            cancelled_ev.with_user(self.pm_user).write({"stage_id": self.booked_stage.id})
+        self.assertIn("CDPY_GATE_NOT_APPROVED", str(err_skip.exception))
+
+        # Gate Approver / Admin reopens Cancelled -> New cleanly, clears cancel reason & logs Chatter
+        cancelled_ev.with_user(self.pm_user).write({"stage_id": self.new_stage.id})
+        self.assertEqual(cancelled_ev.stage_id, self.new_stage)
+        self.assertFalse(cancelled_ev.cdpy_cancel_reason)
+        self.assertEqual(cancelled_ev.cdpy_visible_gate_ids.mapped("gate_code"), ["G1"])
+        chatter = self._joined_chatter_bodies(cancelled_ev)
+        self.assertIn("Mở lại sự kiện", chatter)
+        self.assertIn("Huy theo quyet dinh BGD", chatter)
+
+    def test_tc_ew_10_rejected_gate_locked_for_staff_only_approver_reopens(self):
+        """Bug 3: When Manager rejects a gate, staff cannot resubmit or edit; only Manager can reopen it."""
+        event = self._create_sample_event(name="[TEST] Bug 3 Rejected Gate Lock")
+        g1 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G1")
+
+        g1.with_user(self.event_user).action_submit()
+        g1.with_user(self.pm_user).write({"note": "Ngan sach vuot han muc, tu choi"})
+        g1.with_user(self.pm_user).action_reject()
+        self.assertEqual(g1.state, "rejected")
+
+        # Staff cannot resubmit, edit checklist_note, or reopen a rejected gate
+        with self.assertRaises(UserError) as err_sub:
+            g1.with_user(self.event_user).action_submit()
+        self.assertIn("CDPY_GATE_REJECTED_LOCKED", str(err_sub.exception))
+
+        with self.assertRaises(UserError):
+            g1.with_user(self.event_user).write({"checklist_note": "Co tinh sua lai"})
+
+        with self.assertRaises(AccessError):
+            g1.with_user(self.event_user).action_reopen()
+
+        # Even Manager must reopen before approving
+        with self.assertRaises(UserError):
+            g1.with_user(self.pm_user).action_approve()
+
+        # Manager reopens G1 -> back to pending -> staff can now update & resubmit -> Manager approves
+        g1.with_user(self.pm_user).action_reopen()
+        self.assertEqual(g1.state, "pending")
+        self.assertIn("mở lại từ trạng thái Từ chối", self._joined_chatter_bodies(event))
+
+        g1.with_user(self.event_user).write({"checklist_note": "Da dieu chinh ngan sach theo yeu cau"})
+        g1.with_user(self.event_user).action_submit()
+        g1.with_user(self.pm_user).action_approve()
+        self.assertEqual(g1.state, "approved")
+
+    def test_tc_ew_11_open_incidents_block_g5_approval_and_ended_stage(self):
+        """Bug 4: Any open/investigating incident (all severities) blocks both G5 approval and Ended stage."""
+        event = self._advance_event_to_announced_with_g4(name="[TEST] Bug 4 Open Incidents Block End")
+        g5 = event.cdpy_gate_ids.filtered(lambda g: g.gate_code == "G5")
+
+        inc_low = self.env["cdpy.event.incident"].with_user(self.event_user).create(
+            {
+                "event_id": event.id,
+                "title": "Thieu micro du phong",
+                "severity": "low",
+                "description": "Can bo sung micro phong hoi thao.",
+            }
+        )
+        inc_med = self.env["cdpy.event.incident"].with_user(self.event_user).create(
+            {
+                "event_id": event.id,
+                "title": "Loi may in the deo",
+                "severity": "medium",
+                "description": "Dang kiem tra muc in.",
+            }
+        )
+        inc_med.with_user(self.event_user).action_start_investigating()
+
+        g5.with_user(self.event_user).action_submit()
+
+        # Blocked on G5 approval while open/investigating incidents exist
+        with self.assertRaises(UserError) as err_g5:
+            g5.with_user(self.pm_user).action_approve()
+        self.assertIn("CDPY_OPEN_INCIDENTS_EXIST", str(err_g5.exception))
+
+        # Resolving only 1 incident is not enough while another is still investigating
+        inc_low.with_user(self.event_user).action_resolve()
+        with self.assertRaises(UserError) as err_g5_2:
+            g5.with_user(self.pm_user).action_approve()
+        self.assertIn("CDPY_OPEN_INCIDENTS_EXIST", str(err_g5_2.exception))
+
+        # Closing the remaining incident allows G5 approval
+        inc_med.with_user(self.event_user).action_close()
+        g5.with_user(self.pm_user).action_approve()
+        self.assertEqual(g5.state, "approved")
+
+        # If a new open incident is logged after G5 approval, moving to Ended is STILL blocked
+        inc_late = self.env["cdpy.event.incident"].with_user(self.event_user).create(
+            {
+                "event_id": event.id,
+                "title": "Su co doi soat hoa don hau su kien",
+                "severity": "critical",
+                "description": "Chua hoan tat doi soat chi phi.",
+            }
+        )
+        with self.assertRaises(UserError) as err_end:
+            event.with_user(self.pm_user).write({"stage_id": self.done_stage.id})
+        self.assertIn("CDPY_OPEN_INCIDENTS_EXIST", str(err_end.exception))
+
+        # Resolving late incident allows moving to Ended cleanly
+        inc_late.with_user(self.event_user).action_resolve()
+        event.with_user(self.pm_user).write({"stage_id": self.done_stage.id})
+        self.assertEqual(event.stage_id, self.done_stage)

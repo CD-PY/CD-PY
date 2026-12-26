@@ -29,6 +29,8 @@ GATE_REQUIRED_STAGE_RANK = {
     "G3": 1,  # Booked (Chuẩn bị mở bán — mở sau khi duyệt G2 ở Booked)
     "G4": 2,  # Announced (Mở bán, Chốt vận hành & Ngày diễn ra)
     "G5": 3,  # Ended (Hậu sự kiện & Đóng sự kiện)
+    "G4": 2,  # Announced (Mở bán & Sẵn sàng vận hành)
+    "G5": 2,  # Announced (Đóng sự kiện — mở sau khi duyệt G4 ở Announced để duyệt trước khi chuyển Ended)
 }
 
 GATE_REQUIRED_STAGE_LABEL = {
@@ -37,6 +39,7 @@ GATE_REQUIRED_STAGE_LABEL = {
     "G3": "Booked (Chuẩn bị mở bán)",
     "G4": "Announced (Mở bán / Vận hành)",
     "G5": "Ended (Hậu sự kiện)",
+    "G5": "Announced (Mở bán / Đóng sự kiện)",
 }
 
 
@@ -150,8 +153,8 @@ class CdpyEventGate(models.Model):
         if not self.env.user.has_group("cdpy_event_workflow.group_cdpy_gate_approver"):
             raise AccessError(
                 _(
-                    "Chỉ Trưởng ban / Gate Approver mới có quyền phê duyệt hoặc từ chối "
-                    "cổng kiểm soát G1–G5 (BR-04)."
+                    "Chỉ Trưởng ban / Gate Approver mới có quyền phê duyệt, từ chối "
+                    "hoặc mở lại cổng kiểm soát G1–G5 (BR-04)."
                 )
             )
 
@@ -211,7 +214,43 @@ class CdpyEventGate(models.Model):
             raise UserError(
                 _(
                     "Không được ghi trực tiếp trạng thái cổng kiểm soát; "
-                    "vui lòng sử dụng các nút Trình duyệt / Phê duyệt / Từ chối để đảm bảo thứ tự G1–G5."
+                    "vui lòng sử dụng các nút Trình duyệt / Phê duyệt / Từ chối / Mở lại để đảm bảo thứ tự G1–G5."
+                )
+            )
+        if "checklist_note" in val_keys:
+            if any(gate.state == "approved" for gate in self):
+                raise UserError(
+                    _("Không được chỉnh sửa ghi chú kiểm tra sau khi cổng đã được phê duyệt.")
+                )
+            if any(gate.state == "rejected" for gate in self):
+                raise UserError(
+                    _(
+                        "Cổng đã bị Trưởng ban từ chối; không thể chỉnh sửa ghi chú kiểm tra "
+                        "cho tới khi Trưởng ban mở lại cổng."
+                    )
+                )
+            if any(not gate.is_unlocked for gate in self):
+                raise UserError(
+                    _(
+                        "CDPY_GATE_NOT_APPROVED: Cổng kiểm soát chưa được mở theo giai đoạn; "
+                        "cần phê duyệt cổng trước và chuyển đúng giai đoạn sự kiện."
+                    )
+                )
+        return super().write(vals)
+
+    def _validate_gate_unlock_condition(self, gate, gate_states_by_event, stage_rank_map, action_label):
+        stage_rank = (
+            stage_rank_map.get(gate.event_id.stage_id.id, 0)
+            if gate.event_id and gate.event_id.stage_id
+            else 0
+        )
+        if stage_rank < 0:
+            raise UserError(
+                _(
+                    "Không thể %s cổng %s vì sự kiện '%s' đã ở trạng thái Đã hủy.",
+                    action_label,
+                    gate.gate_code,
+                    gate.event_id.name,
                 )
             )
         if "checklist_note" in val_keys:
@@ -238,6 +277,10 @@ class CdpyEventGate(models.Model):
             raise UserError(
                 _(
                     "Không thể %s cổng %s vì sự kiện '%s' đã ở trạng thái Đã hủy.",
+        if stage_rank >= 3:
+            raise UserError(
+                _(
+                    "CDPY_STAGE_LOCKED: Không thể %s cổng %s vì sự kiện '%s' đã ở giai đoạn Kết thúc (Ended).",
                     action_label,
                     gate.gate_code,
                     gate.event_id.name,
@@ -287,6 +330,15 @@ class CdpyEventGate(models.Model):
                 raise UserError(
                     _("Cổng %s đang chờ phê duyệt.", gate.gate_code)
                 )
+            if gate.state == "rejected":
+                raise UserError(
+                    _(
+                        "CDPY_GATE_REJECTED_LOCKED: Cổng %s đã bị Trưởng ban từ chối; "
+                        "nhân viên không được tự trình duyệt lại. Chỉ Trưởng ban / Gate Approver "
+                        "mới có quyền mở lại cổng về Chờ trình duyệt (BR-04).",
+                        gate.gate_code,
+                    )
+                )
             self._validate_gate_unlock_condition(
                 gate, gate_states_by_event, stage_rank_map, _("trình duyệt")
             )
@@ -327,6 +379,19 @@ class CdpyEventGate(models.Model):
             self._validate_gate_unlock_condition(
                 gate, gate_states_by_event, stage_rank_map, _("phê duyệt")
             )
+            if gate.state == "rejected":
+                raise UserError(
+                    _(
+                        "CDPY_GATE_REJECTED_LOCKED: Cổng %s đang ở trạng thái Từ chối; "
+                        "cần bấm 'Mở lại cổng' trước khi phê duyệt.",
+                        gate.gate_code,
+                    )
+                )
+            self._validate_gate_unlock_condition(
+                gate, gate_states_by_event, stage_rank_map, _("phê duyệt")
+            )
+            if gate.gate_code == "G5":
+                gate.event_id._check_no_open_incidents(_("phê duyệt cổng G5 (Đóng sự kiện)"))
             gate_states_by_event.setdefault(gate.event_id.id, {})[gate.gate_code] = "approved"
 
         now = fields.Datetime.now()
@@ -388,17 +453,62 @@ class CdpyEventGate(models.Model):
         return res
 
     def action_reopen(self):
-        """Undo approval on a gate (Gate Approver only), cascading subsequent gates back to pending."""
+        """Reopen an approved or rejected gate back to pending (Gate Approver only; blocked on Ended/Cancelled)."""
         self._check_approver_access()
+        stage_rank_map = self.env["event.event"]._get_stage_rank_map()
         for gate in self:
-            if gate.state != "approved":
+            stage_rank = (
+                stage_rank_map.get(gate.event_id.stage_id.id, 0)
+                if gate.event_id and gate.event_id.stage_id
+                else 0
+            )
+            if stage_rank >= 3:
                 raise UserError(
-                    _("Chỉ có thể hoàn tác cổng %s đang ở trạng thái Đã phê duyệt.", gate.gate_code)
+                    _(
+                        "CDPY_STAGE_LOCKED: Sự kiện '%s' đã ở giai đoạn Kết thúc (Ended), "
+                        "không thể mở lại hay hoàn tác cổng %s.",
+                        gate.event_id.name,
+                        gate.gate_code,
+                    )
+                )
+            if stage_rank < 0:
+                raise UserError(
+                    _(
+                        "CDPY_STAGE_LOCKED: Sự kiện '%s' đã ở trạng thái Đã hủy, "
+                        "không thể mở lại hay hoàn tác cổng %s.",
+                        gate.event_id.name,
+                        gate.gate_code,
+                    )
+                )
+            if gate.state not in ("approved", "rejected"):
+                raise UserError(
+                    _(
+                        "Chỉ có thể mở lại / hoàn tác cổng %s đang ở trạng thái Đã phê duyệt hoặc Từ chối.",
+                        gate.gate_code,
+                    )
                 )
 
         g3_idx = GATE_SEQUENCE.index("G3")
         for gate in self:
+            prev_state = gate.state
             gate_idx = GATE_SEQUENCE.index(gate.gate_code)
+            if prev_state == "rejected":
+                super(CdpyEventGate, gate).write(
+                    {
+                        "state": "pending",
+                        "submitted_by": False,
+                        "approver_id": False,
+                        "approved_at": False,
+                    }
+                )
+                body = Markup(
+                    "<p><strong>[%s]</strong> Đã được Trưởng ban (%s) mở lại từ trạng thái Từ chối về Chờ trình duyệt.</p>"
+                ) % (gate.gate_code, self.env.user.name)
+                if gate.note:
+                    body += Markup("<p>Ghi chú: %s</p>") % gate.note
+                gate.event_id.message_post(body=body, subtype_xmlid="mail.mt_note")
+                continue
+
             affected_codes = list(GATE_SEQUENCE[gate_idx:])
             gates_to_reset = self.search(
                 [
