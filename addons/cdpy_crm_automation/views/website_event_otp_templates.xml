@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Extend floating /event chatbox with conversational "Mua vé / Tư vấn" trigger (ODOO-34). -->
+    <template id="website_event_chatbox_otp"
+              inherit_id="cdpy_ai_livechat.website_event_livechat_context"
+              name="CDPY Event Chatbox Conversational OTP">
+        <xpath expr="//button[@id='cdpy_chatbox_handover_btn']" position="before">
+            <button type="button"
+                    id="cdpy_chatbox_buy_btn"
+                    class="cdpy-chip-btn cdpy-chip-buy">Mua vé / Tư vấn</button>
+        </xpath>
+    </template>
+</odoo>
