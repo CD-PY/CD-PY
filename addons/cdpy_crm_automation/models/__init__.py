@@ -3,3 +3,4 @@ from . import crm_lead_extraction
 from . import sentiment_exemplar
 from . import crm_lead_sentiment
 from . import discuss_channel_sentiment
+from . import promo_draft
