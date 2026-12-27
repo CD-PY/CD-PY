@@ -46,6 +46,13 @@ _TICKET_QTY_RE = re.compile(
     r"(?:số\s*lượng|so\s*luong|sl)?\s*[:\-]?\s*(\d{1,5})\s*(?:vé|ve|chỗ|suất|suat|cái|cai)\b",
     re.IGNORECASE,
 )
+_CONSULT_RE = re.compile(
+    r"(?:gợi\s*ý|goi\s*y|tư\s*vấn|tu\s*van|cho\s*tôi.*(?:tên|ý\s*tưởng|mẫu|gợi)|cho\s*toi.*(?:ten|y\s*tuong|mau|goi)|"
+    r"đề\s*xuất.*(?:tên|chủ\s*đề|ý\s*tưởng)|de\s*xuat.*(?:ten|chu\s*de|y\s*tuong)|"
+    r"ý\s*tưởng|y\s*tuong|kịch\s*bản|kich\s*ban|slogan|chủ\s*đề|chu\s*de|"
+    r"viết\s*giúp|viet\s*giup|nên\s*đặt\s*tên|nen\s*dat\s*ten|hướng\s*dẫn|huong\s*dan|xin\s*chào|hello|\?)",
+    re.IGNORECASE,
+)
 
 PROPOSED_ACTION_SELECTION = [
     ("none", "Đang thu thập / theo dõi"),
@@ -682,12 +689,89 @@ class CdpyBtcChatSession(models.Model):
         self._log_message("assistant", reply_text, gate_code=next_gate, suggested_action=action_done)
         return True
 
+    def _is_open_consultation_request(self, text):
+        """Detect open-ended brainstorming/advisory questions at G1 (e.g. asking for event name ideas)."""
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return False
+        if _CREATE_NAME_RE.match(cleaned):
+            return False
+        return bool(_CONSULT_RE.search(cleaned))
+
+    def _answer_open_g1_consultation(self, text):
+        """Route open-ended G1 advisory questions to cdpy.ai.client (with helpful BR-05 fallback)."""
+        self.ensure_one()
+        ai_client = self.env["cdpy.ai.client"] if "cdpy.ai.client" in self.env else None
+        if ai_client is not None and hasattr(ai_client, "generate_structured"):
+            payload = {
+                "correlation_id": f"cdpy-g1-consult-{uuid4().hex[:16]}",
+                "feature_module": "event_workflow",
+                "actor_scope": "internal_btc",
+                "event_id": None,
+                "system_instruction": (
+                    "Bạn là Trợ lý AI nội bộ hỗ trợ Ban tổ chức sự kiện (BTC) ở giai đoạn lên ý tưởng G1 (CD-PY). "
+                    "Hãy trả lời tự nhiên, sáng tạo, súc tích bằng tiếng Việt cho câu hỏi tư vấn của BTC "
+                    "(vd: gợi ý danh sách 5 tên sự kiện hấp dẫn, chủ đề, mô tả, kịch bản chương trình). "
+                    "Không tự bịa số liệu bán vé hay tự tạo sự kiện; cuối câu có thể nhắc nhẹ khi BTC chốt ý tưởng "
+                    "có thể nhắn 5 thông tin G1 hoặc tải file biểu mẫu để tạo sự kiện nháp."
+                ),
+                "orm_context": {
+                    "copilot_gate": "G1",
+                    "has_event": False,
+                    "current_draft": {
+                        "event_name": self.proposed_event_name or "",
+                        "venue_name": self.proposed_venue_name or "",
+                        "seats_max": self.proposed_seats_max or 0,
+                    },
+                },
+                "user_message": (text or "").strip()[:2000],
+                "response_schema_name": "BTCAssistantOutput",
+            }
+            try:
+                ai_res = ai_client.generate_structured(payload)
+                if (
+                    isinstance(ai_res, dict)
+                    and ai_res.get("status") == "success"
+                    and not ai_res.get("fallback_required")
+                    and isinstance(ai_res.get("structured_data"), dict)
+                    and (ai_res["structured_data"].get("answer_text") or "").strip()
+                ):
+                    return ai_res["structured_data"]["answer_text"].strip()
+            except Exception:
+                pass
+
+        # Safe BR-05 fallback when Gemini API is unavailable/unconfigured
+        low = (text or "").lower()
+        if any(k in low for k in ("tên", "ten", "name", "đặt tên", "dat ten")):
+            return (
+                "Dưới đây là 5 gợi ý tên sự kiện chuyên nghiệp để bạn chọn hoặc tùy chỉnh:\n"
+                "1. Diễn đàn Chuyển đổi số & Ứng dụng AI Thực chiến 2026\n"
+                "2. Ngày hội Đổi mới Sáng tạo & Kết nối Doanh nghiệp (TechConnect 2026)\n"
+                "3. Workshop Tăng tốc Vận hành Doanh nghiệp cùng Trí tuệ Nhân tạo\n"
+                "4. Hội thảo Xu hướng Công nghệ & Quản trị Hiện đại 2026\n"
+                "5. Gala Tổng kết & Vinh danh Đối tác Xuất sắc 2026\n\n"
+                "Bạn thích hướng nào? Khi đã chọn được tên, hãy nhắn thông tin (Tên + Ngày giờ + Địa điểm + Sức chứa + Mô tả) "
+                "hoặc đính kèm file biểu mẫu (.docx/.xlsx/.md/.pdf) ngay trong khung chat để mình điền sẵn đề xuất G1."
+            )
+        return (
+            "Mình sẵn sàng tư vấn ý tưởng, đặt tên sự kiện, viết mô tả hoặc gợi ý cơ cấu hạng vé cho bạn!\n"
+            "- Bạn có thể hỏi cụ thể hơn về chủ đề, đối tượng tham dự hoặc quy mô mong muốn.\n"
+            "- Khi đã chốt phương án, chỉ cần nhắn gộp thông tin hoặc đính kèm file biểu mẫu G1 (.docx, .xlsx, .md, .pdf) "
+            "— mình sẽ điền sẵn thẻ xem trước G1 để bạn kiểm tra trước khi bấm 'Tạo sự kiện nháp & Mở G1'."
+        )
+
     def _execute_agent_turn(self, text):
         self.ensure_one()
 
-        # 1. G1 — No event yet: MUST collect all 5/5 mandatory items before creating event.event!
+        # 1. G1 — No event yet: route open advisory questions to LLM first; apply 5/5 checklist only for creation data
         if not self.event_id:
+            if self._is_open_consultation_request(text):
+                return self._answer_open_g1_consultation(text), "none", "G1"
+
             collected = self._collect_g1_draft(text)
+            if not collected:
+                return self._answer_open_g1_consultation(text), "none", "G1"
+
             missing_g1 = self._get_missing_g1_fields()
             if missing_g1:
                 lines = ["[Cổng G1 — Thu thập thông tin ý tưởng (Chưa đủ điều kiện tạo sự kiện)]"]
@@ -1365,3 +1449,256 @@ class CdpyBtcChatSession(models.Model):
                 "default_cancel_reason": reason,
             },
         }
+
+    # ------------------------------------------------------------------
+    # Unified OWL Box Chat JSON API (ODOO-44 — Internal BTC Only, BR-03/BR-04)
+    # ------------------------------------------------------------------
+    def _build_quick_prompts(self):
+        self.ensure_one()
+        if not self.event_id:
+            return [
+                {"label": "Gợi ý 5 tên sự kiện", "text": "Hãy cho tôi gợi ý 5 tên sự kiện công nghệ & AI hấp dẫn để tôi chọn"},
+                {
+                    "label": "Điền nhanh G1 (5 mục)",
+                    "text": (
+                        "Tạo sự kiện Workshop AI 2026 ngày 25/12/2026 lúc 09h tại Hội trường A, "
+                        "200 người, mô tả: Hội thảo chia sẻ ứng dụng AI thực chiến"
+                    ),
+                },
+            ]
+        gate = self.current_gate or "G1"
+        if gate == "G1":
+            return [
+                {"label": "Cập nhật sức chứa", "text": "Cập nhật sức chứa 250 người"},
+                {"label": "Kiểm tra tiến độ G1", "text": "Kiểm tra trạng thái cổng G1 hiện tại"},
+            ]
+        if gate == "G2":
+            seats = self.event_id.seats_max or 200
+            vip_qty = min(50, max(1, seats // 4))
+            std_qty = max(1, seats - vip_qty)
+            return [
+                {
+                    "label": f"Chia vé VIP ({vip_qty}) + Thường ({std_qty})",
+                    "text": f"vé VIP 500k {vip_qty} vé, vé Tiêu chuẩn 200k {std_qty} vé",
+                },
+                {"label": "Kiểm tra mục thiếu G2", "text": "Kiểm tra các mục còn thiếu ở cổng G2"},
+            ]
+        if gate == "G3":
+            return [
+                {"label": "Kiểm tra trùng lịch G3", "text": "Kiểm tra trùng lịch và trình duyệt cổng G3"},
+                {"label": "Yêu cầu hủy sự kiện", "text": "Hủy sự kiện vì thiếu diễn giả chính"},
+            ]
+        if gate == "G4":
+            return [
+                {"label": "Tạo nhắc lịch Calendar (G4)", "text": "Tạo nhắc lịch calendar cho sự kiện"},
+            ]
+        return [
+            {"label": "Báo cáo sau sự kiện (G5)", "text": "Tổng hợp báo cáo sau sự kiện G5"},
+        ]
+
+    @api.model
+    def api_list_sessions(self):
+        self._check_btc_access()
+        sessions = self.search([], order="write_date desc, id desc", limit=50)
+        is_approver = self.env.user.has_group("cdpy_event_workflow.group_cdpy_gate_approver")
+        return {
+            "is_gate_approver": is_approver,
+            "user_name": self.env.user.name,
+            "sessions": [
+                {
+                    "id": s.id,
+                    "name": s.name,
+                    "event_id": s.event_id.id if s.event_id else False,
+                    "event_name": s.event_id.name if s.event_id else "",
+                    "current_gate": s.current_gate,
+                    "state": s.state,
+                    "write_date": fields.Datetime.to_string(s.write_date) if s.write_date else "",
+                }
+                for s in sessions
+            ],
+        }
+
+    @api.model
+    def api_create_session(self, name=None):
+        self._check_btc_access()
+        session = self.create({"name": (name or "").strip() or "Phiên làm việc AI mới"})
+        return session.api_get_session_state()
+
+    def api_get_session_state(self):
+        self.ensure_one()
+        self._check_btc_access()
+        is_approver = self.env.user.has_group("cdpy_event_workflow.group_cdpy_gate_approver")
+        event = self.event_id
+        missing_g1 = self._get_missing_g1_fields() if not event else []
+
+        messages = self.env["cdpy.btc.chat.message"].search(
+            [("session_id", "=", self.id)],
+            order="id asc",
+            limit=200,
+        )
+        msg_list = [
+            {
+                "id": m.id,
+                "role": m.role,
+                "author_name": m.author_name,
+                "gate_code": m.gate_code,
+                "body": m.body,
+                "suggested_action": m.suggested_action,
+                "created_at": fields.Datetime.to_string(m.created_at) if m.created_at else "",
+            }
+            for m in messages
+        ]
+
+        gates_data = []
+        tickets_data = []
+        calendar_data = []
+        event_data = False
+        if event:
+            stage_name = event.stage_id.name if event.stage_id else ""
+            event_data = {
+                "id": event.id,
+                "name": event.name,
+                "stage_name": stage_name,
+                "is_published": bool(event.is_published or event.website_published),
+                "seats_max": event.seats_max or 0,
+                "date_begin": fields.Datetime.to_string(event.date_begin) if event.date_begin else "",
+                "date_end": fields.Datetime.to_string(event.date_end) if event.date_end else "",
+                "venue_name": event.address_id.name if event.address_id else (self.proposed_venue_name or ""),
+                "schedule_conflict_note": event.cdpy_schedule_conflict_note or "",
+            }
+            gate_order = {code: idx for idx, code in enumerate(GATE_SEQUENCE)}
+            sorted_gates = sorted(
+                event.cdpy_gate_ids,
+                key=lambda g: gate_order.get(g.gate_code, 99),
+            )
+            gate_labels = dict(GATE_SELECTION)
+            for g in sorted_gates:
+                gates_data.append(
+                    {
+                        "id": g.id,
+                        "gate_code": g.gate_code,
+                        "label": gate_labels.get(g.gate_code, g.gate_code),
+                        "state": g.state,
+                        "is_unlocked": bool(g.is_unlocked),
+                        "submitted_by": g.submitted_by.name if g.submitted_by else "",
+                        "approver_name": g.approver_id.name if g.approver_id else "",
+                        "approved_at": fields.Datetime.to_string(g.approved_at) if g.approved_at else "",
+                        "note": g.note or "",
+                    }
+                )
+            for t in event.event_ticket_ids:
+                price = getattr(t, "price", 0.0) or 0.0
+                tickets_data.append(
+                    {
+                        "id": t.id,
+                        "name": t.name,
+                        "price": price,
+                        "seats_max": t.seats_max or 0,
+                        "seats_available": t.seats_available or 0,
+                    }
+                )
+            for cal in self.calendar_event_ids:
+                calendar_data.append(
+                    {
+                        "id": cal.id,
+                        "name": cal.name,
+                        "start": fields.Datetime.to_string(cal.start) if cal.start else "",
+                        "stop": fields.Datetime.to_string(cal.stop) if cal.stop else "",
+                    }
+                )
+
+        return {
+            "id": self.id,
+            "name": self.name,
+            "current_gate": self.current_gate,
+            "state": self.state,
+            "proposed_action": self.proposed_action,
+            "g1_import_status": self.g1_import_status or "",
+            "is_gate_approver": is_approver,
+            "g1_draft": {
+                "event_name": self.proposed_event_name or "",
+                "date_begin": fields.Datetime.to_string(self.proposed_date_begin) if self.proposed_date_begin else "",
+                "date_end": fields.Datetime.to_string(self.proposed_date_end) if self.proposed_date_end else "",
+                "venue_name": self.proposed_venue_name or "",
+                "seats_max": self.proposed_seats_max or 0,
+                "description": self.proposed_description or "",
+                "tickets": self._get_proposed_tickets_list(),
+                "tickets_summary": self.proposed_tickets_summary or "",
+                "missing_fields": missing_g1,
+                "ready_to_create": (not event) and len(missing_g1) == 0,
+            },
+            "event": event_data,
+            "gates": gates_data,
+            "tickets": tickets_data,
+            "calendar_events": calendar_data,
+            "messages": msg_list,
+            "quick_prompts": self._build_quick_prompts(),
+            "can_cancel_approve": bool(event and self.state == "cancelled" and is_approver),
+        }
+
+    def api_send_message(self, text):
+        self.ensure_one()
+        self._check_btc_access()
+        self.draft_input = text or ""
+        self.action_send_message()
+        return self.api_get_session_state()
+
+    def api_import_g1_file(self, filename, content_b64):
+        self.ensure_one()
+        self._check_btc_access()
+        self.write(
+            {
+                "g1_import_filename": filename or "",
+                "g1_import_file": content_b64 or False,
+            }
+        )
+        self.action_import_g1_file()
+        return self.api_get_session_state()
+
+    def api_confirm_create_event_g1(self, overrides=None):
+        self.ensure_one()
+        self._check_btc_access()
+        if isinstance(overrides, dict) and not self.event_id:
+            vals = {}
+            if overrides.get("event_name") is not None:
+                vals["proposed_event_name"] = str(overrides["event_name"]).strip()
+            if overrides.get("venue_name") is not None:
+                vname = str(overrides["venue_name"]).strip()
+                vals["proposed_venue_name"] = vname
+                partner = self._resolve_venue_partner(vname) if vname else None
+                vals["proposed_venue_id"] = partner.id if partner else False
+            if overrides.get("seats_max") is not None:
+                try:
+                    vals["proposed_seats_max"] = max(0, int(overrides["seats_max"]))
+                except (TypeError, ValueError):
+                    pass
+            if overrides.get("description") is not None:
+                vals["proposed_description"] = str(overrides["description"]).strip()
+            if vals:
+                self.write(vals)
+        self.action_create_event_from_g1_draft()
+        return self.api_get_session_state()
+
+    def api_gate_action(self, gate_id, action_name, note=None):
+        """Execute gate action directly on cdpy.event.gate under current user (preserves ODOO-29 RBAC & locks)."""
+        self.ensure_one()
+        self._check_btc_access()
+        if not self.event_id:
+            raise UserError(_("Phiên chưa gắn với sự kiện nào."))
+        allowed = {
+            "submit": "action_submit",
+            "approve": "action_approve",
+            "reject": "action_reject",
+            "reopen": "action_reopen",
+        }
+        method_name = allowed.get(action_name)
+        if not method_name:
+            raise UserError(_("Thao tác cổng không hợp lệ: %s", action_name))
+
+        gate = self.env["cdpy.event.gate"].browse(int(gate_id)).exists()
+        if not gate or gate.event_id.id != self.event_id.id:
+            raise UserError(_("Không tìm thấy cổng kiểm soát thuộc sự kiện của phiên này."))
+        if note and action_name in ("approve", "reject", "reopen"):
+            gate.write({"note": str(note).strip()})
+        getattr(gate, method_name)()
+        return self.api_get_session_state()
