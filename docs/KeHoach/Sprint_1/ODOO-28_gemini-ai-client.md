@@ -57,3 +57,6 @@ FR-01, BR-05. Tạo một điểm gọi Gemini dùng chung trong Odoo; không x�
 - Thay phụ thuộc `jsonschema` bằng kiểm tra cục bộ bằng thư viện chuẩn cho tập từ khóa dự án dùng; giữ chế độ lỗi an toàn và không thêm dependency cho Compose chuẩn.
 - Hồi quy: contract Python từ PR #19, RPC bị chặn, scope public/phiên, schema sai, cấu hình/log, TC-CORE-01..07 và cài/nâng cấp trên Odoo 19 DB sạch; ghi riêng kết quả native và Docker.
 - Docker Hub `odoo:19.0` (Linux amd64, manifest `sha256:739e150d5208139b300cd43133fd7b8520a2d6a8adbe80bc56383422cbfc3f52`): inventory dpkg của Odoo 19.0.20261215 có `python3-requests`, không có `python3-jsonschema`. Đây là kiểm tra image, không thay cho log chạy test trong container.
+
+### 28/12/2026 - [ODOO-37](../Sprint_3/ODOO-37_injection-fallback-fix.md)
+Tên mặc định `gemini-3.5-flash-lite` bị từ chối trước HTTP do regex thiếu dấu chấm. Cho phép dấu chấm trong phiên bản số và kiểm thử cả cấu hình mặc định, tên chỉ định và tên sai.
