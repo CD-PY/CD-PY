@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="promo_draft_list" model="ir.ui.view">
+        <field name="name">cdpy.crm.promo.draft.list</field>
+        <field name="model">cdpy.crm.promo.draft</field>
+        <field name="arch" type="xml">
+            <list create="0">
+                <field name="subject"/>
+                <field name="event_id"/>
+                <field name="lead_id"/>
+                <field name="promo_code"/>
+                <field name="state" widget="badge" decoration-success="state == 'sent'" decoration-info="state == 'approved'"/>
+                <field name="mail_state" optional="show"/>
+                <field name="approved_by"/>
+                <field name="sent_at"/>
+            </list>
+        </field>
+    </record>
+    <record id="promo_draft_form" model="ir.ui.view">
+        <field name="name">cdpy.crm.promo.draft.form</field>
+        <field name="model">cdpy.crm.promo.draft</field>
+        <field name="arch" type="xml">
+            <form create="0">
+                <header>
+                    <button name="action_approve" type="object" string="Duyệt" class="oe_highlight" invisible="state != 'draft'" groups="sales_team.group_sale_salesman,sales_team.group_sale_manager"/>
+                    <button name="action_send" type="object" string="Xác nhận gửi" class="oe_highlight" invisible="state != 'approved' or mail_id" groups="sales_team.group_sale_salesman,sales_team.group_sale_manager" confirm="Gửi email khuyến mãi tới khách hàng đã chọn?"/>
+                    <button name="action_cancel" type="object" string="Hủy" invisible="state in ('sent', 'cancelled') or mail_id" groups="sales_team.group_sale_salesman,sales_team.group_sale_manager"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,approved,sent"/>
+                </header>
+                <sheet>
+                    <field name="mail_id" invisible="1"/>
+                    <group>
+                        <group>
+                            <field name="event_id" readonly="1"/>
+                            <field name="lead_id" readonly="1"/>
+                            <field name="recipient_email" readonly="1"/>
+                            <field name="promo_code" readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="approved_by" readonly="1"/>
+                            <field name="mail_state" readonly="1"/>
+                            <field name="sent_at" readonly="1"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-info" role="alert" invisible="state != 'approved' or not mail_id">Email đã vào hàng đợi. Chỉ chuyển sang Đã gửi sau khi Odoo xác nhận gửi thành công.</div>
+                    <div class="alert alert-warning" role="alert" invisible="mail_state != 'exception'">Lỗi gửi email. Cần đối soát thủ công, không gửi lặp.</div>
+                    <group>
+                        <field name="subject" readonly="state != 'draft'"/>
+                        <field name="body_html" readonly="state != 'draft'"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="promo_draft_search" model="ir.ui.view">
+        <field name="name">cdpy.crm.promo.draft.search</field>
+        <field name="model">cdpy.crm.promo.draft</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="subject"/>
+                <field name="event_id"/>
+                <field name="lead_id"/>
+                <field name="promo_code"/>
+                <filter name="pending_drafts" string="Nháp" domain="[('state', '=', 'draft')]"/>
+                <filter name="sent_drafts" string="Đã gửi" domain="[('state', '=', 'sent')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_promo_drafts" model="ir.actions.act_window">
+        <field name="name">Bản nháp khuyến mãi</field>
+        <field name="res_model">cdpy.crm.promo.draft</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="promo_draft_search"/>
+    </record>
+    <menuitem id="menu_promo_drafts" name="Bản nháp khuyến mãi" parent="crm.crm_menu_root" action="action_promo_drafts" sequence="40" groups="sales_team.group_sale_salesman,sales_team.group_sale_manager"/>
+</odoo>
