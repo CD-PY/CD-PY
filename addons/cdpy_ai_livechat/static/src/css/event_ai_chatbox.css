@@ -5,28 +5,6 @@ body.cdpy-has-event-chatbox .o-mail-ChatWindowContainer {
     display: none !important;
 }
 
-/* Hide scrollbars visually on /event page & chatbox while keeping mouse/touch scroll working. */
-html:has(#cdpy_livechat_root),
-body:has(#cdpy_livechat_root),
-body:has(#cdpy_livechat_root) #wrapwrap,
-body.cdpy-has-event-chatbox,
-body.cdpy-has-event-chatbox #wrapwrap,
-.cdpy-chatbox-messages {
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-}
-
-html:has(#cdpy_livechat_root)::-webkit-scrollbar,
-body:has(#cdpy_livechat_root)::-webkit-scrollbar,
-body:has(#cdpy_livechat_root) #wrapwrap::-webkit-scrollbar,
-body.cdpy-has-event-chatbox::-webkit-scrollbar,
-body.cdpy-has-event-chatbox #wrapwrap::-webkit-scrollbar,
-.cdpy-chatbox-messages::-webkit-scrollbar {
-    display: none;
-    width: 0;
-    height: 0;
-}
-
 .cdpy-chatbox-root {
     position: fixed;
     right: 24px;
@@ -49,12 +27,34 @@ body.cdpy-has-event-chatbox #wrapwrap::-webkit-scrollbar,
     color: #ffffff;
     cursor: pointer;
     box-shadow: 0 10px 24px rgba(79, 70, 229, 0.35);
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+}
+
+.cdpy-chatbox-launcher.is-themed {
+    width: 72px;
+    height: 64px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    filter: drop-shadow(0 8px 14px rgba(15, 23, 42, 0.25));
 }
 
 .cdpy-chatbox-launcher:hover {
-    transform: translateY(-2px) scale(1.04);
+    transform: translateY(-3px) scale(1.06);
     box-shadow: 0 14px 28px rgba(79, 70, 229, 0.45);
+}
+
+.cdpy-chatbox-launcher.is-themed:hover {
+    box-shadow: none;
+    filter: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.32));
+}
+
+.cdpy-launcher-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
 }
 
 .cdpy-launcher-dot {
@@ -67,6 +67,285 @@ body.cdpy-has-event-chatbox #wrapwrap::-webkit-scrollbar,
     border-radius: 50%;
     background: #34d399;
     box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.28);
+    z-index: 2;
+}
+
+.cdpy-chatbox-launcher.is-themed .cdpy-launcher-dot {
+    top: 6px;
+    right: 2px;
+}
+
+/* =========================================================================
+ * Holiday Chatbox Themes (driven by data-cdpy-theme on #cdpy_livechat_root)
+ * ========================================================================= */
+#cdpy_livechat_root {
+    --cdpy-primary: #4f46e5;
+    --cdpy-header-bg: linear-gradient(135deg, #4f46e5, #7c3aed);
+    --cdpy-accent-bg: #eef2ff;
+    --cdpy-accent-border: #c7d2fe;
+    --cdpy-accent-text: #4338ca;
+    --cdpy-msg-bg: #f8fafc;
+    --cdpy-user-bg: linear-gradient(135deg, #4f46e5, #6366f1);
+    --cdpy-panel-border: #e5e7eb;
+    --cdpy-theme-badge: "";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="christmas"] {
+    --cdpy-primary: #c81e1e;
+    --cdpy-header-bg: linear-gradient(135deg, #b91c1c, #166534);
+    --cdpy-accent-bg: #fef2f2;
+    --cdpy-accent-border: #fecaca;
+    --cdpy-accent-text: #991b1b;
+    --cdpy-msg-bg: radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.9) 0 4px, transparent 5px),
+                    radial-gradient(circle at 86% 24%, rgba(255, 255, 255, 0.85) 0 3px, transparent 4px),
+                    radial-gradient(circle at 24% 78%, rgba(255, 255, 255, 0.8) 0 3px, transparent 4px),
+                    radial-gradient(circle at 78% 72%, rgba(255, 255, 255, 0.85) 0 4px, transparent 5px),
+                    linear-gradient(180deg, #eff6ff 0%, #f0fdf4 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #b91c1c, #dc2626);
+    --cdpy-panel-border: #fca5a5;
+    --cdpy-theme-badge: "🎄 ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="tet"] {
+    --cdpy-primary: #b91c1c;
+    --cdpy-header-bg: linear-gradient(135deg, #dc2626, #b45309);
+    --cdpy-accent-bg: #fffbeb;
+    --cdpy-accent-border: #fcd34d;
+    --cdpy-accent-text: #991b1b;
+    --cdpy-msg-bg: linear-gradient(180deg, #fffbeb 0%, #fef2f2 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #dc2626, #ea580c);
+    --cdpy-panel-border: #fbbf24;
+    --cdpy-theme-badge: "🧧 ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="valentine"] {
+    --cdpy-primary: #db2777;
+    --cdpy-header-bg: linear-gradient(135deg, #e11d48, #ec4899);
+    --cdpy-accent-bg: #fdf2f8;
+    --cdpy-accent-border: #fbcfe8;
+    --cdpy-accent-text: #be185d;
+    --cdpy-msg-bg: linear-gradient(180deg, #fff1f2 0%, #fdf2f8 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #e11d48, #db2777);
+    --cdpy-panel-border: #f9a8d4;
+    --cdpy-theme-badge: "💖 ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="womens_day_8_3"] {
+    --cdpy-primary: #d946ef;
+    --cdpy-header-bg: linear-gradient(135deg, #ec4899, #c026d3);
+    --cdpy-accent-bg: #fdf4ff;
+    --cdpy-accent-border: #f5d0fe;
+    --cdpy-accent-text: #a21caf;
+    --cdpy-msg-bg: linear-gradient(180deg, #fdf2f8 0%, #faf5ff 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #db2777, #a21caf);
+    --cdpy-panel-border: #f0abfc;
+    --cdpy-theme-badge: "🌸 ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="national_day"],
+#cdpy_livechat_root[data-cdpy-theme="reunification_30_4"] {
+    --cdpy-primary: #b91c1c;
+    --cdpy-header-bg: linear-gradient(135deg, #b91c1c, #dc2626);
+    --cdpy-accent-bg: #fefce8;
+    --cdpy-accent-border: #fde047;
+    --cdpy-accent-text: #991b1b;
+    --cdpy-msg-bg: linear-gradient(180deg, #fef2f2 0%, #fefce8 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #dc2626, #b91c1c);
+    --cdpy-panel-border: #f87171;
+    --cdpy-theme-badge: "🇻🇳 ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="labour_day_1_5"] {
+    --cdpy-primary: #d97706;
+    --cdpy-header-bg: linear-gradient(135deg, #d97706, #b91c1c);
+    --cdpy-accent-bg: #fefce8;
+    --cdpy-accent-border: #fde047;
+    --cdpy-accent-text: #92400e;
+    --cdpy-msg-bg: linear-gradient(180deg, #fefce8 0%, #fff7ed 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #ea580c, #d97706);
+    --cdpy-panel-border: #fbbf24;
+    --cdpy-theme-badge: "🛠️ ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="celebration"] {
+    --cdpy-primary: #0284c7;
+    --cdpy-header-bg: linear-gradient(135deg, #0284c7, #16a34a);
+    --cdpy-accent-bg: #f0f9ff;
+    --cdpy-accent-border: #bae6fd;
+    --cdpy-accent-text: #0369a1;
+    --cdpy-msg-bg: linear-gradient(180deg, #f0f9ff 0%, #fefce8 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #0284c7, #2563eb);
+    --cdpy-panel-border: #7dd3fc;
+    --cdpy-theme-badge: "🎈 ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="mid_autumn"] {
+    --cdpy-primary: #d97706;
+    --cdpy-header-bg: linear-gradient(135deg, #9a3412, #d97706);
+    --cdpy-accent-bg: #fffbeb;
+    --cdpy-accent-border: #fde68a;
+    --cdpy-accent-text: #92400e;
+    --cdpy-msg-bg: linear-gradient(180deg, #fffbeb 0%, #ffedd5 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #c2410c, #d97706);
+    --cdpy-panel-border: #fcd34d;
+    --cdpy-theme-badge: "🏮 ";
+}
+
+#cdpy_livechat_root[data-cdpy-theme="vn_womens_day_20_10"] {
+    --cdpy-primary: #be123c;
+    --cdpy-header-bg: linear-gradient(135deg, #be123c, #d97706);
+    --cdpy-accent-bg: #fff1f2;
+    --cdpy-accent-border: #fecdd3;
+    --cdpy-accent-text: #9f1239;
+    --cdpy-msg-bg: linear-gradient(180deg, #fff1f2 0%, #fffbeb 100%);
+    --cdpy-user-bg: linear-gradient(135deg, #e11d48, #be123c);
+    --cdpy-panel-border: #fda4af;
+    --cdpy-theme-badge: "🌹 ";
+}
+
+/* Apply active theme tokens across panel chrome, messages, chips & buttons. */
+#cdpy_livechat_root .cdpy-chatbox-panel {
+    border-color: var(--cdpy-panel-border);
+}
+
+#cdpy_livechat_root .cdpy-chatbox-header {
+    background: var(--cdpy-header-bg) !important;
+}
+
+.cdpy-header-avatar {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+    background: transparent;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    flex-shrink: 0;
+    box-shadow: none;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+
+.cdpy-msg-author {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.cdpy-msg-avatar {
+    width: 18px;
+    height: 18px;
+    object-fit: contain;
+    background: transparent;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    flex-shrink: 0;
+}
+
+#cdpy_livechat_root .cdpy-chatbox-title::before {
+    content: none;
+}
+
+#cdpy_livechat_root .cdpy-chatbox-messages {
+    background: var(--cdpy-msg-bg) !important;
+}
+
+#cdpy_livechat_root .cdpy-msg-row.is-user .cdpy-msg-bubble {
+    background: var(--cdpy-user-bg) !important;
+    color: #ffffff !important;
+}
+
+#cdpy_livechat_root .cdpy-chatbox-send,
+#cdpy_livechat_root .cdpy-inbubble-primary {
+    background: var(--cdpy-header-bg) !important;
+}
+
+#cdpy_livechat_root .cdpy-chip-btn:not(.cdpy-chip-buy):not(.cdpy-chip-handover) {
+    background: var(--cdpy-accent-bg);
+    border-color: var(--cdpy-accent-border);
+    color: var(--cdpy-accent-text);
+}
+
+#cdpy_livechat_root .cdpy-chatbox-input:focus,
+#cdpy_livechat_root .cdpy-inbubble-input:focus {
+    border-color: var(--cdpy-primary);
+}
+
+/* Smooth GPU-accelerated expand/collapse animations from bottom-right icon. */
+.cdpy-chatbox-panel {
+    transform-origin: bottom right;
+    will-change: transform, opacity;
+}
+
+.cdpy-chatbox-panel.is-opening {
+    animation: cdpyPanelOpen 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cdpy-chatbox-panel.is-closing {
+    animation: cdpyPanelClose 0.19s cubic-bezier(0.4, 0, 1, 1) forwards;
+    pointer-events: none;
+}
+
+.cdpy-chatbox-launcher.is-popping {
+    animation: cdpyLauncherPop 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cdpy-msg-row {
+    animation: cdpyBubbleIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cdpyPanelOpen {
+    0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.84);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes cdpyPanelClose {
+    0% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(14px) scale(0.86);
+    }
+}
+
+@keyframes cdpyLauncherPop {
+    0% {
+        opacity: 0;
+        transform: scale(0.65) translateY(8px);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+@keyframes cdpyBubbleIn {
+    0% {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    100% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cdpy-chatbox-panel.is-opening,
+    .cdpy-chatbox-panel.is-closing,
+    .cdpy-chatbox-launcher.is-popping,
+    .cdpy-msg-row {
+        animation: none !important;
+    }
 }
 
 .cdpy-chatbox-panel {
@@ -205,12 +484,60 @@ body.cdpy-has-event-chatbox #wrapwrap::-webkit-scrollbar,
 }
 
 .cdpy-chatbox-quick-actions {
+    display: none !important;
+}
+
+.cdpy-quick-list {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 8px 10px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 2px;
+    padding-left: 2px;
+    max-width: 96%;
+    animation: cdpyBubbleIn 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cdpy-quick-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    max-width: 100%;
+    padding: 7px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #1e293b;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.cdpy-quick-item:hover {
     background: #ffffff;
-    border-top: 1px solid #e5e7eb;
+    border-color: var(--cdpy-accent-border, #c7d2fe);
+    color: var(--cdpy-accent-text, #1e293b);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(15, 23, 42, 0.08);
+}
+
+.cdpy-quick-item:active {
+    transform: translateY(0);
+}
+
+.cdpy-quick-bolt {
+    flex-shrink: 0;
+    font-size: 12px;
+    line-height: 1;
+}
+
+.cdpy-event-highlight {
+    font-weight: 700;
+    color: var(--cdpy-accent-text, #dc2626);
 }
 
 .cdpy-chip-btn {

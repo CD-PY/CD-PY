@@ -14,6 +14,13 @@
         "views/event_btc_assistant_views.xml",
         "views/btc_copilot_views.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "cdpy_event_workflow/static/src/backend/btc_unified_chatbox.css",
+            "cdpy_event_workflow/static/src/backend/btc_unified_chatbox.js",
+            "cdpy_event_workflow/static/src/backend/btc_unified_chatbox.xml",
+        ],
+    },
     "demo": ["demo/demo_events.xml"],
     "installable": True,
     "application": False,

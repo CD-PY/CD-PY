@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Extend cdpy_ai_livechat floating /event chatbox with visitor rating bar (😊 / 😐 / ☹️) for FR-07 -->
+    <template id="website_event_chatbox_rating"
+              inherit_id="cdpy_ai_livechat.website_event_livechat_context"
+              name="CDPY Event Chatbox Rating Bar">
+        <xpath expr="//div[@id='cdpy_chatbox_quick_actions']" position="after">
+            <div id="cdpy_chatbox_rating_bar" class="cdpy-rating-bar">
+                <span class="cdpy-rating-label">Đánh giá hỗ trợ:</span>
+                <div class="cdpy-rating-buttons" role="group" aria-label="Đánh giá trải nghiệm hỗ trợ">
+                    <button type="button"
+                            class="cdpy-rate-btn"
+                            data-cdpy-rating="5"
+                            title="Hài lòng"
+                            aria-label="Đánh giá hài lòng">😊</button>
+                    <button type="button"
+                            class="cdpy-rate-btn"
+                            data-cdpy-rating="3"
+                            title="Bình thường"
+                            aria-label="Đánh giá bình thường">😐</button>
+                    <button type="button"
+                            class="cdpy-rate-btn is-negative"
+                            data-cdpy-rating="1"
+                            title="Chưa hài lòng"
+                            aria-label="Đánh giá chưa hài lòng">☹️</button>
+                </div>
+                <span id="cdpy_chatbox_rating_status" class="cdpy-rating-status"/>
+            </div>
+        </xpath>
+    </template>
+</odoo>
