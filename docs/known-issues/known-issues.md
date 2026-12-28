@@ -27,6 +27,10 @@
 
 ## 2. CHI TIẾT CÁC VẤN ĐỀ ĐÃ GHI NHẬN
 
+### [2026-12-28] ODOO-37 - Core AI từ chối tên Gemini có dấu chấm
+
+Client chặn model mặc định trước HTTP. Xem [nguyên nhân và cách kiểm thử hồi quy](cdpy_core_ai.md) và [kết quả thử với Gemini thật](../KeHoach/Sprint_3/ODOO-37_injection-fallback-fix.md).
+
 ### [2026-12-09] `KI-01`: Thiếu module `website_event` trên DB khảo sát khiến `website_published` chưa khả dụng
 - **Nguồn phát hiện:** `docs/ODOO-6-summary.md` (§1, §2, §5).
 - **Triệu chứng:** Khi khảo sát `event.event` bằng `odoo shell` trên DB `odoo18`, trường `website_published` chưa tồn tại vì `website_event` chưa được cài.
