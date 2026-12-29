@@ -212,7 +212,15 @@ class TestCdpyOtpHttpRoutes(HttpCase):
             }
         )
         if "cdpy_gate_ids" in ev._fields:
+            booked_stage = None
+            get_booked = getattr(self.env["event.event"], "_get_booked_stage_ids", None)
+            if callable(get_booked):
+                booked_ids = get_booked()
+                if booked_ids:
+                    booked_stage = self.env["event.stage"].browse(next(iter(booked_ids)))
             for code in ("G1", "G2", "G3"):
+                if code == "G2" and booked_stage:
+                    ev.sudo().write({"stage_id": booked_stage.id})
                 gate = ev.sudo().cdpy_gate_ids.filtered(lambda g: g.gate_code == code)
                 if gate and gate.state != "approved":
                     if hasattr(gate, "action_submit"):
