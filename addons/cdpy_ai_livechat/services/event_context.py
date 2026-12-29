@@ -90,6 +90,9 @@ DEFAULT_PUBLIC_FALLBACK_MESSAGE = (
 )
 
 LIVECHAT_SYSTEM_INSTRUCTION = (
+    "Số chỗ các hạng vé dùng chung sức chứa sự kiện. Không cộng các hạn mức. "
+    "Ưu tiên seats_available hiện tại thay vì lịch sử. null là không giới hạn, "
+    "seats_max là hạn mức ban đầu. Không tư vấn mua hạng có sale_available=false. "
     "Bạn là Trợ lý AI hỗ trợ khách tham dự trên trang /event của Odoo 19. "
     "Chỉ được trả lời dựa trên dữ liệu sự kiện đã công bố trong TRUSTED_ODOO_DATA (orm_context). "
     "Tuyệt đối không tự suy đoán giá vé, số chỗ còn lại, ngày giờ hoặc địa điểm (BR-01). "
@@ -170,16 +173,22 @@ def _clean_text(html_or_text, limit=MAX_DESCRIPTION_CHARS):
     return collapsed[:limit]
 
 
-def _serialize_public_ticket(ticket):
-    """Extract only public catalog and availability fields from event.event.ticket."""
+def _serialize_public_ticket(ticket, event_remaining):
+    """None means unlimited. A ticket can never exceed the shared event capacity."""
+    remaining = event_remaining
+    if ticket.seats_limited:
+        quota = max(0, int(ticket.seats_available or 0))
+        remaining = quota if remaining is None else min(quota, remaining)
+    sold_out = bool(ticket.is_sold_out or remaining == 0)
+    on_sale = bool(ticket.sale_available and not sold_out)
     return {
         "ticket_id": ticket.id,
         "name": ticket.name or "",
         "price": float(getattr(ticket, "price", 0.0) or 0.0),
         "seats_max": int(ticket.seats_max or 0),
-        "seats_available": int(ticket.seats_available or 0),
-        "is_sold_out": bool(ticket.is_sold_out),
-        "sale_available": bool(ticket.sale_available),
+        "seats_available": remaining if on_sale else 0,
+        "is_sold_out": sold_out,
+        "sale_available": on_sale,
     }
 
 
@@ -198,7 +207,8 @@ def _extract_public_venue(event):
 
 def _serialize_public_event(event):
     """Serialize one published event without ever reading registrations or internal notes."""
-    tickets = [_serialize_public_ticket(t) for t in event.event_ticket_ids]
+    remaining = max(0, int(event.seats_available or 0)) if event.seats_limited else None
+    tickets = [_serialize_public_ticket(t, remaining) for t in event.event_ticket_ids]
     return {
         "event_id": event.id,
         "name": event.name or "",
@@ -206,8 +216,8 @@ def _serialize_public_event(event):
         "date_end": _to_iso_utc(event.date_end),
         "venue": _extract_public_venue(event),
         "seats_limited": bool(event.seats_limited),
-        "seats_available": int(event.seats_available or 0),
-        "is_sold_out": bool(event.seats_limited and (event.seats_available or 0) <= 0),
+        "seats_available": remaining,
+        "is_sold_out": remaining == 0,
         "description_excerpt": _clean_text(event.description or event.subtitle or ""),
         "event_url": f"/event/{event.id}",
         "tickets": tickets,
@@ -246,6 +256,41 @@ def sanitize_public_reply(text):
     return cleaned.strip()[:2000]
 
 
+def _ticket_status(ticket):
+    if ticket["is_sold_out"]:
+        return "Hết vé"
+    if not ticket["sale_available"]:
+        return "Không mở bán"
+    seats = ticket["seats_available"]
+    return "Không giới hạn" if seats is None else f"Tối đa {seats} vé"
+
+
+def capacity_reply(message, result):
+    """Reject an oversized request using the same snapshot used for this chat turn."""
+    if result.get("status") != "success" or result.get("needs_handover"):
+        return None
+    ctx = result.get("orm_context") or {}
+    events = ctx.get("events", [])
+    if len(events) != 1 or events[0]["event_id"] != ctx.get("active_event_id"):
+        return None
+    event = events[0]
+    limit = event["seats_available"]
+    if limit is None:
+        return None
+    quantities = re.findall(r"(?<![\w.,])([0-9]{1,9})\s*vé\b", message, re.IGNORECASE)
+    if len(quantities) != 1 or int(quantities[0]) <= limit:
+        return None
+    if not limit:
+        return "Sự kiện đã hết chỗ."
+    lines = [
+        f"Sự kiện chỉ còn {limit} chỗ cho tất cả các hạng vé, "
+        f"nên không đủ {int(quantities[0])} vé dù kết hợp nhiều hạng."
+    ]
+    for ticket in event["tickets"]:
+        lines.append(f"- {ticket['name']}: {_ticket_status(ticket)}")
+    return sanitize_public_reply("\n".join(lines))
+
+
 def format_deterministic_public_reply(orm_context):
     """Render an accurate fallback answer directly from grounded VisitorEventContext."""
     events = orm_context.get("events") or []
@@ -261,16 +306,16 @@ def format_deterministic_public_reply(orm_context):
         lines.append(f"- Thời gian bắt đầu (UTC): {ev['date_begin']}")
     if ev.get("venue"):
         lines.append(f"- Địa điểm: {ev['venue']}")
+    if ev.get("seats_limited"):
+        status = "Hết chỗ" if ev.get("is_sold_out") else f"Còn {ev['seats_available']} chỗ"
+        lines.append(f"- Tổng chỗ chung cho mọi hạng vé: {status}")
     if ev.get("tickets"):
         ticket_parts = []
         for t in ev["tickets"]:
-            status = "Hết vé" if t["is_sold_out"] else f"Còn {t['seats_available']} chỗ"
+            status = _ticket_status(t)
             price_str = "Miễn phí" if t["price"] <= 0 else f"{t['price']:,.0f}"
             ticket_parts.append(f"{t['name']} ({price_str} — {status})")
         lines.append("- Hạng vé: " + "; ".join(ticket_parts))
-    elif ev.get("seats_limited"):
-        status = "Hết chỗ" if ev.get("is_sold_out") else f"Còn {ev['seats_available']} chỗ"
-        lines.append(f"- Tình trạng chỗ: {status}")
     return "\n".join(lines)
 
 

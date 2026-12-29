@@ -6,7 +6,7 @@ from odoo.addons.website_livechat.controllers.main import WebsiteLivechat
 from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 
-from ..services.event_context import DEFAULT_PUBLIC_FALLBACK_MESSAGE, format_handover_reply
+from ..services.event_context import DEFAULT_PUBLIC_FALLBACK_MESSAGE, capacity_reply, format_handover_reply
 
 
 class CdpyWebsiteLivechatController(WebsiteLivechat):
@@ -169,6 +169,7 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
                 user_message=message,
                 expected_channel_uuid=channel_uuid,
             )
+            result["reply_text"] = capacity_reply(str(message), result) or result["reply_text"]
             channel.with_env(request.env)._cdpy_record_chat_turn(
                 message,
                 result.get("reply_text"),
