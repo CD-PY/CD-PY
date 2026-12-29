@@ -9,3 +9,7 @@
 
 - **Observed:** Native Odoo 19 fresh install of CRM Automation loaded successfully, but two ODOO-35 tests raised TypeError in the overridden assertRaises when passed (UserError, ValidationError).
 - **Fix:** Assert UserError (ValidationError inherits from it); use SQL uniqueness as the authoritative reservation guard and a generic existence check for ordinary duplicate requests so expected business rejections do not emit SQL ERROR. Final tests use synthetic recipients and mocked AI/mail only.
+
+## ODOO-45 — Đơn vị CSS trong hàm min của SCSS
+- Docker Odoo 19 báo `Incompatible units: 'px' and '%'` khi biên dịch `width: min(100%, 1380px)` dù bộ test Python vẫn có thể chạy xong.
+- Dùng `width: 100%` và `max-width: 1380px` riêng. Kiểm tra cảnh báo `assetsbundle` trên bản cài sạch và mở trang CRM trong trình duyệt.
