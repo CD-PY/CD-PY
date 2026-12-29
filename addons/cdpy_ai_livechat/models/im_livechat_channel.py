@@ -56,7 +56,7 @@ class ImLivechatChannel(models.Model):
     def _cdpy_resolve_auto_theme(self, target_date=None):
         d = target_date or fields.Date.context_today(self) or date.today()
         m, day = d.month, d.day
-        if (m == 12 and day == 31) or (m == 1 and day <= 3):
+        if (m == 12 and day >= 27) or (m == 1 and day <= 3):
             return "celebration"
         if (m == 1 and day >= 25) or (m == 2 and day <= 7):
             return "tet"
@@ -89,9 +89,7 @@ class ImLivechatChannel(models.Model):
 
     def _cdpy_resolve_chat_icon_url(self, target_date=None):
         theme = self._cdpy_resolve_chat_theme_key(target_date=target_date)
-        filename = _THEME_FILES.get(theme)
-        if not filename:
-            return False
+        filename = _THEME_FILES.get(theme) or "celebration.png"
         return f"/cdpy_ai_livechat/static/src/img/chat_themes/{filename}"
 
     def _cdpy_resolve_bot_avatar_url(self, target_date=None):

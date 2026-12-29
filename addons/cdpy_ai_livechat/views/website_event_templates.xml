@@ -45,6 +45,7 @@
                         </div>
                         <div class="cdpy-chatbox-header-actions">
                             <span id="cdpy_chatbox_mode_badge" class="cdpy-mode-badge">AI trực</span>
+                            <button type="button" id="cdpy_chatbox_expand" class="cdpy-icon-btn cdpy-expand-btn" title="Phóng to gấp đôi" aria-label="Phóng to khung chat">⤢</button>
                             <button type="button" id="cdpy_chatbox_close" class="cdpy-icon-btn" aria-label="Đóng khung chat">×</button>
                         </div>
                     </div>

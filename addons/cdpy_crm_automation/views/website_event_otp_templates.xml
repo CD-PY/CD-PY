@@ -9,5 +9,16 @@
                     id="cdpy_chatbox_buy_btn"
                     class="cdpy-chip-btn cdpy-chip-buy">Mua vé / Tư vấn</button>
         </xpath>
+        <xpath expr="//div[@id='cdpy_livechat_root']" position="inside">
+            <t t-set="cdpy_is_portal"
+               t-value="(not request.env.user._is_public()) and request.env.user.has_group('base.group_portal') and (not request.env.user.has_group('base.group_user'))"/>
+            <div id="cdpy_portal_user_ctx"
+                 class="d-none"
+                 t-if="cdpy_is_portal"
+                 data-portal-verified="1"
+                 t-att-data-partner-name="request.env.user.partner_id.name or ''"
+                 t-att-data-partner-email="request.env.user.partner_id.email or request.env.user.login or ''"
+                 t-att-data-partner-phone="request.env.user.partner_id.phone or ''"/>
+        </xpath>
     </template>
 </odoo>

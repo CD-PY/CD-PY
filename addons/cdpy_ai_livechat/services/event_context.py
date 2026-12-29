@@ -279,6 +279,11 @@ def format_deterministic_public_reply(orm_context):
     elif ev.get("seats_limited"):
         status = "Hết chỗ" if ev.get("is_sold_out") else f"Còn {ev['seats_available']} chỗ"
         lines.append(f"- Tình trạng chỗ: {status}")
+    lines.append(
+        "- Phương thức & tiền tệ thanh toán: Chỉ hỗ trợ thanh toán bằng Việt Nam Đồng (VNĐ / VND) "
+        "qua chuyển khoản ngân hàng VietQR / PayOS trực tiếp trong khung chat. "
+        "Không hỗ trợ thanh toán bằng ngoại tệ (Nhân dân tệ/CNY, USD, EUR, v.v.)."
+    )
     return "\n".join(lines)
 
 
