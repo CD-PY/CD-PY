@@ -13,6 +13,19 @@ from ..services.otp_security import (
 )
 
 
+def publish_otp_event(event):
+    """Publish through the optional event workflow, including its Booked stage."""
+    if "cdpy_gate_ids" in event._fields:
+        for code in ("G1", "G2", "G3"):
+            gate = event.cdpy_gate_ids.filtered(lambda item: item.gate_code == code)
+            if gate and gate.state != "approved":
+                gate.action_submit()
+                gate.action_approve()
+            if code == "G1" and hasattr(event, "_get_stage_by_rank"):
+                event.stage_id = event._get_stage_by_rank(1)
+    event.website_published = True
+
+
 @tagged("post_install", "-at_install")
 class TestCdpyOtpAndLead(TransactionCase):
 
@@ -211,15 +224,7 @@ class TestCdpyOtpHttpRoutes(HttpCase):
                 "seats_max": 50,
             }
         )
-        if "cdpy_gate_ids" in ev._fields:
-            for code in ("G1", "G2", "G3"):
-                gate = ev.sudo().cdpy_gate_ids.filtered(lambda g: g.gate_code == code)
-                if gate and gate.state != "approved":
-                    if hasattr(gate, "action_submit"):
-                        gate.action_submit()
-                    if hasattr(gate, "action_approve"):
-                        gate.action_approve()
-        ev.sudo().write({"website_published": True})
+        publish_otp_event(ev)
         if not self.env["im_livechat.channel"].search([("cdpy_ai_enabled", "=", True)], limit=1):
             self.env["im_livechat.channel"].create({"name": "HTTP OTP LC", "cdpy_ai_enabled": True})
 

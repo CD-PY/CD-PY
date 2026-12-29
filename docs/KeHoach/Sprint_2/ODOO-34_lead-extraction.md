@@ -53,3 +53,7 @@ Hoàn thiện luồng **FR-06 mở rộng** trong `addons/cdpy_crm_automation` (
 - `python -m compileall -q addons/cdpy_crm_automation` & parse XML (`0` thẻ `<tree>`, `0` `crm.lead.mobile`).
 - Docker `odoo:19.0` + `postgres:16`: `-u cdpy_crm_automation --test-enable --test-tags /cdpy_crm_automation,/cdpy_ai_livechat --stop-after-init` — pass **`TC-OTP-01..08`**, **`TC-CRM-01..03`**, và hồi quy `ODOO-42` + `TC-LC-01..07`.
 - Kiểm thử giao diện thực tế `/event` → form Email/OTP → CRM Lead cột Mới trên `localhost:8069`.
+
+## 6. Nhật ký sửa lỗi và cập nhật
+
+- 29/12/2026 · Hồi quy [ODOO-46](ODOO-46_sales-follow-up.md) khi cài cùng Event Workflow. Dữ liệu thử của TC-OTP-04/08 trình G2 ngay sau G1 nên bị chặn trước khi kiểm tra OTP. Dùng chung bước tạo sự kiện cho hai ca HTTP của CRM, chuyển sự kiện sang Booked sau khi duyệt G1 nếu có luồng giai đoạn. Giữ nguyên điều kiện duyệt cổng và các kiểm tra OTP.

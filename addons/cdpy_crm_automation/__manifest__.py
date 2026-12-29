@@ -18,6 +18,7 @@
     "data": [
         "security/ir.model.access.csv",
         "security/promo_draft_security.xml",
+        "security/sales_assignment_security.xml",
         "data/ir_cron_data.xml",
         "data/sentiment_exemplar_data.xml",
         "data/sentiment_cron.xml",
@@ -27,6 +28,7 @@
         "views/lead_otp_views.xml",
         "views/promo_draft_views.xml",
         "views/promo_draft_wizard_views.xml",
+        "views/sales_assignment_views.xml",
         "data/promo_draft_cron.xml",
         "views/website_event_rating_templates.xml",
         "views/website_event_otp_templates.xml",
