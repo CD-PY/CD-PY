@@ -95,10 +95,10 @@ TEMPLATE_SPECS = {
 }
 
 SAMPLE_G1_DATA = {
-    "event_name": "Hội thảo Chuyển đổi số & AI 2026",
-    "date_begin": "20/11/2026 08:30",
-    "date_end": "20/11/2026 17:00",
-    "venue_name": "Hội trường A - Tòa nhà Innovation",
+    "event_name": "Hội thảo Chuyển đổi số & AI 2027",
+    "date_begin": "20/11/2027 08:30",
+    "date_end": "20/11/2027 17:00",
+    "venue_name": "Hội trường A - 123 Nguyễn Huệ, Quận 1, TP.HCM",
     "seats_max": 200,
     "description": "Hội thảo chia sẻ ứng dụng AI và quản lý sự kiện dành cho doanh nghiệp.",
     "tickets": [
@@ -108,10 +108,10 @@ SAMPLE_G1_DATA = {
 }
 
 SAMPLE_G1_DATA_ASCII = {
-    "event_name": "Hoi thao Chuyen doi so va AI 2026",
-    "date_begin": "20/11/2026 08:30",
-    "date_end": "20/11/2026 17:00",
-    "venue_name": "Hoi truong A - Toa nha Innovation",
+    "event_name": "Hoi thao Chuyen doi so va AI 2027",
+    "date_begin": "20/11/2027 08:30",
+    "date_end": "20/11/2027 17:00",
+    "venue_name": "Hoi truong A - 123 Nguyen Hue, Quan 1, TP.HCM",
     "seats_max": 200,
     "description": "Hoi thao chia se ung dung AI va quan ly su kien danh cho doanh nghiep.",
     "tickets": [
@@ -469,7 +469,17 @@ def _parse_lines_deterministic(lines, fields_dict):
                     _assign_field(fields_dict, fkey, cells[1])
                     continue
 
-        # Key: Value line (supports Markdown "- **Tên sự kiện:** ..." or plain "Tên sự kiện: ...")
+        # Key: Value line — handle Markdown bold "**Label:** Value" first (even if label contains ':')
+        m_md_bold = re.match(r"^[\-\*\•\s]*\*\*(.+?)\*\*\s*[:：]?\s*(.+)$", line)
+        if m_md_bold:
+            label_part = m_md_bold.group(1).rstrip(":： ")
+            val_part = m_md_bold.group(2).strip().strip("*`")
+            fkey = _match_field_key(label_part)
+            if fkey and val_part:
+                _assign_field(fields_dict, fkey, val_part)
+                continue
+
+        # Plain Key: Value line (supports "Tên sự kiện: ...")
         m_kv = re.match(r"^[\-\*\•\s]*\*?\*?([^:\n]{2,60}?)\*?\*?\s*[:：]\s*(.+)$", line)
         if m_kv:
             fkey = _match_field_key(m_kv.group(1))
@@ -748,15 +758,15 @@ def _build_md_template():
     lines = [
         "# BIỂU MẪU ĐỀ XUẤT SỰ KIỆN — CỔNG G1 (CD-PY)",
         "",
-        "## 1. Thông tin sự kiện (Bắt buộc 5/5 mục cho Cổng G1)",
+        "## 1. Thông tin sự kiện (Bắt buộc 5/5 mục cho Cổng G1 — giữ nguyên tên trường trước dấu ':')",
         f"- **Tên sự kiện:** {d['event_name']}",
-        f"- **Ngày bắt đầu:** {d['date_begin']}",
-        f"- **Ngày kết thúc:** {d['date_end']}",
-        f"- **Địa điểm / Online:** {d['venue_name']}",
-        f"- **Sức chứa tối đa:** {d['seats_max']}",
+        f"- **Ngày bắt đầu (giờ VN):** {d['date_begin']}",
+        f"- **Ngày kết thúc (giờ VN):** {d['date_end']}",
+        f"- **Địa điểm / Online (Ghi rõ địa chỉ hoặc 'Online'):** {d['venue_name']}",
+        f"- **Sức chứa tối đa (số nguyên > 0):** {d['seats_max']}",
         f"- **Mục tiêu / Mô tả ngắn:** {d['description']}",
         "",
-        "## 2. Hạng vé & Giá vé dự kiến (Chuẩn bị cho Cổng G2 — Tổng vé = Sức chứa)",
+        "## 2. Hạng vé & Giá vé dự kiến (Chuẩn bị cho Cổng G2 — Tổng số lượng vé = Sức chứa)",
         "| Tên hạng vé | Giá vé (VNĐ) | Số lượng vé |",
         "| --- | ---: | ---: |",
     ]
@@ -774,12 +784,12 @@ def _build_xlsx_template():
     ws = wb.active
     ws.title = "DeXuat_G1"
     ws.append(["BIỂU MẪU ĐỀ XUẤT SỰ KIỆN — CỔNG G1 (CD-PY)"])
-    ws.append(["Trường thông tin", "Giá trị đề xuất"])
+    ws.append(["Trường thông tin (không sửa cột này)", "Giá trị đề xuất (chỉnh sửa cột này)"])
     ws.append(["Tên sự kiện", d["event_name"]])
-    ws.append(["Ngày bắt đầu", d["date_begin"]])
-    ws.append(["Ngày kết thúc", d["date_end"]])
-    ws.append(["Địa điểm / Online", d["venue_name"]])
-    ws.append(["Sức chứa tối đa", d["seats_max"]])
+    ws.append(["Ngày bắt đầu (DD/MM/YYYY HH:MM — giờ VN)", d["date_begin"]])
+    ws.append(["Ngày kết thúc (DD/MM/YYYY HH:MM — giờ VN)", d["date_end"]])
+    ws.append(["Địa điểm / Online (Ghi rõ địa chỉ hoặc 'Online')", d["venue_name"]])
+    ws.append(["Sức chứa tối đa (số nguyên > 0)", d["seats_max"]])
     ws.append(["Mục tiêu / Mô tả ngắn", d["description"]])
     ws.append([])
     ws.append(["Tên hạng vé", "Giá vé (VNĐ)", "Số lượng vé"])
@@ -801,10 +811,10 @@ def _build_docx_template():
         tbl1.rows[0].cells[1].text = "Giá trị đề xuất"
         for k, v in (
             ("Tên sự kiện", d["event_name"]),
-            ("Ngày bắt đầu", d["date_begin"]),
-            ("Ngày kết thúc", d["date_end"]),
-            ("Địa điểm / Online", d["venue_name"]),
-            ("Sức chứa tối đa", str(d["seats_max"])),
+            ("Ngày bắt đầu (DD/MM/YYYY HH:MM — giờ VN)", d["date_begin"]),
+            ("Ngày kết thúc (DD/MM/YYYY HH:MM — giờ VN)", d["date_end"]),
+            ("Địa điểm / Online (Ghi rõ địa chỉ hoặc 'Online')", d["venue_name"]),
+            ("Sức chứa tối đa (số nguyên > 0)", str(d["seats_max"])),
             ("Mục tiêu / Mô tả ngắn", d["description"]),
         ):
             r = tbl1.add_row().cells
@@ -834,12 +844,12 @@ def _build_docx_template():
         return f"<w:tr>{tcs}</w:tr>"
 
     info_rows = [
-        ("Trường thông tin", "Giá trị đề xuất"),
+        ("Trường thông tin (không sửa cột này)", "Giá trị đề xuất (chỉnh sửa cột này)"),
         ("Tên sự kiện", d["event_name"]),
-        ("Ngày bắt đầu", d["date_begin"]),
-        ("Ngày kết thúc", d["date_end"]),
-        ("Địa điểm / Online", d["venue_name"]),
-        ("Sức chứa tối đa", str(d["seats_max"])),
+        ("Ngày bắt đầu (DD/MM/YYYY HH:MM — giờ VN)", d["date_begin"]),
+        ("Ngày kết thúc (DD/MM/YYYY HH:MM — giờ VN)", d["date_end"]),
+        ("Địa điểm / Online (Ghi rõ địa chỉ hoặc 'Online')", d["venue_name"]),
+        ("Sức chứa tối đa (số nguyên > 0)", str(d["seats_max"])),
         ("Mục tiêu / Mô tả ngắn", d["description"]),
     ]
     ticket_rows = [("Tên hạng vé", "Giá vé (VNĐ)", "Số lượng vé")] + [

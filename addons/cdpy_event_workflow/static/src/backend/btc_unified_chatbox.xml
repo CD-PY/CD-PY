@@ -76,6 +76,16 @@
 
                             <button
                                 type="button"
+                                class="btn btn-sm cdpy-btn-publish-toggle"
+                                t-if="state.activeSession and state.activeSession.can_publish_event"
+                                t-att-class="state.activeSession.event.is_published ? 'btn-outline-secondary' : 'btn-success'"
+                                t-att-disabled="state.sending"
+                                t-on-click="onTogglePublishEvent">
+                                <t t-if="state.activeSession.event.is_published">Gỡ công khai /event</t>
+                                <t t-else="">Công bố lên /event</t>
+                            </button>
+                            <button
+                                type="button"
                                 class="btn btn-outline-primary btn-sm"
                                 t-if="state.activeSession and state.activeSession.event"
                                 t-on-click="onOpenEventForm">
