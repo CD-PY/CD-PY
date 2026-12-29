@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="group_cdpy_gate_approver" model="res.groups">
+        <field name="name">CD-PY Gate Approver (Phê duyệt cổng G1–G5)</field>
+        <field name="implied_ids" eval="[(4, ref('event.group_event_user'))]"/>
+    </record>
+
+    <record id="event.group_event_manager" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_cdpy_gate_approver'))]"/>
+    </record>
+
+    <record id="base.group_system" model="res.groups">
+        <field name="implied_ids" eval="[(4, ref('group_cdpy_gate_approver'))]"/>
+    </record>
+</odoo>

@@ -34,3 +34,6 @@ db.sqlite3
 .DS_Store
 Thumbs.db
 
+# Local architecture diagram workspace
+.archify/
+

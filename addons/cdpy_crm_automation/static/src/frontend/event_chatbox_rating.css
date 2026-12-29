@@ -1,0 +1,57 @@
+.cdpy-rating-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    background: #f8fafc;
+    font-size: 12px;
+    color: #475569;
+}
+
+.cdpy-rating-label {
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.cdpy-rating-buttons {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.cdpy-rate-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 14px;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.cdpy-rate-btn:hover {
+    transform: translateY(-1px);
+    border-color: #6366f1;
+    background: #eef2ff;
+}
+
+.cdpy-rate-btn.is-negative:hover,
+.cdpy-rate-btn.is-negative.is-active {
+    border-color: #dc2626;
+    background: #fee2e2;
+}
+
+.cdpy-rate-btn.is-active {
+    border-color: #4f46e5;
+    background: #e0e7ff;
+    font-weight: 600;
+}
+
+.cdpy-rating-status {
+    margin-left: auto;
+    font-size: 11px;
+    color: #64748b;
+    white-space: nowrap;
+}

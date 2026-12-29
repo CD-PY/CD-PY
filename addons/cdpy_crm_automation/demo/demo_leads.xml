@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- ODOO-32: standard CRM records, no undeveloped FR-06/08 fields. -->
+    <record id="qa_lead_group" model="crm.lead">
+        <field name="name">[DEMO] Nhu cầu mua vé nhóm</field>
+        <field name="contact_name">[DEMO] Khách nhóm</field>
+        <field name="email_from">demo-group@example.invalid</field>
+        <field name="type">lead</field>
+        <field name="description">Dữ liệu giả lập: hỏi mua vé nhóm workshop.</field>
+    </record>
+    <record id="qa_lead_sponsor" model="crm.lead">
+        <field name="name">[DEMO] Nhu cầu tài trợ</field>
+        <field name="contact_name">[DEMO] Đơn vị tài trợ giả lập</field>
+        <field name="email_from">demo-sponsor@example.invalid</field>
+        <field name="type">lead</field>
+        <field name="description">Dữ liệu giả lập: hỏi thông tin tài trợ sự kiện.</field>
+    </record>
+</odoo>

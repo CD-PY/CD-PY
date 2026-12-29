@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cdpy_ai_livechat.LivechatDiscuss" t-inherit="im_livechat.LivechatDiscuss" t-inherit-mode="extension">
+        <xpath expr="//t[@t-if='thread']" position="replace">
+            <t t-if="thread">
+                <div class="d-flex flex-column h-100 w-100">
+                    <div class="o_cdpy_session_bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom bg-view flex-shrink-0">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span t-if="cdpyEventLabel" t-key="'ev_set'" class="badge text-bg-light border">
+                                Sự kiện: <span t-esc="cdpyEventLabel"/>
+                            </span>
+                            <span t-else="" t-key="'ev_none'" class="badge text-bg-light border">
+                                Sự kiện: Chưa gắn
+                            </span>
+                            <span t-if="cdpySessionData.cdpy_ai_mode === 'handed_off'" t-key="'mode_handed'" class="badge text-bg-warning">
+                                Đã chuyển CSKH
+                            </span>
+                            <span t-elif="cdpySessionData.cdpy_ai_mode === 'ai_active'" t-key="'mode_ai'" class="badge text-bg-success">
+                                AI đang trực
+                            </span>
+                            <span t-else="" t-key="'mode_off'" class="badge text-bg-secondary">
+                                AI tạm tắt
+                            </span>
+                            <span t-if="cdpySessionData.cdpy_handoff_reason" t-key="'reason_badge'" class="badge text-bg-info">
+                                Lý do: <span t-esc="cdpySessionData.cdpy_handoff_reason"/>
+                            </span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <button t-if="cdpySessionData.cdpy_ai_mode === 'ai_active'"
+                                    t-key="'btn_handover'"
+                                    type="button"
+                                    class="btn btn-sm btn-secondary"
+                                    t-on-click="onCdpyHandoverToHuman">
+                                Chuyển CSKH thủ công
+                            </button>
+                            <button t-if="cdpySessionData.cdpy_ai_mode === 'handed_off'"
+                                    t-key="'btn_resume'"
+                                    type="button"
+                                    class="btn btn-sm btn-primary"
+                                    t-on-click="onCdpyResumeAi">
+                                Kích hoạt lại Trợ lý AI
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-grow-1 min-h-0 d-flex flex-column">
+                        <Discuss hasSidebar="false" thread="thread"/>
+                    </div>
+                </div>
+            </t>
+        </xpath>
+    </t>
+</templates>
