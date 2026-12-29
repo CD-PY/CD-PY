@@ -8,7 +8,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 from ..services import ai_provider
-from ..services.ai_client import AIClient
+from ..services.ai_client import AIClient, DEFAULT_MODEL
 
 
 # Create test users only after optional addons have extended the registry.
@@ -61,6 +61,31 @@ class TestAIClient(TransactionCase):
         self.assertTrue(result["audit_logged"])
         self.assertEqual(self.logs().status, "success")
         post.assert_called_once()
+
+    def test_default_and_explicit_versioned_models_reach_gemini(self):
+        self.env["ir.config_parameter"].set_param("cdpy_core_ai.ai_model", False)
+        for model in ("", "gemini-2.5-flash", "gemini-3-flash-preview"):
+            with self.subTest(model=model), patch.dict("os.environ", {"AI_MODEL": model}), \
+                    patch.object(ai_provider.requests, "post") as post:
+                self.payload["correlation_id"] = uuid4().hex
+                self.response(post, self.valid)
+                result = self.call()
+                self.assertEqual(result["status"], "success", result["error_code"])
+                post.assert_called_once()
+                self.assertEqual(post.call_args.args[0],
+                                 f"{ai_provider._BASE_URL}{model or DEFAULT_MODEL}:generateContent")
+
+    def test_invalid_model_stops_before_transport(self):
+        for model in ("gemini-.5", "gemini-3.", "gemini-3..5", "gemini-3/5",
+                      "gemini-flash.5", "gemini-3.flash",
+                      "gemini-3?x", "gemini-3.5#x", "gemini-" + "a" * 58):
+            with self.subTest(model=model), patch.dict("os.environ", {"AI_MODEL": model}), \
+                    patch.object(ai_provider.requests, "post") as post:
+                self.payload["correlation_id"] = uuid4().hex
+                result = self.call()
+                self.assertEqual(result["error_code"], "CDPY_AI_BAD_REQUEST")
+                self.assertTrue(result["fallback_required"])
+                post.assert_not_called()
 
     def test_core_02_invalid_output(self):
         with patch.object(ai_provider.requests, "post") as post:

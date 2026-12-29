@@ -170,7 +170,9 @@ class AIClient:
             if not key or key == "change-me-in-local-env":
                 raise ProviderError("AUTH_ERROR")
             selected = setting("AI_MODEL", DEFAULT_MODEL)
-            if not re.fullmatch(r"gemini-[a-z0-9-]{1,57}", selected):
+            # Dots are version separators (e.g. 3.5), never free-form URL characters.
+            if (not re.fullmatch(r"gemini-[a-z0-9.-]{1,57}", selected)
+                    or re.search(r"(?<![0-9])\.|\.(?![0-9])", selected)):
                 raise ProviderError("BAD_REQUEST")
             model = selected
             budget = _bounded_int(setting("AI_TIMEOUT_SECONDS"), 15, 15)
