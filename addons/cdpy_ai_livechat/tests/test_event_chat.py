@@ -27,6 +27,11 @@ class TestCdpyPublicEventChat(TransactionCase):
                 ("gate_code", "in", ("G1", "G2", "G3")),
             ])
             gates_by_key = {(g.event_id.id, g.gate_code): g for g in gates}
+            booked_stage = (
+                target_env["event.event"]._get_stage_by_rank(1)
+                if hasattr(target_env["event.event"], "_get_stage_by_rank")
+                else target_env["event.stage"]
+            )
             for event in events:
                 for code in ("G1", "G2", "G3"):
                     gate = gates_by_key.get((event.id, code))
@@ -34,6 +39,8 @@ class TestCdpyPublicEventChat(TransactionCase):
                         if gate.state in ("pending", "rejected"):
                             gate.action_submit()
                         gate.action_approve()
+                    if code == "G1" and booked_stage and event.stage_id != booked_stage:
+                        event.with_user(admin).write({"stage_id": booked_stage.id})
             events.with_user(admin).write({"website_published": True})
         else:
             events.write({"website_published": True})
