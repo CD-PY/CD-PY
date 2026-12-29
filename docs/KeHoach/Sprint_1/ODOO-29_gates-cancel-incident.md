@@ -2,8 +2,8 @@
 
 - **Thẻ Jira:** [ODOO-29](https://chuyende-python-odoo.atlassian.net/browse/ODOO-29)
 - **Sprint:** `Sprint_1`
-- **Nhánh chính:** `feature/event-workflow`
-- **Nhánh con:** `event-workflow-ODOO-29-gates-cancel-incident`
+- **Nhánh chính:** `feature/event-workflow` / `develop`
+- **Nhánh con:** `event-workflow-ODOO-29-gates-cancel-incident` & `event-workflow-ODOO-29-fix-stage-gate-locks` *(đợt sửa 4 lỗi vòng đời cổng `G1–G5`, khóa `Ended`/`Đã hủy`, khóa cổng bị từ chối và chặn sự cố chưa xử lý)*
 - **Người thực hiện:** Trần Nhật Tân
 
 ---
@@ -44,7 +44,9 @@ Triển khai chức năng **Vòng đời sự kiện 6 giai đoạn, 5 cổng ki
   - `addons/cdpy_event_workflow/wizard/event_cancel_wizard.py` — `TransientModel` `cdpy.event.cancel.wizard` nhập lý do hủy bắt buộc, kiểm tra quyền `group_cdpy_gate_approver`, cập nhật `cdpy_cancel_reason`, chuyển stage hủy và ghi vết Chatter.
   - `addons/cdpy_event_workflow/views/event_gate_views.xml` *(Vùng đỏ — XPath)* — kế thừa `event.view_event_form` (thêm nút kiểm tra trùng lịch & hủy sự kiện vào `//header/field[@name='stage_id']`, hiển thị `cdpy_current_gate`, `cdpy_schedule_conflict_note`, `cdpy_cancel_reason`, thêm 2 tab `Cổng kiểm soát (G1–G5)` và `Nhật ký sự cố` vào `//notebook`), đồng thời khai báo `<list>`, `<form>`, `<search>` chuẩn Odoo 19 cho `cdpy.event.gate`, `cdpy.event.incident`, Wizard hủy và menu quản lý.
   - `addons/cdpy_event_workflow/tests/__init__.py`
-  - `addons/cdpy_event_workflow/tests/test_event_workflow.py` — Unit Test & RBAC Test cho `TC-EW-01`, `TC-EW-02` (`RBAC-04`), `TC-EW-03` (`RBAC-05`), `TC-EW-04`, `TC-EW-05`, `TC-EW-06` (`RBAC-06`).
+  - `addons/cdpy_event_workflow/tests/test_event_workflow.py` — Unit Test & RBAC Test cho `TC-EW-01`, `TC-EW-02` (`RBAC-04`), `TC-EW-03` (`RBAC-05`), `TC-EW-04`, `TC-EW-05`, `TC-EW-06` (`RBAC-06`), `TC-EW-07` (`action_reopen`), và `TC-EW-08..11` (khóa cổng `G5` khi sang `Ended`, khóa giai đoạn cuối `Ended`/`Đã hủy`, khóa cổng `rejected` với nhân viên, chặn duyệt `G5`/sang `Ended` khi còn sự cố mở).
+- **Files đồng bộ thêm ở đợt sửa lỗi `event-workflow-ODOO-29-fix-stage-gate-locks` (trên nền `develop` `6e17ea5`):**
+  - `addons/cdpy_event_workflow/models/btc_copilot.py` *(Vùng đỏ)* — không tự trình duyệt lại cổng `rejected` trong `_auto_submit_gate()` và đồng bộ chuyển giai đoạn hợp lệ (`G1 → Booked`, `G3 → Announced`) khi Manager phê duyệt trong luồng Global BTC Copilot (`ODOO-30`).
 
 ---
 
@@ -98,20 +100,16 @@ Triển khai chức năng **Vòng đời sự kiện 6 giai đoạn, 5 cổng ki
 
 ## 5. Cách kiểm tra (Verification & Regression Checklist)
 
-- [ ] Kiểm tra cú pháp Python: `python -m compileall -q addons` (Pass).
-- [ ] Kiểm tra XML hợp lệ (parse toàn bộ `*.xml` trong `addons/cdpy_event_workflow/`) và xác nhận không chứa `<tree>`, `mail.channel`, `crm.lead.mobile`.
-- [ ] Cài đặt / nâng cấp sạch `cdpy_event_workflow` và chạy test trên Docker `odoo:19.0` + `postgres:16`:
-  `odoo-bin -d cdpy_odoo19_test -i cdpy_event_workflow --test-enable --stop-after-init --test-tags /cdpy_event_workflow`
-  → Pass `6/6` test (`TC-EW-01..06`, `RBAC-04..06`) với `0 ERROR` và `0 CRITICAL`.
-- [ ] **Test hồi quy (Regression Test — Vùng đỏ):**
-  - [ ] Tạo, chỉnh sửa tên/thời gian/hạng vé trên `event.event` chưa duyệt `G3` vẫn hoạt động bình thường (chỉ chặn khi bật `website_published=True`).
-  - [ ] Form `event.view_event_form` mở sạch không lỗi XPath; giữ nguyên toàn bộ tab chuẩn của Odoo (`Tickets`, `Communication`, `Questions`, `Notes`) và không xung đột XPath với `event_ai_assistant` / `ODOO-30`.
-  - [ ] Nhóm `event.group_event_user` vẫn thao tác tạo/sửa sự kiện, trình duyệt cổng và ghi sự cố bình thường, chỉ bị chặn ở thao tác phê duyệt cổng/hủy sự kiện.
-- [ ] **Minh chứng giao diện thực tế (DoD Jira `ODOO-29`):**
-  - [ ] Ảnh form sự kiện có đủ 5 cổng `G1–G5`.
-  - [ ] Ảnh cảnh báo `UserError` `CDPY_GATE_NOT_APPROVED` khi bật `website_published` lúc thiếu `G3`.
-  - [ ] Ảnh Wizard nhập `cdpy_cancel_reason` + lưu vết Chatter.
-  - [ ] Ảnh view `<list>`/`<form>` của `cdpy.event.incident`.
+- [x] Kiểm tra cú pháp Python: `python -m compileall -q addons/cdpy_event_workflow` (`exit 0`).
+- [x] Kiểm tra XML hợp lệ (`6/6` file XML trong `addons/cdpy_event_workflow/` hợp lệ, `0` `<tree>`, `0` `mail.channel`, `0` `crm.lead.mobile`).
+- [x] Cài đặt / nâng cấp sạch `cdpy_event_workflow` và chạy test trên Docker `odoo:19.0` + `postgres:16`:
+  - `cdpy_odoo19_test` (`CDPY_EXPECT_DEMO=0`, `--test-tags /cdpy_event_workflow`): **`0 failed, 0 error(s) of 22 tests`** (`30` test+subtest stats gồm `TC-EW-01..11`, `test_btc_assistant.py`, `test_btc_copilot.py`, `test_demo_data.py`), `0 ERROR`, `0 CRITICAL`.
+- [x] **Test hồi quy (Regression Test — Vùng đỏ):**
+  - [x] Tạo, chỉnh sửa tên/thời gian/hạng vé trên `event.event` chưa duyệt `G3` vẫn hoạt động bình thường; kéo tiến giữa các giai đoạn tuân thủ đủ cổng (`Booked` cần `G1`, `Announced`/mở bán cần `G3`, `Ended` cần `G5` + `0` sự cố mở).
+  - [x] Khóa cứng kéo ngược từ `Ended` đối với mọi tài khoản; với `Đã hủy`, nhân viên thường (`event_user`) bị chặn `AccessError`, còn Trưởng ban / Admin (`group_cdpy_gate_approver`) được phép mở lại về giai đoạn hợp lệ (xóa `cdpy_cancel_reason` và ghi log Chatter); các giai đoạn đang chạy (`New`/`Booked`/`Announced`) vẫn điều chỉnh linh hoạt.
+  - [x] Cổng bị Manager từ chối (`rejected`) bị khóa với nhân viên (`event_user`), chỉ `group_cdpy_gate_approver` mở lại qua `action_reopen()`.
+  - [x] Toàn bộ test `ODOO-30` (`test_btc_assistant.py` 6/6 & `test_btc_copilot.py` 3/3) pass 100% không hồi quy.
+  - [x] Nâng cấp sạch `-u cdpy_event_workflow` trên DB chạy thực tế `odoo19` (`UPGRADE_EXIT=0`).
 
 ---
 
@@ -120,4 +118,10 @@ Triển khai chức năng **Vòng đời sự kiện 6 giai đoạn, 5 cổng ki
 - `2026-12-18 (ODOO-29)`: Khởi tạo Plan Sprint 1 cho `FR-02` (`cdpy_event_workflow`), chờ duyệt trước khi viết code.
 - `2026-12-18 (ODOO-29 — Triển khai & Hardening sau Code Review)`: Hoàn tất triển khai `cdpy.event.gate`, `cdpy.event.incident`, mở rộng `event.event`, `cdpy.event.cancel.wizard`, `security/`, XML views chuẩn Odoo 19 (`<list>`) và bộ test `TC-EW-01..06`; bổ sung rào chặn inline gate bypass khi `create()`, chặn publish bằng giá trị truthy (`1`) & kiểm tra quyền `group_cdpy_gate_approver`, bảo vệ dữ liệu sự cố bằng `ondelete="restrict"` + `@api.ondelete(at_uninstall=False)` và loại bỏ N+1 trong `action_check_schedule_conflict()`.
 - `2026-12-18 (ODOO-29 — Kiểm chứng Docker Odoo 19)`: Xác nhận trên DB `odoo:19.0` rằng Odoo 19 lõi chỉ có 4 stage (`event.event_stage_new`, `event.event_stage_booked`, `event.event_stage_announced`, `event.event_stage_done`), chưa có stage `Đã hủy` → bổ sung `data/event_stage_data.xml` (`cdpy_event_workflow.event_stage_cancelled`, `sequence=99`, `pipe_end=True`, `fold=True`) và chuẩn hóa XML ID stage trong `event_event.py`.
+- `2026-12-25 (ODOO-29 — Sửa 4 lỗi vòng đời cổng G1–G5, khóa Ended/Đã hủy, khóa cổng rejected & chặn sự cố mở)`: Trên nhánh `event-workflow-ODOO-29-fix-stage-gate-locks` (tách từ `origin/develop` `6e17ea5`, hợp nhất đầy đủ `is_unlocked` tuần tự theo giai đoạn với Global BTC Copilot & `action_reopen`):
+  1. **Ràng buộc `G5` khi sang `Ended` (`event_event.py`, `event_gate.py`):** Chuyển ngưỡng mở cổng `G5` về giai đoạn `Announced` (sau khi duyệt `G4`) và đổi `_STAGE_RANK_REQUIRED_GATE[3]` thành `G5` → chặn triệt để kéo nhảy cóc từ `New`/`Booked`/`Announced` sang `Ended` khi chưa duyệt đủ `G1–G5`.
+  2. **Khóa giai đoạn cuối & phân quyền mở lại `Đã hủy` (`event_event.py`, `event_gate.py`):** Chặn kéo ngược từ `Ended` sang bất kỳ giai đoạn nào khác với mọi tài khoản (`UserError: CDPY_STAGE_LOCKED`) và chặn `action_reopen()` / Wizard hủy trên sự kiện `Ended`; riêng trạng thái `Đã hủy`, nhân viên thường (`event_user`) bị chặn `AccessError`, còn Trưởng ban / Admin (`group_cdpy_gate_approver`) có quyền mở lại về giai đoạn hợp lệ (vẫn áp dụng đủ kiểm tra cổng `G1`/`G3`/`G5`, tự động xóa `cdpy_cancel_reason` và ghi vết `[Mở lại sự kiện]` kèm lý do hủy cũ vào Chatter).
+  3. **Khóa cổng bị từ chối với nhân viên (`event_gate.py`, `event_gate_views.xml`, `btc_copilot.py`):** Chặn `action_submit()`, sửa `checklist_note` và tự trình duyệt lại từ Copilot khi cổng ở trạng thái `rejected` (`CDPY_GATE_REJECTED_LOCKED`); mở rộng `action_reopen()` (chỉ `group_cdpy_gate_approver`) cho phép Trưởng ban mở lại cổng từ `rejected` về `pending`.
+  4. **Chặn đóng sự kiện khi còn sự cố chưa xử lý (`event_event.py`, `event_gate.py`):** Thêm `_check_no_open_incidents()` chặn cả `G5.action_approve()` lẫn chuyển `stage_id` sang `Ended` khi còn bất kỳ bản ghi `cdpy.event.incident` nào ở trạng thái `open`/`investigating` (`CDPY_OPEN_INCIDENTS_EXIST`).
+  - **Kết quả kiểm chứng:** `compileall=0`, `6/6` XML hợp lệ, `22/22` tests (`30` stats) trên `cdpy_odoo19_test` PASS (`0 failed, 0 error(s)`, gồm 4 test mới `TC-EW-08..11` và hồi quy toàn bộ `ODOO-30`).
 

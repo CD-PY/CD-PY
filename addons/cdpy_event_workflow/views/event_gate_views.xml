@@ -41,7 +41,7 @@
             </xpath>
             <xpath expr="//notebook" position="inside">
                 <page name="cdpy_event_gates" string="Cổng kiểm soát (G1–G5)" groups="event.group_event_user">
-                    <field name="cdpy_gate_ids" nolabel="1">
+                    <field name="cdpy_visible_gate_ids" nolabel="1">
                         <list editable="bottom" create="0" delete="0">
                             <field name="gate_code" readonly="1"/>
                             <field
@@ -52,7 +52,7 @@
                                 decoration-info="state == 'submitted'"
                                 decoration-success="state == 'approved'"
                                 decoration-danger="state == 'rejected'"/>
-                            <field name="checklist_note" readonly="state == 'approved'"/>
+                            <field name="checklist_note" readonly="state in ('approved', 'rejected')"/>
                             <field name="submitted_by" readonly="1" optional="show"/>
                             <field name="approver_id" readonly="1" optional="show"/>
                             <field name="approved_at" readonly="1" optional="show"/>
@@ -62,14 +62,14 @@
                                 type="object"
                                 string="Trình duyệt"
                                 class="btn-secondary"
-                                invisible="state in ('submitted', 'approved')"
+                                invisible="state in ('submitted', 'approved', 'rejected')"
                                 groups="event.group_event_user"/>
                             <button
                                 name="action_approve"
                                 type="object"
                                 string="Phê duyệt"
                                 class="btn-primary"
-                                invisible="state == 'approved'"
+                                invisible="state in ('approved', 'rejected')"
                                 groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                             <button
                                 name="action_reject"
@@ -77,6 +77,13 @@
                                 string="Từ chối"
                                 class="btn-danger"
                                 invisible="state in ('approved', 'rejected')"
+                                groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                            <button
+                                name="action_reopen"
+                                type="object"
+                                string="Hoàn tác / Mở lại"
+                                class="btn-warning"
+                                invisible="state not in ('approved', 'rejected')"
                                 groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                         </list>
                     </field>
@@ -142,14 +149,14 @@
                         type="object"
                         string="Trình duyệt"
                         class="btn-secondary"
-                        invisible="state in ('submitted', 'approved')"
+                        invisible="state in ('submitted', 'approved', 'rejected')"
                         groups="event.group_event_user"/>
                     <button
                         name="action_approve"
                         type="object"
                         string="Phê duyệt"
                         class="btn-primary"
-                        invisible="state == 'approved'"
+                        invisible="state in ('approved', 'rejected')"
                         groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                     <button
                         name="action_reject"
@@ -157,6 +164,13 @@
                         string="Từ chối"
                         class="btn-danger"
                         invisible="state in ('approved', 'rejected')"
+                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                    <button
+                        name="action_reopen"
+                        type="object"
+                        string="Hoàn tác / Mở lại"
+                        class="btn-warning"
+                        invisible="state not in ('approved', 'rejected')"
                         groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                     <field name="state" widget="statusbar" statusbar_visible="pending,submitted,approved"/>
                 </header>
@@ -173,7 +187,7 @@
                         </group>
                     </group>
                     <group>
-                        <field name="checklist_note" readonly="state == 'approved'" placeholder="Tóm tắt điều kiện đạt / thiếu khi trình duyệt cổng..."/>
+                        <field name="checklist_note" readonly="state in ('approved', 'rejected')" placeholder="Tóm tắt điều kiện đạt / thiếu khi trình duyệt cổng..."/>
                         <field name="note" placeholder="Ghi chú phê duyệt hoặc lý do từ chối..." groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
                     </group>
                 </sheet>
@@ -205,6 +219,7 @@
         <field name="name">Cổng kiểm soát (G1–G5)</field>
         <field name="res_model">cdpy.event.gate</field>
         <field name="view_mode">list,form</field>
+        <field name="domain">[('is_unlocked', '=', True)]</field>
         <field name="view_id" ref="view_cdpy_event_gate_list"/>
         <field name="search_view_id" ref="view_cdpy_event_gate_search"/>
     </record>

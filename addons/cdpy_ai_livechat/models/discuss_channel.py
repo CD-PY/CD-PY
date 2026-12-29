@@ -414,7 +414,15 @@ class DiscussChannel(models.Model):
             )
 
         detected_intent = data.get("detected_intent", "event_qa")
-        needs_handover = bool(data.get("needs_handover")) or detected_intent in ("complaint", "human_request")
+        if detected_intent == "out_of_scope" and data.get("handover_reason") in (
+            None,
+            "out_of_scope",
+            "insufficient_orm_data",
+        ):
+            # Offer CSKH contact or another question without locking the chat session.
+            needs_handover = False
+        else:
+            needs_handover = bool(data.get("needs_handover")) or detected_intent in ("complaint", "human_request")
         handover_reason = None
         has_online_operator = self._cdpy_has_available_operator()
         if needs_handover:

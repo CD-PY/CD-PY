@@ -1,0 +1,404 @@
+.cdpy-btc-chatbox-page {
+    height: 100%;
+    width: 100%;
+    padding: 12px 16px;
+    background: #f1f5f9;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    overflow: auto;
+    box-sizing: border-box;
+}
+
+.cdpy-btc-chatbox-page.cdpy-is-fullscreen {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    padding: 8px;
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.cdpy-btc-chatbox-window {
+    position: relative;
+    display: flex;
+    width: 100%;
+    max-width: 1280px;
+    height: calc(100vh - 82px);
+    min-height: 460px;
+    min-width: 680px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+}
+
+.cdpy-btc-chatbox-page.cdpy-is-fullscreen .cdpy-btc-chatbox-window {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100% !important;
+    border-radius: 8px;
+}
+
+/* Sidebar */
+.cdpy-btc-sidebar {
+    width: 260px;
+    min-width: 220px;
+    border-right: 1px solid #e2e8f0;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+}
+
+.cdpy-btc-sidebar-header {
+    padding: 12px;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.cdpy-btc-session-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.cdpy-btc-session-item {
+    text-align: left;
+    border: 1px solid transparent;
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.cdpy-btc-session-item:hover {
+    background: #eef2ff;
+    border-color: #c7d2fe;
+}
+
+.cdpy-btc-session-item.active {
+    background: #e0e7ff;
+    border-color: #6366f1;
+}
+
+.cdpy-session-title {
+    font-weight: 600;
+    font-size: 13px;
+    color: #0f172a;
+}
+
+.cdpy-session-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+/* Main Pane */
+.cdpy-btc-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    background: #ffffff;
+}
+
+.cdpy-btc-header {
+    padding: 10px 14px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #ffffff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.cdpy-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.cdpy-header-title {
+    font-weight: 700;
+    font-size: 14.5px;
+    color: #0f172a;
+}
+
+.cdpy-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.cdpy-gate-stepper {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 6px;
+}
+
+.cdpy-gate-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+}
+
+.cdpy-gate-pill.is-current {
+    background: #4f46e5;
+    color: #ffffff;
+    border-color: #4f46e5;
+}
+
+/* Chat Feed */
+.cdpy-btc-feed {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 16px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.cdpy-msg-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 85%;
+}
+
+.cdpy-msg-row.is-user {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+}
+
+.cdpy-msg-row.is-assistant {
+    align-self: flex-start;
+}
+
+.cdpy-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.cdpy-bubble {
+    padding: 10px 13px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #1e293b;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.cdpy-msg-row.is-user .cdpy-bubble {
+    background: #4f46e5;
+    border-color: #4f46e5;
+    color: #ffffff;
+}
+
+.cdpy-msg-row.is-user .cdpy-bubble-meta,
+.cdpy-msg-row.is-user .cdpy-msg-time {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.cdpy-msg-row.is-user .badge {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: #ffffff !important;
+    border-color: transparent !important;
+}
+
+.cdpy-bubble-meta {
+    font-size: 11.5px;
+    margin-bottom: 4px;
+    color: #475569;
+}
+
+.cdpy-msg-time {
+    font-size: 10.5px;
+    color: #94a3b8;
+}
+
+.cdpy-bubble-body {
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.cdpy-bubble-loading {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+    font-size: 13px;
+}
+
+/* Inline Preview Dock */
+.cdpy-preview-dock {
+    border-top: 1px solid #cbd5e1;
+    background: #ffffff;
+}
+
+.cdpy-preview-header {
+    padding: 7px 14px;
+    background: #f1f5f9;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    font-size: 13px;
+}
+
+.cdpy-preview-body {
+    padding: 8px 14px;
+    max-height: 165px;
+    overflow-y: auto;
+    border-top: 1px solid #e2e8f0;
+}
+
+.cdpy-g1-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 16px;
+    font-size: 12.5px;
+}
+
+.cdpy-gates-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.cdpy-gate-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 12.5px;
+}
+
+/* Pinned Bottom Composer */
+.cdpy-btc-composer {
+    border-top: 1px solid #e2e8f0;
+    padding: 8px 14px 10px;
+    background: #ffffff;
+}
+
+.cdpy-quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.cdpy-chip-btn {
+    border: 1px solid #c7d2fe;
+    background: #eef2ff;
+    color: #3730a3;
+    font-size: 12px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.cdpy-chip-btn:hover:not(:disabled) {
+    background: #e0e7ff;
+}
+
+.cdpy-composer-row {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.cdpy-composer-input {
+    flex: 1;
+    resize: none;
+    min-height: 36px;
+    max-height: 110px;
+    font-size: 13.5px;
+}
+
+.cdpy-template-popover {
+    position: absolute;
+    bottom: 38px;
+    left: 0;
+    min-width: 185px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.cdpy-tpl-link {
+    padding: 7px 12px;
+    font-size: 12.5px;
+    color: #1e293b;
+    text-decoration: none;
+}
+
+.cdpy-tpl-link:hover {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+/* Resize Handles */
+.cdpy-resize-handle {
+    position: absolute;
+    z-index: 15;
+}
+
+.cdpy-resize-right {
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    cursor: ew-resize;
+}
+
+.cdpy-resize-bottom {
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 6px;
+    cursor: ns-resize;
+}
+
+.cdpy-resize-corner {
+    right: 0;
+    bottom: 0;
+    width: 16px;
+    height: 16px;
+    cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 50%, #94a3b8 50%, #94a3b8 65%, transparent 65%, transparent 78%, #94a3b8 78%);
+}
+
