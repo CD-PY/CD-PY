@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="sales_assignment_list" model="ir.ui.view">
+        <field name="name">cdpy.crm.sales.assignment.list</field>
+        <field name="model">cdpy.crm.sales.assignment</field>
+        <field name="arch" type="xml">
+            <list string="Phân công theo sự kiện" decoration-muted="not active">
+                <field name="event_id"/>
+                <field name="user_id" widget="many2one_avatar_user"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+    <record id="sales_assignment_form" model="ir.ui.view">
+        <field name="name">cdpy.crm.sales.assignment.form</field>
+        <field name="model">cdpy.crm.sales.assignment</field>
+        <field name="arch" type="xml">
+            <form string="Phân công theo sự kiện">
+                <sheet>
+                    <group>
+                        <field name="company_id" options="{'no_create': True}" groups="base.group_multi_company"/>
+                        <field name="company_id" invisible="1" groups="!base.group_multi_company"/>
+                        <field name="event_id" options="{'no_create': True}" domain="[('company_id', '=', company_id)]"/>
+                        <field name="user_id" widget="many2one_avatar_user" options="{'no_create': True}"/>
+                        <field name="active"/>
+                    </group>
+                    <p class="text-muted">Sau khi khách xác thực OTP, Sales nhận Lead mới và lịch liên hệ vào ngày hôm sau. Nếu khách để lại số điện thoại, Odoo tạo lịch gọi. Nếu chỉ có email, Odoo tạo việc cần làm.</p>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="sales_assignment_search" model="ir.ui.view">
+        <field name="name">cdpy.crm.sales.assignment.search</field>
+        <field name="model">cdpy.crm.sales.assignment</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="event_id"/>
+                <field name="user_id"/>
+                <filter name="inactive" string="Đã lưu trữ" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_sales_assignment" model="ir.actions.act_window">
+        <field name="name">Phân công theo sự kiện</field>
+        <field name="res_model">cdpy.crm.sales.assignment</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Chọn Sales phụ trách sự kiện</p>
+            <p>Lead mới từ Live Chat sẽ được giao kèm lịch liên hệ vào ngày hôm sau.</p>
+        </field>
+    </record>
+    <menuitem id="menu_sales_assignment" name="Phân công theo sự kiện" parent="crm.crm_menu_root"
+              action="action_sales_assignment" sequence="42" groups="sales_team.group_sale_manager"/>
+</odoo>
