@@ -258,6 +258,34 @@ export class CdpyBtcUnifiedChatbox extends Component {
         }
     }
 
+    async onTogglePublishEvent() {
+        const sess = this.state.activeSession;
+        if (!sess || !sess.event || this.state.sending) {
+            return;
+        }
+        const nextPublish = !sess.event.is_published;
+        this.state.sending = true;
+        try {
+            const detail = await this.orm.call(
+                "cdpy.btc.chat.session",
+                "api_toggle_publish_event",
+                [[sess.id], nextPublish]
+            );
+            this.state.activeSession = detail;
+            this.notification.add(
+                nextPublish
+                    ? "Đã công bố sự kiện lên trang /event!"
+                    : "Đã gỡ công khai sự kiện khỏi trang /event.",
+                { type: "success" }
+            );
+        } catch (err) {
+            this.notification.add(this._extractErrorMessage(err), { type: "danger" });
+        } finally {
+            this.state.sending = false;
+            setTimeout(() => this.scrollToBottom(), 60);
+        }
+    }
+
     async onOpenEventForm() {
         const evt = this.state.activeSession && this.state.activeSession.event;
         if (!evt) {

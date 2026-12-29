@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta
 from uuid import uuid4
 
+import pytz
 from markupsafe import Markup, escape
 
 from odoo import _, api, fields, models
@@ -501,6 +502,44 @@ class CdpyBtcChatSession(models.Model):
             summary_items.append(f"{item['name']} ({price_str}, {item['seats_max']} vé — {action_label})")
         return summary_items, warnings
 
+    def _get_copilot_tz_name(self):
+        return self.env.user.tz or self.env.context.get("tz") or "Asia/Ho_Chi_Minh"
+
+    def _local_dt_to_utc(self, dt_val):
+        """Convert naive local datetime (user TZ, default Asia/Ho_Chi_Minh) to naive UTC for Odoo Datetime."""
+        if not dt_val or not isinstance(dt_val, datetime):
+            return dt_val
+        if dt_val.tzinfo is not None:
+            return dt_val.astimezone(pytz.UTC).replace(tzinfo=None)
+        tz_name = self._get_copilot_tz_name()
+        try:
+            tz = pytz.timezone(tz_name)
+        except Exception:
+            tz = pytz.timezone("Asia/Ho_Chi_Minh")
+        return tz.localize(dt_val).astimezone(pytz.UTC).replace(tzinfo=None)
+
+    def _format_local_dt(self, utc_dt):
+        if not utc_dt:
+            return ""
+        tz_name = self._get_copilot_tz_name()
+        local_dt = fields.Datetime.context_timestamp(self.with_context(tz=tz_name), utc_dt)
+        return local_dt.strftime("%d/%m/%Y %H:%M")
+
+    def _find_duplicate_active_event(self, event_name, date_begin):
+        """Block creating duplicate active event with same name & start time (ODOO-47)."""
+        clean_name = (event_name or "").strip()
+        if not clean_name or not date_begin:
+            return self.env["event.event"]
+        cancel_ids = self.env["event.event"]._get_cancel_stage_ids()
+        domain = [
+            ("name", "=ilike", clean_name),
+            ("date_begin", ">=", date_begin - timedelta(minutes=1)),
+            ("date_begin", "<=", date_begin + timedelta(minutes=1)),
+        ]
+        if cancel_ids:
+            domain.append(("stage_id", "not in", list(cancel_ids)))
+        return self.env["event.event"].search(domain, limit=1)
+
     def _parse_datetime(self, text):
         m = _DATE_RE.search(text or "")
         if not m:
@@ -508,20 +547,23 @@ class CdpyBtcChatSession(models.Model):
         day = int(m.group(1))
         month = int(m.group(2))
         year_raw = m.group(3)
-        now = fields.Datetime.now()
+        now_local = fields.Datetime.context_timestamp(
+            self.with_context(tz=self._get_copilot_tz_name()), fields.Datetime.now()
+        ).replace(tzinfo=None)
         if year_raw:
             year = int(year_raw)
             if year < 100:
                 year += 2000
         else:
-            year = now.year
+            year = now_local.year
         hour = int(m.group(4)) if m.group(4) else 9
         minute = int(m.group(5)) if m.group(5) else 0
         try:
-            begin_dt = datetime(year, month, day, min(hour, 23), min(minute, 59))
-            if not year_raw and begin_dt < now - timedelta(days=1):
-                begin_dt = datetime(year + 1, month, day, min(hour, 23), min(minute, 59))
-            return begin_dt, begin_dt + timedelta(hours=3)
+            begin_local = datetime(year, month, day, min(hour, 23), min(minute, 59))
+            if not year_raw and begin_local < now_local - timedelta(days=1):
+                begin_local = datetime(year + 1, month, day, min(hour, 23), min(minute, 59))
+            begin_utc = self._local_dt_to_utc(begin_local)
+            return begin_utc, begin_utc + timedelta(hours=3)
         except ValueError:
             return None, None
 
@@ -544,10 +586,30 @@ class CdpyBtcChatSession(models.Model):
     def _resolve_venue_partner(self, venue_name):
         if not venue_name:
             return None
+        clean_venue = " ".join(str(venue_name).split()).strip()
+        is_online = bool(_ONLINE_RE.search(clean_venue))
+        street_val = False
+        city_val = False
+        if not is_online:
+            parts = [p.strip() for p in clean_venue.split(",") if p.strip()]
+            street_val = clean_venue
+            if len(parts) >= 2:
+                city_val = parts[-1][:120]
+
         Partner = self.env["res.partner"]
-        partner = Partner.search([("name", "=ilike", venue_name)], limit=1)
+        partner = Partner.search([("name", "=ilike", clean_venue)], limit=1)
         if not partner and Partner.has_access("create"):
-            partner = Partner.create({"name": venue_name})
+            create_vals = {"name": clean_venue}
+            if street_val:
+                create_vals["street"] = street_val
+            if city_val:
+                create_vals["city"] = city_val
+            partner = Partner.create(create_vals)
+        elif partner and street_val and not partner.street and Partner.has_access("write"):
+            write_vals = {"street": street_val}
+            if city_val and not partner.city:
+                write_vals["city"] = city_val
+            partner.write(write_vals)
         return partner
 
     def _extract_event_name(self, text):
@@ -783,17 +845,30 @@ class CdpyBtcChatSession(models.Model):
                 lines.append("- Vui lòng nhắn bổ sung các mục còn thiếu (có thể nhắn gộp trong 1 câu). AI chỉ tạo sự kiện nháp & trình duyệt G1 khi đủ 5/5 mục.")
                 return "\n".join(lines), "none", "G1"
 
-            # All 5/5 G1 fields collected -> create draft event.event + auto-submit G1 ONLY!
-            dup = self.env["event.event"].search([("name", "=ilike", self.proposed_event_name)], limit=1)
+            # All 5/5 G1 fields collected -> block exact active duplicate before creating (ODOO-47)
+            dup = self._find_duplicate_active_event(self.proposed_event_name, self.proposed_date_begin)
+            if dup:
+                raise UserError(
+                    _(
+                        "Sự kiện trùng lặp: Hệ thống đã có sự kiện '%s' (ID #%s) cùng tên và thời gian bắt đầu (%s). "
+                        "Vui lòng đổi tên hoặc thời gian khác trước khi tạo sự kiện mới.",
+                        dup.name,
+                        dup.id,
+                        self._format_local_dt(dup.date_begin),
+                    )
+                )
             event_vals = {
                 "name": self.proposed_event_name,
                 "date_begin": self.proposed_date_begin,
                 "date_end": self.proposed_date_end,
+                "date_tz": self._get_copilot_tz_name(),
                 "seats_limited": True,
                 "seats_max": self.proposed_seats_max,
                 "description": self.proposed_description,
                 "is_published": False,
             }
+            if "is_multi_slots" in self.env["event.event"]._fields:
+                event_vals["is_multi_slots"] = False
             if self.proposed_venue_id:
                 event_vals["address_id"] = self.proposed_venue_id.id
             event = self.env["event.event"].create(event_vals)
@@ -1036,7 +1111,7 @@ class CdpyBtcChatSession(models.Model):
                     session.proposed_action = "none"
                     reply = (
                         f"[Tín hiệu Cổng kiểm soát] Admin đã PHÊ DUYỆT cổng G3 cho '{event.name}'!\n"
-                        "- Sự kiện đã đủ điều kiện công bố mở bán trên /event.\n"
+                        "- Sự kiện đã đủ điều kiện công bố mở bán trên /event (BR-04: bấm nút 'Công bố lên /event' ở thanh tiêu đề khi sẵn sàng mở bán công khai).\n"
                         "- Bước tiếp theo (Cổng G4): nhắn 'Tạo nhắc lịch' để AI tự tạo 2 lịch tổng duyệt & khai mạc vào Odoo Calendar và trình duyệt G4."
                     )
                     session._log_message("assistant", reply, gate_code="G4", suggested_action="none")
@@ -1286,12 +1361,13 @@ class CdpyBtcChatSession(models.Model):
                 parser_mode = "ai_fallback"
 
         # Populate proposed_* fields ONLY — NEVER create event.event or submit/approve gates (BR-04)
+        # Convert naive local timestamps from file (user TZ, default Asia/Ho_Chi_Minh) to UTC (ODOO-47)
         if extracted.get("event_name"):
             self.proposed_event_name = extracted["event_name"]
         if extracted.get("date_begin"):
-            self.proposed_date_begin = extracted["date_begin"]
+            self.proposed_date_begin = self._local_dt_to_utc(extracted["date_begin"])
         if extracted.get("date_end"):
-            self.proposed_date_end = extracted["date_end"]
+            self.proposed_date_end = self._local_dt_to_utc(extracted["date_end"])
         if extracted.get("venue_name"):
             self.proposed_venue_name = extracted["venue_name"]
             partner = self._resolve_venue_partner(extracted["venue_name"])
@@ -1334,7 +1410,7 @@ class CdpyBtcChatSession(models.Model):
             reply_lines = [
                 f"[Import đề xuất G1 từ file '{filename}' — {mode_label}]",
                 f"- Đã điền đủ 5/5 mục G1 vào khung Đề xuất: '{self.proposed_event_name}', "
-                f"ngày {self.proposed_date_begin.strftime('%d/%m/%Y %H:%M')}, "
+                f"ngày {self._format_local_dt(self.proposed_date_begin)}, "
                 f"địa điểm '{self.proposed_venue_name}', sức chứa {self.proposed_seats_max} người, "
                 f"hạng vé đọc được: {ticket_count}.",
                 "- Lưu ý BR-04: Hệ thống CHƯA tự tạo sự kiện và CHƯA tự duyệt cổng G1. "
@@ -1361,7 +1437,17 @@ class CdpyBtcChatSession(models.Model):
                 )
             )
 
-        dup = self.env["event.event"].search([("name", "=ilike", self.proposed_event_name)], limit=1)
+        dup = self._find_duplicate_active_event(self.proposed_event_name, self.proposed_date_begin)
+        if dup:
+            raise UserError(
+                _(
+                    "Sự kiện trùng lặp: Hệ thống đã có sự kiện '%s' (ID #%s) cùng tên và thời gian bắt đầu (%s). "
+                    "Vui lòng đổi tên hoặc thời gian khác trước khi tạo sự kiện mới.",
+                    dup.name,
+                    dup.id,
+                    self._format_local_dt(dup.date_begin),
+                )
+            )
         if not self.proposed_venue_id and (self.proposed_venue_name or "").strip():
             partner = self._resolve_venue_partner(self.proposed_venue_name.strip())
             if partner:
@@ -1371,11 +1457,14 @@ class CdpyBtcChatSession(models.Model):
             "name": self.proposed_event_name,
             "date_begin": self.proposed_date_begin,
             "date_end": self.proposed_date_end,
+            "date_tz": self._get_copilot_tz_name(),
             "seats_limited": True,
             "seats_max": self.proposed_seats_max,
             "description": self.proposed_description,
             "is_published": False,
         }
+        if "is_multi_slots" in self.env["event.event"]._fields:
+            event_vals["is_multi_slots"] = False
         if self.proposed_venue_id:
             event_vals["address_id"] = self.proposed_venue_id.id
 
@@ -1617,8 +1706,8 @@ class CdpyBtcChatSession(models.Model):
             "is_gate_approver": is_approver,
             "g1_draft": {
                 "event_name": self.proposed_event_name or "",
-                "date_begin": fields.Datetime.to_string(self.proposed_date_begin) if self.proposed_date_begin else "",
-                "date_end": fields.Datetime.to_string(self.proposed_date_end) if self.proposed_date_end else "",
+                "date_begin": self._format_local_dt(self.proposed_date_begin) if self.proposed_date_begin else "",
+                "date_end": self._format_local_dt(self.proposed_date_end) if self.proposed_date_end else "",
                 "venue_name": self.proposed_venue_name or "",
                 "seats_max": self.proposed_seats_max or 0,
                 "description": self.proposed_description or "",
@@ -1634,6 +1723,9 @@ class CdpyBtcChatSession(models.Model):
             "messages": msg_list,
             "quick_prompts": self._build_quick_prompts(),
             "can_cancel_approve": bool(event and self.state == "cancelled" and is_approver),
+            "can_publish_event": bool(
+                event and is_approver and self._is_gate_approved(event, "G3")
+            ),
         }
 
     def api_send_message(self, text):
@@ -1701,4 +1793,21 @@ class CdpyBtcChatSession(models.Model):
         if note and action_name in ("approve", "reject", "reopen"):
             gate.write({"note": str(note).strip()})
         getattr(gate, method_name)()
+        return self.api_get_session_state()
+
+    def api_toggle_publish_event(self, publish=True):
+        """Explicit 1-click Publish / Unpublish on /event from Unified Chatbox (BR-04 / RBAC-05)."""
+        self.ensure_one()
+        self._check_btc_access()
+        if not self.event_id:
+            raise UserError(_("Phiên chưa gắn với sự kiện nào."))
+        target_state = bool(publish)
+        # event.event.write() enforces group_cdpy_gate_approver and G3 approved (RBAC-05)
+        self.event_id.write({"is_published": target_state})
+        action_txt = "CÔNG BỐ lên trang công khai /event" if target_state else "GỠ CÔNG KHAI khỏi trang /event"
+        reply = (
+            f"[Trạng thái Website /event] {self.env.user.name} đã {action_txt} "
+            f"cho sự kiện '{self.event_id.name}'."
+        )
+        self._log_message("assistant", reply, gate_code=self.current_gate, suggested_action="none")
         return self.api_get_session_state()
