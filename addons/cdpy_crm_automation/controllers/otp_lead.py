@@ -245,6 +245,8 @@ class CdpyOtpLeadController(http.Controller):
             need_text=need_text or "Khách hàng đăng ký mua vé / nhận tư vấn qua chatbox /event",
             partner=partner,
         )
+        if created:
+            lead._cdpy_assign_verified_lead()
         return {
             "ok": True,
             "email_verified": True,

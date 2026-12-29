@@ -1,5 +1,10 @@
 # Known issue — cdpy_crm_automation (ODOO-42)
 
+## ODOO-46 — Chuẩn bị dữ liệu kiểm thử OTP khi cài Event Workflow
+
+- Khi kiểm thử cùng `cdpy_event_workflow`, duyệt thẳng G1 → G2 trên sự kiện nháp gây `CDPY_GATE_NOT_APPROVED` trước khi chạy OTP. Dùng `publish_otp_event` trong `tests/test_otp_and_lead.py` để qua G1, chuyển sang Booked rồi duyệt G2 và G3.
+- Nếu chuyển DB QA từ nhánh CRM sang `develop` có thêm `cdpy_chat_icon_theme`, cần nâng cấp cả `cdpy_ai_livechat` cùng CRM. Chỉ nâng cấp CRM sẽ để thiếu cột trên bảng kênh Live Chat.
+
 ## Odoo 19 `im_livechat.discuss_channel_view_form` (`js_class="livechat_session_form"`) ignores standard XML `<header>`/`<sheet>` rendering
 
 - **Observed:** 23 Dec 2026 during live E2E browser verification on Odoo 19 (`odoo19`). Standard XML inheritance on `im_livechat.discuss_channel_view_form` injects fields into `record.data`, but `LivechatSessionFormRenderer` replaces standard `<header>`/`<sheet>` DOM with its OWL template `im_livechat.LivechatDiscuss`.
