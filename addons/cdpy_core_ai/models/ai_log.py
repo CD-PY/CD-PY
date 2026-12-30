@@ -5,6 +5,7 @@ from odoo.exceptions import UserError
 class CDAILog(models.Model):
     _name = "cdpy.ai.log"
     _description = "CD-PY AI call audit"
+    _rec_name = "correlation_id"
     _order = "id desc"
 
     correlation_id = fields.Char(required=True, index=True, size=64, readonly=True)

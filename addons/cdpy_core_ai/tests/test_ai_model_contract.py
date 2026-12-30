@@ -95,6 +95,13 @@ class TestAIModelContract(TransactionCase):
         })
         self.assertEqual(self.client.generate_structured(outgoing)["status"], "invalid_output")
 
+    def test_log_display_name_uses_correlation_id(self):
+        logs = self.env["cdpy.ai.log"].sudo().create([
+            {"correlation_id": str(uuid4()), "feature_module": "core", "status": status}
+            for status in ("success", "api_error")
+        ])
+        self.assertEqual(logs.mapped("display_name"), logs.mapped("correlation_id"))
+
     def test_method_cannot_be_called_over_odoo_rpc(self):
         with self.assertRaises(AccessError):
             get_public_method(self.client, "generate_structured")
