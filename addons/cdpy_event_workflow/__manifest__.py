@@ -11,6 +11,7 @@
         "security/ir.model.access.csv",
         "data/event_stage_data.xml",
         "views/event_gate_views.xml",
+        "views/event_ticket_refund_views.xml",
         "views/event_btc_assistant_views.xml",
         "views/btc_copilot_views.xml",
     ],
