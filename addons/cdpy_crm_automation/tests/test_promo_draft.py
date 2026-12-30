@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.exceptions import AccessError, UserError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import TransactionCase, tagged
 
 
@@ -50,7 +50,7 @@ class TestCdpyPromoDraft(TransactionCase):
         })
         data = {
             "subject": "Workshop promotion",
-            "body_text": "This is a synthetic promotion draft for human review.",
+            "body_text": f"Use code {code.strip()} for this synthetic workshop.",
             "auto_send_allowed": False,
         }
         data.update(output)
@@ -83,6 +83,69 @@ class TestCdpyPromoDraft(TransactionCase):
             self.assertEqual(draft.recipient_email, self.lead.email_from)
             self.assertEqual(self._mail_count(), before)
             send.assert_not_called()
+
+    def test_campaign_code_locked_even_on_batch_write(self):
+        draft = self._generate().with_user(self.sales)
+        draft.write({"promo_code": " save20 ", "subject": "New subject"})
+        self.assertEqual(draft.promo_code, "SAVE20")
+        self.assertEqual(draft.subject, "New subject")
+        with self.assertRaises(ValidationError):
+            draft.write({"promo_code": "SAVE30"})
+        other = self._generate("SAVE30").with_user(self.sales)
+        with self.assertRaises(ValidationError):
+            (draft | other).write({"promo_code": "SAVE20"})
+        self.assertEqual(other.promo_code, "SAVE30")
+
+    def test_empty_html_rejected_on_create_and_edit(self):
+        draft = self._generate().with_user(self.sales)
+        original = draft.body_html
+        for body in ("<p><br></p>", "<div><i></i> &nbsp; </div>", "<p>&#8203;\ufeff\u2060</p>",
+                     '<img alt="SAVE20" src="/image.png">', '<span style="display: none">SAVE20</span>'):
+            with self.subTest(body=body):
+                with self.assertRaises(ValidationError):
+                    draft.create({
+                        "event_id": self.event.id, "lead_id": self.lead.id,
+                        "promo_code": "SAVE20", "subject": "Workshop", "body_html": body,
+                    })
+                with self.assertRaises(ValidationError):
+                    draft.write({"body_html": body})
+                self.assertEqual(draft.body_html, original)
+
+    def test_approval_requires_standalone_code_in_visible_body(self):
+        draft = self._generate(subject="Offer SAVE20").with_user(self.sales)
+        before = self._mail_count()
+        for body in ("SAVE30", "SAVE200", "XSAVE20", "SAVE20-X", "X_SAVE20",
+                     '<a href="https://example.invalid/SAVE20">Details</a>',
+                     "Offer <!-- SAVE20 -->", "Use <span style='display:none'>SAVE20</span>"):
+            with self.subTest(body=body):
+                draft.write({"body_html": body})
+                with self.assertRaises(ValidationError):
+                    draft.action_approve_and_send()
+                self.assertEqual(draft.state, "draft")
+                self.assertFalse(draft.approved_by or draft.mail_id)
+                self.assertFalse(draft.send_lead_key or draft.send_recipient_key)
+        self.assertEqual(self._mail_count(), before)
+        draft.write({"body_html": "<p>Code:&nbsp;<strong>saVe</strong>&#50;0.</p>"})
+        draft.action_approve_and_send()
+        self.assertEqual(self._mail_count(), before + 1)
+        self.assertIn("<strong>saVe</strong>", draft.mail_id.sudo().body_html)
+
+    def test_legacy_approved_content_rechecked_before_reserving_mail(self):
+        draft = self._generate("SAVE-20_X").with_user(self.sales)
+        draft.action_approve()
+        before = self._mail_count()
+        # Simulate rows approved before content checks existed.
+        for body in ("<p><br></p>", "<p>Offer SAVE30</p>"):
+            draft.flush_recordset()
+            self.env.cr.execute(
+                "UPDATE cdpy_crm_promo_draft SET body_html = %s WHERE id = %s", [body, draft.id],
+            )
+            draft.invalidate_recordset(["body_html"])
+            with self.assertRaises(ValidationError):
+                draft.action_send()
+            self.assertEqual(draft.state, "approved")
+            self.assertFalse(draft.mail_id or draft.send_lead_key or draft.send_recipient_key)
+        self.assertEqual(self._mail_count(), before)
 
     def test_tc_crm_05_event_user_and_direct_write_denied(self):
         draft = self._generate()
@@ -175,7 +238,7 @@ class TestCdpyPromoDraft(TransactionCase):
         duplicate = self.Draft.with_user(self.sales).create({
             "event_id": self.event.id, "lead_id": second_lead.id,
             "promo_code": "save20", "subject": "Synthetic duplicate draft",
-            "body_html": "<p>Review only, no real email.</p>",
+            "body_html": "<p>Review SAVE20 only, no real email.</p>",
         })
         first.with_context(default_email_cc="unexpected@example.invalid").action_approve_and_send()
         mail = first.mail_id.sudo()

@@ -118,3 +118,24 @@ Thực hiện mục 5, ghi lại output thực tế (không claim Pass trước 
 - Docker Odoo 19 và PostgreSQL 16, cài mới và nâng cấp đều đạt 51/51 test CRM. Sau khi chuyển hướng dẫn lên trên ô Lead để dropdown không che chữ, đã chạy lại nâng cấp 51/51 và Chrome tiếng Việt.
 - Chrome với quản lý Sales xác nhận đủ tám nhãn, trạng thái Nháp, lọc sự kiện trống và Lead thiếu email hoặc chưa đủ điều kiện, chọn được Lead hợp lệ. Thiếu khóa AI hiện thông báo tiếng Việt, giữ nguyên 1 bản nháp và 0 email khuyến mãi.
 - Kiểm tra phân quyền Sales bằng test Odoo. Mô phỏng hàng đợi và lỗi mail qua ORM, bản nháp vẫn ở trạng thái đã duyệt. Đã chụp cả Sales thường và quản lý trên Chrome với hai email QA mô phỏng, sau đó hủy cả hai trong hàng đợi. Không gửi email thật.
+
+### ODOO-35 — Kiểm tra mã và nội dung email (đã duyệt và kiểm thử local)
+
+Đã tái hiện trên DB Sprint 2 bằng ORM, sau đó rollback. Nhánh CRM `1de6353` vẫn cho đổi SAVE20 thành SAVE30 dù thư ghi SAVE20. Khóa chống trùng dùng SAVE30. Nội dung `<p><br></p>` vẫn qua duyệt.
+
+**Phạm vi đã thực hiện trong cdpy_crm_automation**
+
+1. Trong `models/promo_draft.py`, khóa mã sau khi tạo, cho phép ghi lại cùng mã đã chuẩn hóa. Đặt trường chỉ đọc trong `views/promo_draft_views.xml`. Nếu muốn đổi mã, tạo bản nháp mới. Giữ quyền sửa tiêu đề và nội dung trước duyệt.
+2. Khi duyệt và trước khi xếp hàng, yêu cầu phần chữ hiển thị trong thân thư có đúng mã dưới dạng từ độc lập, không phân biệt hoa thường. SAVE200 không thay thế SAVE20. Kiểm tra cả bản nháp cũ. Nếu thiếu mã, hướng dẫn Sales bổ sung trước khi duyệt. Thư đã duyệt sai cần hủy và tạo lại. Sales vẫn kiểm tra thủ công các ưu đãi khác.
+3. Khi tạo, sửa nội dung, duyệt và xếp hàng, loại thẻ HTML, giải mã thực thể và bỏ khoảng trắng, ký tự vô hình để kiểm tra có chữ hiển thị. Từ chối nội dung trống với thông báo tiếng Việt. Không thay đổi HTML gốc, schema, ACL, dữ liệu cũ hay hàng đợi hiện hữu.
+
+**Hồi quy sau duyệt**
+
+- [x] Bổ sung 4 test ORM trong `tests/test_promo_draft.py` và cập nhật dữ liệu giả của các ca gửi thành công, kể cả `tests/test_integration_br_traps.py`. Bao gồm sửa mã theo lô, mã thiếu, sai, trùng tiền tố, mã hợp lệ có định dạng HTML.
+- [x] Kiểm tra thẻ rỗng, br, nbsp, ký tự vô hình, nội dung hợp lệ, bản nháp cũ và luồng duyệt kiêm gửi. Khi bị chặn không tạo mail hay giữ khóa gửi.
+- [x] Chạy TC-CRM-04..06, phân quyền, chống gửi trùng, fallback AI và lỗi hàng đợi. Compile Python, kiểm tra XML và manifest, test Odoo 19 cài mới và nâng cấp DB QA, kiểm tra Chrome. Không gửi thư thật.
+
+**Kết quả ngày 30/12/2026**
+
+- Odoo 19 và PostgreSQL 16, cài mới và nâng cấp đều đạt 55/55 test CRM, gồm 10 test bản nháp. Google Gemini và SMTP được giả lập.
+- Chrome trên DB nâng cấp xác nhận ô mã chỉ đọc. Hai bản nháp cũ sai mã hoặc rỗng bị chặn khi duyệt. Hai bản đã duyệt từ trước với cùng lỗi bị chặn khi xác nhận gửi. Bản có mã đúng được duyệt. Kiểm tra DB sau 5 ca cho thấy 0 thư khuyến mãi và không có khóa gửi nào được giữ.

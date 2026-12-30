@@ -634,7 +634,7 @@ class TestCdpyIntegrationAndBusinessRules(TransactionCase):
             "fallback_required": False,
             "structured_data": {
                 "subject": "Ưu đãi QA36SAVE20 cho sự kiện",
-                "body_text": "Bản nháp khuyến mãi chờ nhân viên Sales duyệt trước khi gửi.",
+                "body_text": "Bản nháp khuyến mãi QA36SAVE20 chờ nhân viên Sales duyệt trước khi gửi.",
                 "auto_send_allowed": False,
             },
         }
