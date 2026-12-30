@@ -118,6 +118,13 @@
             resendTimer: null,
         };
 
+        function hasActiveBubble() {
+            if (state.activeBubble && !state.activeBubble.isConnected) {
+                state.activeBubble = null;
+            }
+            return !!state.activeBubble;
+        }
+
         function scrollToBottom() {
             messagesEl.scrollTop = messagesEl.scrollHeight;
         }
@@ -376,7 +383,7 @@
                 );
                 return;
             }
-            if (state.activeBubble) {
+            if (hasActiveBubble()) {
                 scrollToBottom();
                 return;
             }
@@ -582,7 +589,7 @@
         }
 
         async function showTicketSelectionBubble() {
-            if (state.activeBubble) {
+            if (hasActiveBubble()) {
                 scrollToBottom();
                 return;
             }
@@ -921,7 +928,7 @@
                 showTicketSelectionBubble();
                 return;
             }
-            if (state.activeBubble) {
+            if (hasActiveBubble()) {
                 scrollToBottom();
                 return;
             }
@@ -1150,7 +1157,7 @@
         chatForm.addEventListener(
             "submit",
             function () {
-                if (state.activeBubble) return;
+                if (hasActiveBubble()) return;
                 const val = (chatInput.value || "").trim();
                 if (hasBuyIntent(val)) {
                     window.setTimeout(function () {
@@ -1166,7 +1173,7 @@
         );
 
         buyBtn.addEventListener("click", function () {
-            if (!state.activeBubble) {
+            if (!hasActiveBubble()) {
                 appendTextBubble("user", "Bạn", "Mua vé / Nhận tư vấn qua email");
             }
             showContactFormBubble();
