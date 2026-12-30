@@ -137,13 +137,14 @@ class TestCdpyPromoDraft(TransactionCase):
         })
         before = self.Draft.search_count([])
         for result in (
+            {"status": "api_error", "error_code": "CDPY_AI_AUTH_ERROR", "fallback_required": True},
             {"status": "timeout", "fallback_required": True},
             {"status": "success", "fallback_required": False, "structured_data": {
                 "subject": "Bad subject", "body_text": "Do not auto send promotion email", "auto_send_allowed": True,
             }},
         ):
             with patch.object(type(self.env["cdpy.ai.client"]), "generate_structured", return_value=result):
-                with self.assertRaises(UserError):
+                with self.assertRaisesRegex(UserError, "Chưa có email nào được gửi"):
                     wizard.action_generate_promo_drafts()
         self.assertEqual(self.Draft.search_count([]), before)
         self.assertEqual(self._mail_count(), 0)

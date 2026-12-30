@@ -6,9 +6,13 @@
         <field name="arch" type="xml">
             <form string="Tạo bản nháp khuyến mãi">
                 <group>
-                    <field name="event_id" options="{'no_create': True}"/>
-                    <field name="lead_id" domain="[('cdpy_event_id', '=', event_id), ('cdpy_ai_qualified', '=', True), ('email_from', '!=', False)]" options="{'no_create': True}"/>
-                    <field name="promo_code"/>
+                    <field name="event_id" string="Sự kiện" options="{'no_create': True}"/>
+                    <div colspan="2" class="text-muted mb-2">
+                        Chỉ hiển thị Lead đủ điều kiện AI, có email và thuộc sự kiện đã chọn.
+                        Nếu danh sách trống, hãy kiểm tra sự kiện và kết quả xác thực OTP của khách.
+                    </div>
+                    <field name="lead_id" string="Khách hàng tiềm năng" domain="[('cdpy_event_id', '=', event_id), ('cdpy_ai_qualified', '=', True), ('email_from', '!=', False)]" options="{'no_create': True}"/>
+                    <field name="promo_code" string="Mã khuyến mãi"/>
                 </group>
                 <footer>
                     <button name="action_generate_promo_drafts" type="object" string="AI soạn nháp" class="btn-primary"/>

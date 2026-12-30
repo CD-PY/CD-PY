@@ -1,0 +1,29 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# * cdpy_crm_automation
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: vi\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#. module: cdpy_crm_automation
+#: model:ir.model.fields.selection,name:cdpy_crm_automation.selection__cdpy_crm_promo_draft__state__draft
+msgid "Draft"
+msgstr "Nháp"
+
+#. module: cdpy_crm_automation
+#: model:ir.model.fields.selection,name:cdpy_crm_automation.selection__cdpy_crm_promo_draft__state__approved
+msgid "Approved"
+msgstr "Đã duyệt"
+
+#. module: cdpy_crm_automation
+#: model:ir.model.fields.selection,name:cdpy_crm_automation.selection__cdpy_crm_promo_draft__state__sent
+msgid "Sent"
+msgstr "Đã gửi"
+
+#. module: cdpy_crm_automation
+#: model:ir.model.fields.selection,name:cdpy_crm_automation.selection__cdpy_crm_promo_draft__state__cancelled
+msgid "Cancelled"
+msgstr "Đã hủy"

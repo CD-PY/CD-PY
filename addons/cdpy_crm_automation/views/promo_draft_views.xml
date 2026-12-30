@@ -5,14 +5,14 @@
         <field name="model">cdpy.crm.promo.draft</field>
         <field name="arch" type="xml">
             <list create="0">
-                <field name="subject"/>
-                <field name="event_id"/>
-                <field name="lead_id"/>
-                <field name="promo_code"/>
-                <field name="state" widget="badge" decoration-success="state == 'sent'" decoration-info="state == 'approved'"/>
-                <field name="mail_state" optional="show"/>
-                <field name="approved_by"/>
-                <field name="sent_at"/>
+                <field name="subject" string="Tiêu đề"/>
+                <field name="event_id" string="Sự kiện"/>
+                <field name="lead_id" string="Khách hàng tiềm năng"/>
+                <field name="promo_code" string="Mã khuyến mãi"/>
+                <field name="state" string="Trạng thái bản nháp" widget="badge" decoration-success="state == 'sent'" decoration-info="state == 'approved'"/>
+                <field name="mail_state" string="Trạng thái email" optional="show"/>
+                <field name="approved_by" string="Người duyệt"/>
+                <field name="sent_at" string="Thời điểm gửi"/>
             </list>
         </field>
     </record>
