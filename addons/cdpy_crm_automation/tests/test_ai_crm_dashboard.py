@@ -1,9 +1,12 @@
 """ODOO-45: CRM analytics keep livechat, event and lead record boundaries."""
 from datetime import timedelta
+from unittest.mock import patch
 
 from odoo import Command, fields
 from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import TransactionCase, tagged
+
+from ..models import ai_crm_dashboard
 
 
 @tagged("post_install", "-at_install")
@@ -111,3 +114,45 @@ class TestAiCrmDashboard(TransactionCase):
         with self.assertRaises(AccessError):
             self.report.get_metrics(event_id=self.empty.id)
         self.assertNotIn(self.empty.id, [ev["id"] for ev in self.report.get_metrics()["events"]])
+
+    def test_manager_needs_livechat_even_as_member(self):
+        manager = self.env["res.users"].with_context(no_reset_password=True).create({
+            "name": "Restricted manager", "login": "restricted45@example.invalid",
+            "group_ids": [Command.set([self.env.ref(xmlid).id for xmlid in (
+                "base.group_user", "sales_team.group_sale_manager", "event.group_event_user",
+            )])],
+        })
+        self._session(self.event_a, livechat_operator_id=manager.partner_id.id,
+                      channel_member_ids=[Command.create({"partner_id": manager.partner_id.id}),
+                                          Command.create({"guest_id": self.guest.id})])
+        self._session(self.event_a)
+        self.assertFalse(manager.has_group("im_livechat.im_livechat_group_user"))
+        with self.assertRaisesRegex(AccessError, "Live Chat"):
+            self.report.with_user(manager).get_metrics(event_id=self.event_a.id)
+        self.assertEqual(self.report.get_metrics(event_id=self.event_a.id)["total"]["sessions"], 2)
+
+    def test_inclusive_period_limit(self):
+        data = self.report.get_metrics("2024-01-01", "2024-12-30")
+        self.assertEqual(data["date_to"], "2024-12-30")
+        with self.assertRaisesRegex(ValidationError, "365"):
+            self.report.get_metrics("2024-01-01", "2024-12-31")
+        self.assertEqual(self.report.get_metrics(date_to="2026-06-30")["date_from"], "2026-06-01")
+
+    def test_multiple_batches_keep_archived_and_distinct_conversions(self):
+        first = self._session(self.event_a)
+        self._lead(first, self.event_a)
+        self._lead(first, self.event_a)
+        self._session(self.event_b, cdpy_ai_mode="handed_off")
+        self._lead(self._session(self.event_a), self.event_b)
+        self._session(self.event_b)
+        last = self._session(self.event_a, cdpy_sentiment_label="negative")
+        self._lead(last, self.event_a).active = False
+        with patch.object(ai_crm_dashboard, "_SESSION_BATCH_SIZE", 2):
+            data = self.report.get_metrics()
+        rows = {row["id"]: row for row in data["rows"]}
+        self.assertEqual(rows[self.event_a.id]["sessions"], 3)
+        self.assertEqual(rows[self.event_a.id]["negative"], 1)
+        self.assertEqual(rows[self.event_a.id]["converted"], 2)
+        self.assertEqual(rows[self.event_a.id]["leads"], 3)
+        self.assertEqual(rows[self.event_b.id]["handed_off"], 1)
+        self.assertEqual(rows[self.event_b.id]["converted"], 0)
