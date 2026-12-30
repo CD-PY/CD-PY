@@ -8,6 +8,7 @@
             <xpath expr="//page[@name='options']" position="inside">
                 <group string="Trợ lý AI CD-PY" name="cdpy_ai_settings">
                     <field name="cdpy_ai_enabled"/>
+                    <field name="cdpy_chat_icon_theme" invisible="not cdpy_ai_enabled"/>
                     <field name="cdpy_ai_fallback_message" widget="text" invisible="not cdpy_ai_enabled"/>
                 </group>
             </xpath>

@@ -6,3 +6,7 @@ access_cdpy_event_incident_internal_read,cdpy.event.incident internal read,model
 access_cdpy_event_incident_user,cdpy.event.incident event user,model_cdpy_event_incident,event.group_event_user,1,1,1,0
 access_cdpy_event_incident_manager,cdpy.event.incident manager,model_cdpy_event_incident,event.group_event_manager,1,1,1,0
 access_cdpy_event_cancel_wizard_approver,cdpy.event.cancel.wizard approver,model_cdpy_event_cancel_wizard,cdpy_event_workflow.group_cdpy_gate_approver,1,1,1,1
+access_cdpy_btc_chat_session_user,cdpy.btc.chat.session event user,model_cdpy_btc_chat_session,event.group_event_user,1,1,1,0
+access_cdpy_btc_chat_session_approver,cdpy.btc.chat.session approver,model_cdpy_btc_chat_session,cdpy_event_workflow.group_cdpy_gate_approver,1,1,1,1
+access_cdpy_btc_chat_message_user,cdpy.btc.chat.message event user,model_cdpy_btc_chat_message,event.group_event_user,1,0,1,0
+access_cdpy_btc_chat_message_approver,cdpy.btc.chat.message approver,model_cdpy_btc_chat_message,cdpy_event_workflow.group_cdpy_gate_approver,1,0,1,0

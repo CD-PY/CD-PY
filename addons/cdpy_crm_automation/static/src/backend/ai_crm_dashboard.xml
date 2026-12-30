@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cdpy_crm_automation.AiCrmDashboard">
+        <div class="o_action o_cdpy_crm_report overflow-auto" t-att-aria-busy="state.loading">
+            <section class="o_cdpy_report_body">
+                <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div>
+                        <h1 class="mb-1">Hiệu quả AI &amp; CRM</h1>
+                        <p class="text-muted mb-0">Theo ngày tạo phiên Live Chat
+                            <t t-if="state.data"> · <t t-esc="state.data.timezone"/></t>
+                        </p>
+                    </div>
+                    <button type="button" class="btn btn-link" t-on-click="reset" t-att-disabled="state.loading">
+                        <i class="fa fa-undo me-1" aria-hidden="true"/> Đặt lại bộ lọc
+                    </button>
+                </header>
+                <form class="o_cdpy_filters" t-on-submit.prevent="load">
+                    <label>Sự kiện
+                        <select class="form-select" t-model="state.eventId" t-att-disabled="state.loading">
+                            <option value="">Tất cả sự kiện</option>
+                            <option t-foreach="state.data?.events || []" t-as="event" t-key="event.id"
+                                    t-att-value="event.id">
+                                <t t-esc="event.name"/> · #<t t-esc="event.id"/>
+                            </option>
+                        </select>
+                    </label>
+                    <label>Từ ngày
+                        <input class="form-control" type="date" required="required" t-model="state.start"
+                               t-att-max="state.end" t-att-disabled="state.loading"/>
+                    </label>
+                    <label>Đến ngày
+                        <input class="form-control" type="date" required="required" t-model="state.end"
+                               t-att-min="state.start" t-att-disabled="state.loading"/>
+                    </label>
+                    <button class="btn btn-primary" type="submit" t-att-disabled="state.loading">
+                        <i t-att-class="state.loading ? 'fa fa-spinner fa-spin me-1' : 'fa fa-refresh me-1'" aria-hidden="true"/>
+                        Cập nhật
+                    </button>
+                </form>
+                <div t-if="state.error" class="alert alert-warning mt-3" role="alert">
+                    <t t-esc="state.error"/>
+                </div>
+                <t t-if="state.data">
+                    <t t-set="total" t-value="state.data.total"/>
+                    <div class="o_cdpy_metrics" aria-live="polite">
+                        <div><span>Phiên Live Chat</span><strong t-esc="format(total.sessions)"/></div>
+                        <div><span>Lead đủ điều kiện</span><strong t-esc="format(total.leads)"/></div>
+                        <div class="o_cdpy_conversion"><span>Tỷ lệ chuyển đổi</span>
+                            <strong><t t-esc="format(total.rate)"/><t t-if="total.sessions">%</t></strong>
+                            <small><t t-esc="format(total.converted)"/> phiên có Lead</small>
+                        </div>
+                        <div><span>Đang chuyển CSKH</span><strong t-esc="format(total.handed_off)"/></div>
+                        <div><span>Phiên tiêu cực</span><strong t-esc="format(total.negative)"/></div>
+                    </div>
+                    <div class="o_cdpy_breakdown">
+                        <h2>Theo sự kiện</h2>
+                        <div t-if="state.data.rows.length" class="table-responsive">
+                            <table class="table table-hover align-middle text-end mb-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col" class="text-start">Sự kiện</th>
+                                        <th scope="col">Phiên chat</th>
+                                        <th scope="col">Lead</th>
+                                        <th scope="col">Phiên có Lead</th>
+                                        <th scope="col">Chuyển đổi</th>
+                                        <th scope="col">Đang chuyển CSKH</th>
+                                        <th scope="col">Tiêu cực</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr t-foreach="state.data.rows" t-as="row" t-key="row.id">
+                                        <th scope="row" class="text-start">
+                                            <t t-esc="row.name"/> <small class="text-muted">#<t t-esc="row.id"/></small>
+                                        </th>
+                                        <td t-esc="format(row.sessions)"/>
+                                        <td t-esc="format(row.leads)"/>
+                                        <td t-esc="format(row.converted)"/>
+                                        <td>
+                                            <div class="o_cdpy_rate">
+                                                <span aria-hidden="true"><i t-attf-style="width: {{row.rate}}%"/></span>
+                                                <b><t t-esc="format(row.rate)"/>%</b>
+                                            </div>
+                                        </td>
+                                        <td t-esc="format(row.handed_off)"/>
+                                        <td t-esc="format(row.negative)"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p t-else="" class="text-muted p-4 text-center">Chưa có dữ liệu cho bộ lọc này.</p>
+                    </div>
+                    <p class="text-muted mt-3 mb-0">
+                        Tỷ lệ chuyển đổi tính theo số phiên có ít nhất một Lead đủ điều kiện của cùng sự kiện.
+                        Trạng thái CSKH và cảm xúc phản ánh thời điểm xem.
+                    </p>
+                </t>
+            </section>
+        </div>
+    </t>
+</templates>

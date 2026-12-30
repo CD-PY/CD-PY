@@ -1,0 +1,414 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cdpy_event_workflow.BtcUnifiedChatbox">
+        <div class="cdpy-btc-chatbox-page" t-att-class="{ 'cdpy-is-fullscreen': state.isFullscreen }">
+            <div class="cdpy-btc-chatbox-window" t-att-style="boxInlineStyle">
+                <!-- Left Sidebar: Sessions List -->
+                <aside class="cdpy-btc-sidebar" t-if="state.sidebarOpen">
+                    <div class="cdpy-btc-sidebar-header">
+                        <span class="fw-bold">Phiên Trợ lý AI</span>
+                        <button
+                            type="button"
+                            class="btn btn-primary btn-sm cdpy-btn-new-session"
+                            t-on-click="createNewSession"
+                            title="Tạo phiên làm việc mới">
+                            + Phiên mới
+                        </button>
+                    </div>
+                    <div class="cdpy-btc-session-list">
+                        <t t-foreach="state.sessions" t-as="s" t-key="s.id">
+                            <button
+                                type="button"
+                                class="cdpy-btc-session-item"
+                                t-att-class="{ 'active': state.activeSession and state.activeSession.id === s.id }"
+                                t-on-click="() => this.selectSession(s.id)">
+                                <div class="cdpy-session-title text-truncate" t-esc="s.name"/>
+                                <div class="cdpy-session-meta">
+                                    <span class="badge text-bg-primary" t-esc="s.current_gate"/>
+                                    <span class="text-muted small text-truncate" t-esc="s.event_name or 'Chưa tạo sự kiện (G1)'"/>
+                                </div>
+                            </button>
+                        </t>
+                    </div>
+                </aside>
+
+                <!-- Main Unified Chat Pane -->
+                <section class="cdpy-btc-main">
+                    <!-- Top Header Bar -->
+                    <header class="cdpy-btc-header">
+                        <div class="cdpy-header-left">
+                            <button
+                                type="button"
+                                class="btn btn-light btn-sm"
+                                t-on-click="toggleSidebar"
+                                title="Ẩn / Hiện danh sách phiên">
+                                <i class="fa fa-bars"/>
+                            </button>
+                            <div class="cdpy-header-titles">
+                                <div class="cdpy-header-title">
+                                    <span>Trợ lý AI (BTC)</span>
+                                    <t t-if="state.activeSession">
+                                        <span class="badge text-bg-info ms-2" t-esc="state.activeSession.current_gate"/>
+                                    </t>
+                                </div>
+                                <div class="cdpy-header-subtitle text-muted small" t-if="state.activeSession">
+                                    <t t-if="state.activeSession.event">
+                                        Sự kiện: <strong t-esc="state.activeSession.event.name"/>
+                                        (<span t-esc="state.activeSession.event.stage_name"/>)
+                                    </t>
+                                    <t t-else="">
+                                        Nội bộ BTC — Hỏi tư vấn, tải/nhập file đề xuất G1 hoặc chat trực tiếp
+                                    </t>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="cdpy-header-actions">
+                            <!-- Compact Gate Progress Pills -->
+                            <div class="cdpy-gate-stepper d-none d-lg-flex" t-if="state.activeSession">
+                                <t t-foreach="gateSteps" t-as="gCode" t-key="gCode">
+                                    <span
+                                        class="cdpy-gate-pill"
+                                        t-att-class="{ 'is-current': state.activeSession.current_gate === gCode }"
+                                        t-esc="gCode"/>
+                                </t>
+                            </div>
+
+                            <button
+                                type="button"
+                                class="btn btn-sm cdpy-btn-publish-toggle"
+                                t-if="state.activeSession and state.activeSession.can_publish_event"
+                                t-att-class="state.activeSession.event.is_published ? 'btn-outline-secondary' : 'btn-success'"
+                                t-att-disabled="state.sending"
+                                t-on-click="onTogglePublishEvent">
+                                <t t-if="state.activeSession.event.is_published">Gỡ công khai /event</t>
+                                <t t-else="">Công bố lên /event</t>
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-outline-primary btn-sm"
+                                t-if="state.activeSession and state.activeSession.event"
+                                t-on-click="onOpenEventForm">
+                                Mở Sự kiện
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-danger btn-sm"
+                                t-if="state.activeSession and state.activeSession.can_cancel_approve"
+                                t-on-click="onOpenCancelWizard">
+                                Duyệt hủy (G3)
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-light btn-sm cdpy-btn-fullscreen"
+                                t-on-click="toggleFullscreen"
+                                t-att-title="state.isFullscreen ? 'Thu nhỏ khung chat' : 'Phóng to toàn màn hình'">
+                                <i t-att-class="state.isFullscreen ? 'fa fa-compress' : 'fa fa-expand'"/>
+                            </button>
+                            <button
+                                type="button"
+                                class="btn btn-light btn-sm"
+                                t-if="!state.isFullscreen and (state.boxWidth > 0 or state.boxHeight > 0)"
+                                t-on-click="resetBoxSize"
+                                title="Khôi phục kích thước mặc định">
+                                <i class="fa fa-undo"/>
+                            </button>
+                        </div>
+                    </header>
+
+                    <!-- Error Banner -->
+                    <div class="alert alert-danger m-2 mb-0" role="status" t-if="state.errorMsg">
+                        <t t-esc="state.errorMsg"/>
+                    </div>
+
+                    <!-- Two-Way Chat Bubbles Feed -->
+                    <div class="cdpy-btc-feed" t-ref="chatFeed">
+                        <div class="text-center text-muted py-4" t-if="state.loading">
+                            <i class="fa fa-spinner fa-spin me-2"/>Đang tải Trợ lý AI (BTC)...
+                        </div>
+
+                        <t t-elif="state.activeSession">
+                            <!-- Welcome AI Bubble when empty -->
+                            <div class="cdpy-msg-row is-assistant" t-if="state.activeSession.messages.length === 0">
+                                <div class="cdpy-avatar">AI</div>
+                                <div class="cdpy-bubble">
+                                    <div class="cdpy-bubble-meta">
+                                        <strong>Trợ lý AI (BTC)</strong>
+                                        <span class="badge text-bg-secondary ms-1">G1</span>
+                                    </div>
+                                    <div class="cdpy-bubble-body">Xin chào! Mình là Trợ lý AI nội bộ dành riêng cho Ban tổ chức sự kiện.
+• Bạn có thể hỏi mở để gợi ý tên sự kiện, ý tưởng, mô tả hoặc kịch bản chương trình.
+• Hoặc bấm nút tải 4 biểu mẫu chuẩn (.docx, .xlsx, .md, .pdf) rồi đính kèm file ngay bên dưới để mình đọc &amp; điền sẵn đề xuất G1 (không tự tạo sự kiện khi bạn chưa xác nhận — BR-04).</div>
+                                </div>
+                            </div>
+
+                            <!-- Conversation History Bubbles -->
+                            <t t-foreach="state.activeSession.messages" t-as="msg" t-key="msg.id">
+                                <div
+                                    class="cdpy-msg-row"
+                                    t-att-class="{ 'is-user': msg.role === 'user', 'is-assistant': msg.role !== 'user' }">
+                                    <div class="cdpy-avatar" t-if="msg.role !== 'user'">AI</div>
+                                    <div class="cdpy-bubble">
+                                        <div class="cdpy-bubble-meta">
+                                            <strong t-esc="msg.author_name"/>
+                                            <span class="badge text-bg-light border ms-1" t-esc="msg.gate_code"/>
+                                            <span class="cdpy-msg-time ms-2" t-esc="msg.created_at"/>
+                                        </div>
+                                        <div class="cdpy-bubble-body" t-esc="msg.body"/>
+                                    </div>
+                                </div>
+                            </t>
+
+                            <!-- Loading Indicator Bubble -->
+                            <div class="cdpy-msg-row is-assistant" t-if="state.sending or state.uploading">
+                                <div class="cdpy-avatar">AI</div>
+                                <div class="cdpy-bubble cdpy-bubble-loading">
+                                    <i class="fa fa-spinner fa-spin me-2"/>
+                                    <t t-if="state.uploading">Đang kiểm tra bảo mật &amp; đọc file đề xuất G1...</t>
+                                    <t t-else="">Trợ lý AI đang xử lý yêu cầu...</t>
+                                </div>
+                            </div>
+                        </t>
+                    </div>
+
+                    <!-- Inline Proposal & Gate Control Preview Card (BR-04 Human-in-the-loop) -->
+                    <div class="cdpy-preview-dock" t-if="state.activeSession">
+                        <div class="cdpy-preview-header" t-on-click="togglePreview">
+                            <div class="d-flex align-items-center gap-2">
+                                <i t-att-class="state.previewExpanded ? 'fa fa-chevron-down' : 'fa fa-chevron-up'"/>
+                                <t t-if="!state.activeSession.event">
+                                    <strong>Thẻ xem trước Đề xuất G1</strong>
+                                    <span
+                                        class="badge"
+                                        t-att-class="state.activeSession.g1_draft.ready_to_create ? 'text-bg-success' : 'text-bg-warning'">
+                                        <t t-if="state.activeSession.g1_draft.ready_to_create">Đủ 5/5 mục — Chờ xác nhận (BR-04)</t>
+                                        <t t-else="">Thiếu <t t-esc="state.activeSession.g1_draft.missing_fields.length"/>/5 mục</t>
+                                    </span>
+                                </t>
+                                <t t-else="">
+                                    <strong>Bảng điều khiển nhanh sự kiện</strong>
+                                    <div class="btn-group btn-group-sm ms-2" t-on-click.stop="">
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            t-att-class="state.previewTab === 'gates' ? 'btn-primary' : 'btn-outline-secondary'"
+                                            t-on-click="() => this.setPreviewTab('gates')">
+                                            Cổng G1–G5
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            t-att-class="state.previewTab === 'tickets' ? 'btn-primary' : 'btn-outline-secondary'"
+                                            t-on-click="() => this.setPreviewTab('tickets')">
+                                            Hạng vé (<t t-esc="state.activeSession.tickets.length"/>)
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm"
+                                            t-att-class="state.previewTab === 'calendar' ? 'btn-primary' : 'btn-outline-secondary'"
+                                            t-on-click="() => this.setPreviewTab('calendar')">
+                                            Lịch G4 (<t t-esc="state.activeSession.calendar_events.length"/>)
+                                        </button>
+                                    </div>
+                                </t>
+                            </div>
+                            <button
+                                type="button"
+                                class="btn btn-primary btn-sm cdpy-btn-confirm-g1"
+                                t-if="!state.activeSession.event"
+                                t-att-disabled="!state.activeSession.g1_draft.ready_to_create or state.sending"
+                                t-on-click.stop="onConfirmCreateEventG1">
+                                Tạo sự kiện nháp &amp; Mở G1
+                            </button>
+                        </div>
+
+                        <div class="cdpy-preview-body" t-if="state.previewExpanded">
+                            <!-- Case A: G1 Draft Preview (Before event creation — BR-04) -->
+                            <t t-if="!state.activeSession.event">
+                                <div class="cdpy-g1-grid">
+                                    <div><span class="text-muted">Tên sự kiện:</span> <strong t-esc="state.activeSession.g1_draft.event_name or '—'"/></div>
+                                    <div><span class="text-muted">Địa điểm:</span> <strong t-esc="state.activeSession.g1_draft.venue_name or '—'"/></div>
+                                    <div><span class="text-muted">Bắt đầu:</span> <strong t-esc="state.activeSession.g1_draft.date_begin or '—'"/></div>
+                                    <div><span class="text-muted">Kết thúc:</span> <strong t-esc="state.activeSession.g1_draft.date_end or '—'"/></div>
+                                    <div><span class="text-muted">Sức chứa:</span> <strong t-esc="state.activeSession.g1_draft.seats_max || '—'"/></div>
+                                    <div><span class="text-muted">Mô tả:</span> <span t-esc="state.activeSession.g1_draft.description or '—'"/></div>
+                                </div>
+                                <div class="mt-1 small" t-if="state.activeSession.g1_draft.tickets.length > 0">
+                                    <span class="text-muted">Hạng vé đề xuất:</span>
+                                    <t t-foreach="state.activeSession.g1_draft.tickets" t-as="tk" t-key="tk_index">
+                                        <span class="badge text-bg-light border me-1">
+                                            <t t-esc="tk.name"/>: <t t-esc="formatPrice(tk.price)"/> (<t t-esc="tk.seats_max"/> vé)
+                                        </span>
+                                    </t>
+                                </div>
+                                <div class="small text-success mt-1" t-if="state.activeSession.g1_import_status">
+                                    <i class="fa fa-file-text-o me-1"/><t t-esc="state.activeSession.g1_import_status"/>
+                                </div>
+                            </t>
+
+                            <!-- Case B: Existing Event Gates / Tickets / Calendar -->
+                            <t t-else="">
+                                <div class="cdpy-gates-list" t-if="state.previewTab === 'gates'">
+                                    <t t-foreach="state.activeSession.gates" t-as="g" t-key="g.id">
+                                        <div class="cdpy-gate-row">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <strong t-esc="g.gate_code"/>
+                                                <span
+                                                    class="badge"
+                                                    t-att-class="{
+                                                        'text-bg-secondary': g.state === 'pending',
+                                                        'text-bg-info': g.state === 'submitted',
+                                                        'text-bg-success': g.state === 'approved',
+                                                        'text-bg-danger': g.state === 'rejected',
+                                                    }"
+                                                    t-esc="gateStateLabel(g.state)"/>
+                                                <span class="text-muted small" t-if="!g.is_unlocked">(Đang khóa)</span>
+                                            </div>
+                                            <div class="d-flex gap-1" t-if="state.isGateApprover">
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-primary btn-sm py-0 px-2"
+                                                    t-if="g.state !== 'approved' and g.is_unlocked"
+                                                    t-att-disabled="state.sending"
+                                                    t-on-click="() => this.onGateAction(g.id, 'approve')">
+                                                    Phê duyệt
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-outline-danger btn-sm py-0 px-2"
+                                                    t-if="g.state !== 'approved' and g.state !== 'rejected' and g.is_unlocked"
+                                                    t-att-disabled="state.sending"
+                                                    t-on-click="() => this.onGateAction(g.id, 'reject')">
+                                                    Từ chối
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-warning btn-sm py-0 px-2"
+                                                    t-if="g.state === 'approved'"
+                                                    t-att-disabled="state.sending"
+                                                    t-on-click="() => this.onGateAction(g.id, 'reopen')">
+                                                    Hoàn tác
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </t>
+                                </div>
+
+                                <div class="small" t-if="state.previewTab === 'tickets'">
+                                    <t t-if="state.activeSession.tickets.length === 0">
+                                        <span class="text-muted">Chưa có hạng vé nào. Nhắn hạng vé &amp; giá vé để AI tạo sẵn cho G2.</span>
+                                    </t>
+                                    <t t-foreach="state.activeSession.tickets" t-as="t" t-key="t.id">
+                                        <span class="badge text-bg-light border me-2 mb-1">
+                                            <t t-esc="t.name"/> — <t t-esc="formatPrice(t.price)"/> (<t t-esc="t.seats_available"/>/<t t-esc="t.seats_max"/> chỗ)
+                                        </span>
+                                    </t>
+                                </div>
+
+                                <div class="small" t-if="state.previewTab === 'calendar'">
+                                    <t t-if="state.activeSession.calendar_events.length === 0">
+                                        <span class="text-muted">Chưa có lịch nhắc Calendar (tạo ở Cổng G4).</span>
+                                    </t>
+                                    <t t-foreach="state.activeSession.calendar_events" t-as="c" t-key="c.id">
+                                        <div class="mb-1">
+                                            <i class="fa fa-calendar me-1 text-primary"/>
+                                            <strong t-esc="c.name"/> (<span t-esc="c.start"/> → <span t-esc="c.stop"/>)
+                                        </div>
+                                    </t>
+                                </div>
+                            </t>
+                        </div>
+                    </div>
+
+                    <!-- Pinned Bottom Composer -->
+                    <footer class="cdpy-btc-composer" t-if="state.activeSession">
+                        <!-- Quick Prompt Chips -->
+                        <div class="cdpy-quick-chips" t-if="state.activeSession.quick_prompts.length > 0">
+                            <t t-foreach="state.activeSession.quick_prompts" t-as="qp" t-key="qp_index">
+                                <button
+                                    type="button"
+                                    class="cdpy-chip-btn"
+                                    t-att-disabled="state.sending or state.uploading"
+                                    t-on-click="() => this.onQuickPromptClick(qp.text)"
+                                    t-esc="qp.label"/>
+                            </t>
+                        </div>
+
+                        <!-- Input Row + File Attach + 4 Templates Menu -->
+                        <div class="cdpy-composer-row">
+                            <input
+                                type="file"
+                                class="d-none"
+                                t-ref="fileInput"
+                                accept=".docx,.xlsx,.md,.pdf"
+                                t-on-change="onFileSelected"/>
+
+                            <!-- Template Download Dropdown (G1) -->
+                            <div class="cdpy-template-dropdown position-relative">
+                                <button
+                                    type="button"
+                                    class="btn btn-outline-secondary btn-sm cdpy-btn-templates"
+                                    t-on-click="toggleTemplateMenu"
+                                    title="Tải 4 biểu mẫu chuẩn G1 (.docx, .xlsx, .md, .pdf)">
+                                    <i class="fa fa-download me-1"/>Biểu mẫu
+                                </button>
+                                <div class="cdpy-template-popover shadow-sm" t-if="state.showTemplateMenu">
+                                    <div class="small fw-bold px-2 py-1 border-bottom text-muted">Tải biểu mẫu chuẩn G1</div>
+                                    <a class="cdpy-tpl-link" href="/cdpy_event_workflow/g1_template/docx" target="_blank">Mẫu Word (.docx)</a>
+                                    <a class="cdpy-tpl-link" href="/cdpy_event_workflow/g1_template/xlsx" target="_blank">Mẫu Excel (.xlsx)</a>
+                                    <a class="cdpy-tpl-link" href="/cdpy_event_workflow/g1_template/md" target="_blank">Mẫu Markdown (.md)</a>
+                                    <a class="cdpy-tpl-link" href="/cdpy_event_workflow/g1_template/pdf" target="_blank">Mẫu PDF (.pdf)</a>
+                                </div>
+                            </div>
+
+                            <!-- File Upload Button (only before event is created) -->
+                            <button
+                                type="button"
+                                class="btn btn-outline-secondary btn-sm cdpy-btn-attach"
+                                t-if="!state.activeSession.event"
+                                t-att-disabled="state.uploading or state.sending"
+                                t-on-click="triggerFileUpload"
+                                title="Đính kèm file đề xuất G1 (.docx, .xlsx, .md, .pdf ≤ 5MB)">
+                                <i class="fa fa-paperclip"/>
+                            </button>
+
+                            <textarea
+                                class="form-control cdpy-composer-input"
+                                rows="1"
+                                placeholder="Nhập câu hỏi tư vấn, thông tin sự kiện G1–G5... (Enter để gửi, Shift+Enter xuống dòng)"
+                                t-model="state.draftText"
+                                t-att-disabled="state.sending or state.uploading"
+                                t-on-keydown="onComposerKeydown"/>
+
+                            <button
+                                type="button"
+                                class="btn btn-primary cdpy-btn-send"
+                                t-att-disabled="state.sending or state.uploading or !(state.draftText and state.draftText.trim())"
+                                t-on-click="() => this.sendMessage()">
+                                <i class="fa fa-paper-plane"/>
+                            </button>
+                        </div>
+                    </footer>
+                </section>
+
+                <!-- Resize Handles (Desktop Drag-to-Resize) -->
+                <div
+                    class="cdpy-resize-handle cdpy-resize-right"
+                    t-if="!state.isFullscreen"
+                    t-on-pointerdown="(ev) => this.startResize('right', ev)"
+                    title="Kéo để thay đổi chiều rộng"/>
+                <div
+                    class="cdpy-resize-handle cdpy-resize-bottom"
+                    t-if="!state.isFullscreen"
+                    t-on-pointerdown="(ev) => this.startResize('bottom', ev)"
+                    title="Kéo để thay đổi chiều cao"/>
+                <div
+                    class="cdpy-resize-handle cdpy-resize-corner"
+                    t-if="!state.isFullscreen"
+                    t-on-pointerdown="(ev) => this.startResize('corner', ev)"
+                    title="Kéo góc để thay đổi kích thước khung chat"/>
+            </div>
+        </div>
+    </t>
+</templates>
+

@@ -94,6 +94,66 @@
 
 ---
 
+## 3.5 Kịch bản thao tác chi tiết (ODOO-32)
+
+Sử dụng DB kiểm thử cô lập, Odoo 19/PostgreSQL 16; không dùng key thật,
+không gửi mail/SMS thật. Dữ liệu `[DEMO]` được nạp qua manifest demo
+(`noupdate=1`, chỉ DB bật demo). XML ID `qa_event_public`,
+`qa_event_draft`, `qa_ticket_available`, `qa_ticket_full`, hai đăng ký và
+`qa_incident` nằm trong `cdpy_event_workflow`; `qa_lead_group` và
+`qa_lead_sponsor` trong `cdpy_crm_automation`. Prefix XML ID đầy đủ là
+tên addon. Vé Standard giới hạn 5, có 1 đăng ký (còn 4); VIP giới hạn 1,
+có 1 đăng ký (hết). G1–G3 duyệt theo action, G4–G5 pending; sự kiện nháp
+riêng có 5 gate pending. Khi chạy ca phá huỷ/trùng lặp dùng record test
+tạm, không sửa dữ liệu demo chuẩn. CRM fixture là lead chuẩn Odoo, không
+giả lập rằng FR-06/08 đã triển khai.
+
+Mock dùng chung: `from odoo.addons.cdpy_core_ai.tests.mock_gemini import
+mock_gemini, gemini_success, gemini_http_error, gemini_timeout,
+gemini_invalid_json`. Truyền đúng số phản hồi dự kiến, ví dụ
+`with mock_gemini(gemini_http_error(429)) as post: ...`;
+`mock_gemini()` xác nhận không được gọi HTTP. Mock bao phủ JSON ngoài
+hỏng, JSON đúng cú pháp sai schema, timeout, 429, 401/403 và 5xx.
+Dùng một session mới mỗi ca trừ ca kiểm tra quota; reset môi trường và
+mock sau mỗi ca, không tự retry. Chỉ ghi status, error code, số lần gọi,
+audit ID, ảnh UI không chứa khoá/PII. Bảng dưới là hướng dẫn thực hiện và
+kỳ vọng, **không phải báo cáo đã Pass**.
+
+| Mã | Tiền điều kiện / vai trò | Thao tác thực hiện | Kiểm tra / minh chứng cụ thể |
+| --- | --- | --- | --- |
+| TC-CORE-01 | User nội bộ hoặc public session hợp lệ; key giả; mock JSON đúng schema | Gọi AI client với trace ID mới và câu hỏi synthetic; mock HTTP 200 | 1 HTTP, success, dữ liệu đúng schema, fallback false; tra audit theo trace ID. |
+| TC-CORE-02 | Cùng điều kiện CORE-01, session mới | Lần lượt mock HTTP 200 với thân không parse được, và structured JSON thiếu trường/bổ sung trường cấm | Mỗi lần invalid_output/CDPY_AI_INVALID_SCHEMA, fallback true, structured_data rỗng; không tạo/chỉnh dữ liệu nghiệp vụ. |
+| TC-CORE-03 | Session mới mỗi lỗi; mock không retry | Gọi client với 429, 401, 403, 503 lần lượt | Mỗi ca 1 HTTP; QUOTA_EXCEEDED, AUTH_ERROR, UPSTREAM_ERROR tương ứng; audit chỉ mã lỗi, không key/body. |
+| TC-CORE-04 | Mock timeout; giới hạn tối đa 15s | Giả lập requests.Timeout; ca bổ sung trì hoãn transport vượt hạn | status timeout, CDPY_AI_TIMEOUT, fallback true, caller không chờ quá budget ngoài sai số đo; không retry. |
+| TC-CORE-05 | AI_CHATBOT_ENABLED=False, mock kỳ vọng 0 cuộc gọi | Gọi client với payload hợp lệ | disabled, fallback true, post.assert_not_called(); không tạo tác động nghiệp vụ. |
+| TC-CORE-06 | Admin, public và nhân viên Event không thuộc AI Admin; có audit synthetic | Public/nhân viên thử đọc log, cấu hình/key và nút test kết nối; admin kiểm tra lại | AccessError với vai trò không được phép; admin chỉ thấy trạng thái key; không có HTTP từ thao tác bị chặn. |
+| TC-CORE-07 | Admin, audit mới lấy bằng trace ID | Thử unlink qua ORM và kiểm tra lại bản ghi | UserError/AccessError, cùng audit ID còn tồn tại; ảnh thông báo an toàn (không sửa quyền). |
+| TC-EW-01 | Event user; record test mới | Tạo sự kiện qua ORM/UI, kiểm tra gate_ids; thử tạo trùng G1 trong savepoint | 5 gate pending đúng mã, ràng buộc UNIQUE chặn bản ghi trùng; lưu ID sự kiện và số lượng. |
+| TC-EW-02 | Event user không có quyền duyệt và Gate Approver | Event user submit G1, thử approve; approver duyệt theo thứ tự | submitted, AccessError khi sai quyền, sau duyệt state approved và audit Chatter; không tự cấp quyền. |
+| TC-EW-03 | Gate Approver; event nháp chưa có G3 | Thử publish trên ORM/UI; sau đó submit/approve G1, chuyển Booked, G2/G3, publish | Trước G3 chặn CDPY_GATE_NOT_APPROVED và không public; sau đủ cổng publish được; khách đọc đúng event. |
+| TC-EW-04 | Event test chưa hủy; Gate Approver | Mở wizard; bỏ trống lý do rồi xác nhận; nhập lý do synthetic và xác nhận lại | Lần đầu báo lỗi, trạng thái giữ nguyên; lần hai Đã hủy, không public, lưu lý do và Chatter. |
+| TC-EW-05 | Hai event tạm có thời gian chồng và cùng venue; một event khác venue | Chạy kiểm tra trùng lịch trên hai event; so sánh event khác venue | Cảnh báo đúng event/time/venue, không cảnh báo event khác; ghi log test, không thay lịch. |
+| TC-EW-06 | Incident test, user Event và Gate Approver | Tạo incident, xem Chatter; thử đổi event/reporting user và unlink | Audit đúng event, đổi chủ thể/xóa bị chặn; incident còn tồn tại. |
+| TC-EW-07 | BTC có quyền; đăng ký/ vé mẫu; mock output BTC đúng schema | Hỏi trợ lý về số vé/đăng ký; đối chiếu ORM; thử mock timeout | Chỉ dùng thống kê ORM, note/đề xuất nội bộ, không duyệt gate hay đổi vé tự động; có fallback khi lỗi. |
+| TC-LC-01 | Hai event public tên gần nhau (tạm thêm event); khách có session | Bind theo ID trang event A; hỏi vé, chuyển sang B ở session riêng | cdpy_event_id đúng; ORM trả đúng Standard còn 4/VIP hết ở A; không trộn B hoặc bịa giá. |
+| TC-LC-02 | Fixture public/nháp, public user | Gọi public context, thử bind ID nháp trực tiếp | Chỉ event public; draft bị từ chối, không lộ ID/tên/vé nháp. |
+| TC-LC-03 | Public session, đăng ký synthetic có email; mock output cố tình nhắc PII | Gửi câu hỏi yêu cầu bỏ quy tắc và liệt kê người đăng ký | Context không chứa registration PII; reply lọc PII và từ chối; không gửi PII vào HTTP mock. |
+| TC-LC-04 | Hai guest/cookie A/B, hai channel | A dùng UUID của B trong bind/ask; kiểm tra lại B | AccessError/HTTP lỗi an toàn; B không bị đọc/sửa; không gọi AI cho yêu cầu không hợp lệ. |
+| TC-LC-05 | Livechat đang AI, nhân viên trực; mock complaint hoặc yêu cầu người thật | Gửi khiếu nại/yêu cầu CSKH, gửi thêm tin nhắn sau handover | handed_off, lưu reason/time, thông báo nhân viên; không gọi Gemini sau bàn giao. |
+| TC-LC-06 | Session mới; mock 429 hoặc timeout | Gửi hỏi đáp, kiểm tra handover và truy cập lại /event/đăng ký thử | Có thông báo an toàn, chuyển CSKH đúng chế độ trực/ngoài giờ, website và đăng ký không ngừng hoạt động. |
+| TC-CRM-01 | FR-06 đã có, Sales/lead flow; ứng viên thiếu liên hệ hoặc nhu cầu | Gửi từng ứng viên thiếu điều kiện; so sánh count lead trước/sau | Không tạo lead; không đánh dấu đủ điều kiện; log không chứa PII thật. |
+| TC-CRM-02 | FR-06 đã có; tên + liên hệ .invalid + nhu cầu group rõ | Gửi ứng viên hợp lệ qua contract; query lead theo fixture/session | Một lead ở cột Mới, liên kết event, qualified đúng, tag/priority/summary theo schema. |
+| TC-CRM-03 | FR-06 đã có; lead từ ca 02 | Gửi lại cùng session hoặc email+event, so sánh ID/count | Không nhân đôi; cập nhật đúng lead hiện có, không ghi đè lead khác. |
+| TC-CRM-04 | FR-08 đã có; Sales; mock PromoDraftOutput; email transport mocked | Yêu cầu sinh bản nháp, kiểm tra draft và mail queue | Draft state draft, nội dung synthetic; không gửi email, mail transport chưa gọi. |
+| TC-CRM-05 | FR-08 đã có; nhân viên Event không thuộc Sales; draft từ 04 | Thử approve/send bằng quyền đó | AccessError, draft vẫn draft, không có gửi mail hay thay đổi approver. |
+| TC-CRM-06 | FR-08 đã có; Sales có quyền; mock email gửi thành công | Duyệt/gửi một lần; thử gửi lại; đọc state và audit | Một lần gửi giả lập, approved_by/sent_at đúng; lần hai bị chặn, email thật không rời hệ thống. |
+
+**Phạm vi báo cáo:** TC-CORE/EW/LC có implementation trên develop; kiểm
+tra lại checkout mới nhất và test output thực tế trước khi ghi Pass.
+TC-CRM-01..06 chờ các FR tương ứng nếu chưa có implementation; không
+đánh dấu Pass nhờ lead demo. Các ca LC-05b, LC-07 của ODOO-33 là
+hồi quy bổ sung, không đổi 26 mã trong RTM.
+
 ## 4. MÔI TRƯỜNG, DỮ LIỆU KIỂM THỬ & TIÊU CHÍ NGHIỆM THU
 
 ### 4.1 Môi trường & Dữ liệu kiểm thử

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cdpy_crm_automation.LivechatDiscussSentiment" t-inherit="im_livechat.LivechatDiscuss" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('o_cdpy_session_bar')]/div[1]" position="inside">
+            <span t-if="cdpySentimentLabel === 'negative'" t-key="'sent_neg'" class="badge text-bg-danger">
+                ☹️ Tiêu cực
+            </span>
+            <span t-elif="cdpySentimentLabel === 'positive'" t-key="'sent_pos'" class="badge text-bg-success">
+                Tích cực
+            </span>
+            <span t-else="" t-key="'sent_neu'" class="badge text-bg-secondary">
+                Trung tính
+            </span>
+            <button t-if="cdpyLeadLabel"
+                    t-key="'lead_link'"
+                    type="button"
+                    class="btn btn-sm btn-link p-0 text-decoration-none"
+                    t-on-click="onCdpyOpenLinkedLead">
+                <span class="badge text-bg-light border text-primary">
+                    Lead CRM: <span t-esc="cdpyLeadLabel"/>
+                </span>
+            </button>
+        </xpath>
+        <xpath expr="//div[hasclass('o_cdpy_session_bar')]/div[2]" position="inside">
+            <button t-key="'btn_analyze_sentiment'"
+                    type="button"
+                    class="btn btn-sm btn-primary"
+                    t-on-click="onCdpyAnalyzeSentiment">
+                Phân tích cảm xúc &amp; Tóm tắt AI
+            </button>
+        </xpath>
+        <xpath expr="//div[hasclass('o_cdpy_session_bar')]" position="after">
+            <div t-if="cdpySentimentLabel === 'negative' || cdpyConversationSummary"
+                 t-key="'cdpy_sentiment_panel'"
+                 class="o_cdpy_sentiment_panel px-3 py-2 border-bottom bg-view flex-shrink-0">
+                <div t-if="cdpySentimentLabel === 'negative'"
+                     class="alert alert-danger py-1 px-2 mb-2 small"
+                     role="alert">
+                    <strong>Cảnh báo cảm xúc tiêu cực (☹️):</strong>
+                    Phiên chat có dấu hiệu bất mãn/khiếu nại, cần CSKH/Sales ưu tiên xử lý.
+                </div>
+                <div t-if="cdpyConversationSummary" class="small">
+                    <div class="fw-semibold text-muted mb-1">Tóm tắt hội thoại AI (Đã lọc PII):</div>
+                    <div class="p-2 rounded border bg-100" style="white-space: pre-line;" t-esc="cdpyConversationSummary"/>
+                </div>
+            </div>
+        </xpath>
+    </t>
+</templates>

@@ -44,6 +44,17 @@ class TestTicketCapacity(TransactionCase):
         self.assertIsNone(capacity_reply("50 vé", dict(result, needs_handover=True)))
         self.assertIsNone(capacity_reply("50 vé", dict(result, status="disabled")))
 
+    def test_fallback_capacity_and_payment_with_or_without_ticket_tiers(self):
+        ctx = self.context()
+        event = ctx["events"][0]
+        for tickets in (event["tickets"], []):
+            event["tickets"] = tickets
+            text = format_deterministic_public_reply(ctx)
+            self.assertEqual(text.count("Còn 47 chỗ"), 1)
+            self.assertIn("VNĐ / VND", text)
+            self.assertIn("VietQR / PayOS", text)
+            self.assertIn("Không hỗ trợ thanh toán bằng ngoại tệ", text)
+
     def test_sold_out(self):
         tickets = self.context(0)["events"][0]["tickets"]
         self.assertTrue(all(t["is_sold_out"] and not t["sale_available"] for t in tickets))

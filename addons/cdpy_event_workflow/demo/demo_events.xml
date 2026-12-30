@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- ODOO-32: deterministic external IDs; synthetic records only. -->
+    <record id="qa_venue" model="res.partner">
+        <field name="name">[DEMO] Phòng hội thảo mẫu</field>
+    </record>
+    <record id="qa_event_public" model="event.event">
+        <field name="name">[DEMO] Workshop Python - Công khai</field>
+        <field name="date_begin" eval="(datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d 02:00:00')"/>
+        <field name="date_end" eval="(datetime.now() + timedelta(days=14)).strftime('%Y-%m-%d 06:00:00')"/>
+        <field name="date_tz">Asia/Ho_Chi_Minh</field>
+        <field name="address_id" ref="qa_venue"/>
+        <field name="stage_id" ref="event.event_stage_new"/>
+        <field name="website_published" eval="False"/>
+        <field name="seats_limited" eval="True"/>
+        <field name="seats_max" eval="10"/>
+    </record>
+    <record id="qa_event_draft" model="event.event">
+        <field name="name">[DEMO] Workshop Python - Nháp nội bộ</field>
+        <field name="date_begin" eval="(datetime.now() + timedelta(days=21)).strftime('%Y-%m-%d 02:00:00')"/>
+        <field name="date_end" eval="(datetime.now() + timedelta(days=21)).strftime('%Y-%m-%d 06:00:00')"/>
+        <field name="date_tz">Asia/Ho_Chi_Minh</field>
+        <field name="address_id" ref="qa_venue"/>
+        <field name="stage_id" ref="event.event_stage_new"/>
+        <field name="website_published" eval="False"/>
+    </record>
+    <record id="qa_ticket_available" model="event.event.ticket">
+        <field name="name">[DEMO] Standard còn chỗ</field>
+        <field name="event_id" ref="qa_event_public"/>
+        <field name="seats_max" eval="5"/>
+    </record>
+    <record id="qa_ticket_full" model="event.event.ticket">
+        <field name="name">[DEMO] VIP hết chỗ</field>
+        <field name="event_id" ref="qa_event_public"/>
+        <field name="seats_max" eval="1"/>
+    </record>
+    <record id="qa_registration_standard" model="event.registration">
+        <field name="name">[DEMO] Khách Standard</field>
+        <field name="event_id" ref="qa_event_public"/>
+        <field name="event_ticket_id" ref="qa_ticket_available"/>
+        <field name="email">demo-standard@example.invalid</field>
+        <field name="state">open</field>
+    </record>
+    <record id="qa_registration_vip" model="event.registration">
+        <field name="name">[DEMO] Khách VIP</field>
+        <field name="event_id" ref="qa_event_public"/>
+        <field name="event_ticket_id" ref="qa_ticket_full"/>
+        <field name="email">demo-vip@example.invalid</field>
+        <field name="state">open</field>
+    </record>
+
+    <!-- Gates are created by event.event; use the workflow actions, not state writes. -->
+    <function model="cdpy.event.gate" name="action_submit" uid="base.user_admin">
+        <function model="cdpy.event.gate" name="search" eval="[[('event_id', '=', ref('qa_event_public')), ('gate_code', '=', 'G1')]]"/>
+    </function>
+    <function model="cdpy.event.gate" name="action_approve" uid="base.user_admin">
+        <function model="cdpy.event.gate" name="search" eval="[[('event_id', '=', ref('qa_event_public')), ('gate_code', '=', 'G1')]]"/>
+    </function>
+    <function model="event.event" name="write" uid="base.user_admin" eval="[[ref('qa_event_public')], {'stage_id': ref('event.event_stage_booked')}]"/>
+    <function model="cdpy.event.gate" name="action_submit" uid="base.user_admin">
+        <function model="cdpy.event.gate" name="search" eval="[[('event_id', '=', ref('qa_event_public')), ('gate_code', '=', 'G2')]]"/>
+    </function>
+    <function model="cdpy.event.gate" name="action_approve" uid="base.user_admin">
+        <function model="cdpy.event.gate" name="search" eval="[[('event_id', '=', ref('qa_event_public')), ('gate_code', '=', 'G2')]]"/>
+    </function>
+    <function model="cdpy.event.gate" name="action_submit" uid="base.user_admin">
+        <function model="cdpy.event.gate" name="search" eval="[[('event_id', '=', ref('qa_event_public')), ('gate_code', '=', 'G3')]]"/>
+    </function>
+    <function model="cdpy.event.gate" name="action_approve" uid="base.user_admin">
+        <function model="cdpy.event.gate" name="search" eval="[[('event_id', '=', ref('qa_event_public')), ('gate_code', '=', 'G3')]]"/>
+    </function>
+    <function model="event.event" name="write" uid="base.user_admin" eval="[[ref('qa_event_public')], {'stage_id': ref('event.event_stage_announced'), 'website_published': True}]"/>
+
+    <record id="qa_incident" model="cdpy.event.incident">
+        <field name="event_id" ref="qa_event_public"/>
+        <field name="title">[DEMO] Kiểm tra máy chiếu</field>
+        <field name="description">Sự cố giả lập phục vụ kiểm thử, không phải sự cố thật.</field>
+        <field name="severity">low</field>
+    </record>
+</odoo>

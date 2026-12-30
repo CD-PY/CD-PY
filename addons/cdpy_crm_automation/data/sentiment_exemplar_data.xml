@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- 1. SARCASM (Mỉa mai / Khen ngược -> negative) -->
+        <record id="exemplar_sarcasm_wait_long" model="cdpy.sentiment.exemplar">
+            <field name="name">Mỉa mai chờ phản hồi quá lâu</field>
+            <field name="sample_text">Chờ 2 tiếng mới có người trả lời, dịch vụ quá đỉnh, tuyệt vời thật sự.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">sarcasm</field>
+            <field name="rationale">Khen ngược ('quá đỉnh', 'tuyệt vời') đi kèm chờ đợi lâu là mỉa mai mang cảm xúc tiêu cực.</field>
+            <field name="is_anchor" eval="True"/>
+        </record>
+        <record id="exemplar_sarcasm_next_time_skip" model="cdpy.sentiment.exemplar">
+            <field name="name">Mỉa mai lần sau né sự kiện</field>
+            <field name="sample_text">Tổ chức kiểu này chắc lần sau em xin kiếu, không dám quay lại nữa.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">sarcasm</field>
+            <field name="rationale">Cách nói bóng gió thể hiện sự thất vọng sâu sắc và từ chối quay lại.</field>
+        </record>
+        <record id="exemplar_sarcasm_checkin_queue" model="cdpy.sentiment.exemplar">
+            <field name="name">Mỉa mai xếp hàng check-in</field>
+            <field name="sample_text">Quá chuyên nghiệp luôn, đứng phơi nắng cả tiếng đồng hồ vẫn chưa quét xong mã QR.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">sarcasm</field>
+            <field name="rationale">Cụm 'quá chuyên nghiệp' mâu thuẫn với việc phải đứng đợi cả tiếng là lời chê mỉa mai.</field>
+        </record>
+        <record id="exemplar_sarcasm_no_support" model="cdpy.sentiment.exemplar">
+            <field name="name">Mỉa mai không có hỗ trợ</field>
+            <field name="sample_text">Hỗ trợ nhanh ghê, nhắn từ sáng tới chiều chẳng thấy ai thèm phản hồi.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">sarcasm</field>
+            <field name="rationale">Khen ngược 'nhanh ghê' khi bị bỏ mặc không phản hồi là bất mãn tiêu cực.</field>
+        </record>
+        <record id="exemplar_sarcasm_price_jump" model="cdpy.sentiment.exemplar">
+            <field name="name">Mỉa mai giá vé bất hợp lý</field>
+            <field name="sample_text">Giá vé hợp lý thật đấy, thu tiền VIP mà chỗ ngồi còn không có.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">sarcasm</field>
+            <field name="rationale">Khen ngược 'hợp lý thật đấy' kèm khiếu nại chất lượng chỗ ngồi là tiêu cực.</field>
+        </record>
+        <record id="exemplar_sarcasm_english" model="cdpy.sentiment.exemplar">
+            <field name="name">English sarcastic complaint</field>
+            <field name="sample_text">Awesome organization, waited over an hour and nobody even checked our tickets.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">sarcasm</field>
+            <field name="rationale">Sarcastic praise ('Awesome') paired with long waiting and neglected check-in is negative.</field>
+        </record>
+
+        <!-- 2. POLICY INQUIRY (Hỏi chính sách hoàn/đổi/hủy -> neutral) -->
+        <record id="exemplar_policy_refund_question" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi chính sách hoàn tiền trước khi mua</field>
+            <field name="sample_text">Cho mình hỏi chính sách hoàn tiền hoặc đổi tên vé nếu hôm đó bận đột xuất?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">policy_inquiry</field>
+            <field name="rationale">Khách hỏi thông tin chính sách hoàn/đổi vé bình thường, không có thái độ bất mãn.</field>
+            <field name="is_anchor" eval="True"/>
+        </record>
+        <record id="exemplar_policy_cancel_procedure" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi điều kiện hủy vé</field>
+            <field name="sample_text">Sự kiện này có hỗ trợ hủy vé trước 3 ngày không ạ, điều kiện cụ thể thế nào?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">policy_inquiry</field>
+            <field name="rationale">Câu hỏi quy trình hủy vé mang tính tìm hiểu thông tin, gán nhãn trung tính.</field>
+        </record>
+        <record id="exemplar_policy_invoice_vat" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi quy trình xuất hóa đơn</field>
+            <field name="sample_text">Bên mình mua vé công ty thì quy trình xuất hóa đơn VAT và hoàn phí nếu đổi số lượng ra sao?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">policy_inquiry</field>
+            <field name="rationale">Hỏi thủ tục xuất hóa đơn và điều chỉnh số lượng vé là yêu cầu nghiệp vụ trung tính.</field>
+        </record>
+        <record id="exemplar_policy_transfer_ticket" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi chuyển nhượng vé</field>
+            <field name="sample_text">Mình muốn hỏi nếu không tham dự được thì có được chuyển nhượng vé cho đồng nghiệp không?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">policy_inquiry</field>
+            <field name="rationale">Hỏi khả năng chuyển nhượng vé bình thường, không có tín hiệu tiêu cực.</field>
+        </record>
+        <record id="exemplar_policy_refund_english" model="cdpy.sentiment.exemplar">
+            <field name="name">English refund policy question</field>
+            <field name="sample_text">Could you share your refund and ticket cancellation policy before we book group seats?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">policy_inquiry</field>
+            <field name="rationale">Polite pre-purchase policy inquiry is neutral, not a refund complaint.</field>
+        </record>
+        <record id="exemplar_policy_checkin_rule" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi quy định check-in trễ</field>
+            <field name="sample_text">Cho em hỏi nếu đến muộn 15 phút thì cổng check-in có còn mở không?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">policy_inquiry</field>
+            <field name="rationale">Câu hỏi quy định tham dự trung tính, không biểu lộ phàn nàn.</field>
+        </record>
+
+        <!-- 3. NEGATION (Phủ định từ tiêu cực -> positive / neutral) -->
+        <record id="exemplar_negation_not_bad" model="cdpy.sentiment.exemplar">
+            <field name="name">Phủ định: Không tệ chút nào</field>
+            <field name="sample_text">Sự kiện tổ chức không tệ chút nào, âm thanh ánh sáng và hỗ trợ đều rất ổn.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">negation</field>
+            <field name="rationale">'Không tệ' là cấu trúc phủ định mang nghĩa khen ngợi (positive), không phải tiêu cực.</field>
+        </record>
+        <record id="exemplar_negation_no_error" model="cdpy.sentiment.exemplar">
+            <field name="name">Phủ định: Chưa thấy lỗi gì</field>
+            <field name="sample_text">Mình đặt vé online nhanh lắm, chưa thấy lỗi gì cả, cảm ơn BTC.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">negation</field>
+            <field name="rationale">'Chưa thấy lỗi' kết hợp cảm ơn là trải nghiệm tích cực.</field>
+        </record>
+        <record id="exemplar_negation_no_complaint" model="cdpy.sentiment.exemplar">
+            <field name="name">Phủ định: Không có gì phàn nàn</field>
+            <field name="sample_text">Mọi thứ ổn áp, không có gì để phàn nàn hay khiếu nại cả.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">negation</field>
+            <field name="rationale">Phủ định 'không có gì để phàn nàn' biểu đạt sự hài lòng.</field>
+        </record>
+        <record id="exemplar_negation_not_slow" model="cdpy.sentiment.exemplar">
+            <field name="name">Phủ định: Không hề chậm</field>
+            <field name="sample_text">Tưởng thủ tục lâu nhưng check-in không hề chậm, nhân viên hướng dẫn rõ ràng.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">negation</field>
+            <field name="rationale">Phủ định 'không hề chậm' kèm lời khen hướng dẫn rõ ràng là tích cực.</field>
+        </record>
+        <record id="exemplar_negation_neutral_no_issue" model="cdpy.sentiment.exemplar">
+            <field name="name">Phủ định trung tính: Không có vấn đề</field>
+            <field name="sample_text">Thanh toán không có vấn đề gì, mình chỉ muốn xác nhận lại giờ khai mạc thôi.</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">negation</field>
+            <field name="rationale">Xác nhận không có lỗi thanh toán và hỏi giờ khai mạc là trung tính.</field>
+        </record>
+        <record id="exemplar_negation_english" model="cdpy.sentiment.exemplar">
+            <field name="name">English negation positive</field>
+            <field name="sample_text">Registration was not bad at all, no issues with the QR code and smooth entry.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">negation</field>
+            <field name="rationale">'Not bad at all' and 'no issues' indicate positive experience.</field>
+        </record>
+
+        <!-- 4. COMPLAINT (Khiếu nại / Bất mãn thực sự -> negative) -->
+        <record id="exemplar_complaint_demand_refund" model="cdpy.sentiment.exemplar">
+            <field name="name">Bức xúc đòi hoàn tiền ngay</field>
+            <field name="sample_text">Tôi rất thất vọng, chương trình đổi giờ không báo trước, yêu cầu hoàn tiền ngay lập tức!</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Khách bức xúc trực tiếp và đòi hoàn tiền do sai sót vận hành.</field>
+        </record>
+        <record id="exemplar_complaint_wrong_price" model="cdpy.sentiment.exemplar">
+            <field name="name">Khiếu nại sai giá vé</field>
+            <field name="sample_text">Trên website ghi một giá nhưng thanh toán lại thu sai giá cao hơn, làm ăn vô trách nhiệm quá.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Khiếu nại sai lệch giá thanh toán và chê trách BTC.</field>
+        </record>
+        <record id="exemplar_complaint_qr_broken" model="cdpy.sentiment.exemplar">
+            <field name="name">Bực mình vì lỗi mã QR</field>
+            <field name="sample_text">Mã vé QR bị lỗi không quét được ở cổng, chờ mãi không ai giải quyết rất bực mình.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Gặp lỗi kỹ thuật check-in kèm trạng thái bực mình là tiêu cực.</field>
+        </record>
+        <record id="exemplar_complaint_rude_staff" model="cdpy.sentiment.exemplar">
+            <field name="name">Phàn nàn thái độ nhân viên</field>
+            <field name="sample_text">Dịch vụ quá tệ, nhân viên trả lời cộc lốc và không hỗ trợ khách hàng gì cả.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Phàn nàn trực diện về thái độ phục vụ kém.</field>
+        </record>
+        <record id="exemplar_complaint_web_bug" model="cdpy.sentiment.exemplar">
+            <field name="name">Bực xúc web đặt vé lỗi liên tục</field>
+            <field name="sample_text">Web đăng ký bị lỗi hoài, điền thông tin 3 lần đều văng ra, quá kém!</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Lỗi lặp lại gây ức chế cho khách khi mua vé.</field>
+        </record>
+        <record id="exemplar_complaint_scam" model="cdpy.sentiment.exemplar">
+            <field name="name">Nghi ngờ lừa đảo chưa nhận vé</field>
+            <field name="sample_text">Chuyển khoản từ hôm qua mà chưa thấy gửi vé, các anh chị lừa đảo khách hàng à?</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Mất niềm tin nghiêm trọng sau khi đã chuyển khoản mà chưa nhận vé.</field>
+        </record>
+        <record id="exemplar_complaint_group_delay" model="cdpy.sentiment.exemplar">
+            <field name="name">Khách đoàn bất mãn chờ báo giá lâu</field>
+            <field name="sample_text">Công ty tôi hỏi mua 20 vé đoàn mà chờ 2 ngày không ai báo giá, rất không hài lòng.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Khách doanh nghiệp bất mãn rõ ràng vì chậm phản hồi.</field>
+        </record>
+        <record id="exemplar_complaint_english" model="cdpy.sentiment.exemplar">
+            <field name="name">English direct complaint</field>
+            <field name="sample_text">Terrible experience, my payment failed twice and support never replied. I want a refund.</field>
+            <field name="sentiment_label">negative</field>
+            <field name="category">complaint</field>
+            <field name="rationale">Explicit negative experience and refund demand.</field>
+        </record>
+
+        <!-- 5. PRAISE (Khen ngợi / Hài lòng -> positive) -->
+        <record id="exemplar_praise_helpful_support" model="cdpy.sentiment.exemplar">
+            <field name="name">Cảm ơn tư vấn nhiệt tình</field>
+            <field name="sample_text">Cảm ơn bạn đã hỗ trợ rất nhiệt tình và rõ ràng, mình đã đăng ký vé xong rồi!</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">praise</field>
+            <field name="rationale">Lời cảm ơn và đánh giá cao sự hỗ trợ rõ ràng, nhiệt tình.</field>
+        </record>
+        <record id="exemplar_praise_fast_booking" model="cdpy.sentiment.exemplar">
+            <field name="name">Hài lòng đặt vé nhanh chóng</field>
+            <field name="sample_text">Đặt vé rất nhanh chóng, thông tin sự kiện đầy đủ và dễ hiểu, rất hài lòng.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">praise</field>
+            <field name="rationale">Trải nghiệm mượt mà và khẳng định hài lòng.</field>
+        </record>
+        <record id="exemplar_praise_great_event" model="cdpy.sentiment.exemplar">
+            <field name="name">Khen chất lượng hội thảo</field>
+            <field name="sample_text">Hội thảo hôm nay rất bổ ích, diễn giả chia sẻ hay và BTC chuẩn bị chu đáo.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">praise</field>
+            <field name="rationale">Phản hồi tích cực về nội dung và khâu tổ chức.</field>
+        </record>
+        <record id="exemplar_praise_ai_useful" model="cdpy.sentiment.exemplar">
+            <field name="name">Khen trợ lý trả lời hữu ích</field>
+            <field name="sample_text">Trợ lý trả lời đúng trọng tâm và hữu ích quá, cảm ơn nhiều nhé!</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">praise</field>
+            <field name="rationale">Khen trực tiếp chất lượng hỗ trợ.</field>
+        </record>
+        <record id="exemplar_praise_english" model="cdpy.sentiment.exemplar">
+            <field name="name">English satisfied customer</field>
+            <field name="sample_text">Thanks a lot for the quick and helpful response, looking forward to the event!</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">praise</field>
+            <field name="rationale">Clear gratitude and positive anticipation.</field>
+        </record>
+        <record id="exemplar_praise_resolved_well" model="cdpy.sentiment.exemplar">
+            <field name="name">Hài lòng sau khi được xử lý sự cố</field>
+            <field name="sample_text">Mình đã nhận được vé mới rồi, cảm ơn CSKH xử lý rất nhanh và chuyên nghiệp.</field>
+            <field name="sentiment_label">positive</field>
+            <field name="category">praise</field>
+            <field name="rationale">Khách hài lòng sau khi vấn đề được giải quyết nhanh chóng.</field>
+        </record>
+
+        <!-- 6. GENERAL (Hỏi thông tin sự kiện -> neutral) -->
+        <record id="exemplar_general_ticket_price" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi giá vé và chỗ trống</field>
+            <field name="sample_text">Sự kiện này còn những hạng vé nào, ticket online giá bao nhiêu và còn bao nhiêu chỗ?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">general</field>
+            <field name="rationale">Câu hỏi thông tin giá vé và số lượng chỗ trống bình thường.</field>
+        </record>
+        <record id="exemplar_general_schedule_venue" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi thời gian và địa điểm</field>
+            <field name="sample_text">Cho hỏi hội thảo diễn ra lúc mấy giờ và địa chỉ hội trường ở quận nào?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">general</field>
+            <field name="rationale">Câu hỏi lịch trình và địa điểm thuần túy.</field>
+        </record>
+        <record id="exemplar_general_group_booking" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi đăng ký nhóm doanh nghiệp</field>
+            <field name="sample_text">Bên công ty mình dự định đăng ký 15 người tham dự thì có ưu đãi nhóm không?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">general</field>
+            <field name="rationale">Câu hỏi thương mại tìm hiểu ưu đãi mua nhóm, không mang sắc thái cảm xúc mạnh.</field>
+        </record>
+        <record id="exemplar_general_parking" model="cdpy.sentiment.exemplar">
+            <field name="name">Hỏi bãi gửi xe và agenda</field>
+            <field name="sample_text">Địa điểm tổ chức có chỗ gửi xe ô tô không và khi nào có lịch trình diễn giả chi tiết?</field>
+            <field name="sentiment_label">neutral</field>
+            <field name="category">general</field>
+            <field name="rationale">Hỏi thông tin hậu cần thông thường.</field>
+        </record>
+    </data>
+</odoo>

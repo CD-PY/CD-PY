@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Extend crm.lead Form, List & Kanban to display ODOO-34 fields (phone only — zero mobile). -->
+    <record id="crm_lead_view_form_cdpy_qualification" model="ir.ui.view">
+        <field name="name">crm.lead.form.cdpy.qualification</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='cdpy_livechat_channel_id']" position="after">
+                <field name="cdpy_event_id" readonly="1"/>
+                <field name="cdpy_ai_qualified" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="crm_lead_view_list_cdpy_qualification" model="ir.ui.view">
+        <field name="name">crm.lead.list.cdpy.qualification</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='cdpy_sentiment_label']" position="after">
+                <field name="cdpy_event_id" optional="show"/>
+                <field name="cdpy_ai_qualified" optional="show"/>
+                <field name="phone" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="cdpy_email_otp_view_list" model="ir.ui.view">
+        <field name="name">cdpy.email.otp.list</field>
+        <field name="model">cdpy.email.otp</field>
+        <field name="arch" type="xml">
+            <list string="Audit OTP Email" create="0" edit="0">
+                <field name="create_date"/>
+                <field name="channel_id"/>
+                <field name="email_normalized"/>
+                <field name="attempts"/>
+                <field name="expires_at"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'verified'"
+                       decoration-warning="state == 'pending'"
+                       decoration-danger="state == 'blocked'"
+                       decoration-muted="state == 'expired'"/>
+            </list>
+        </field>
+    </record>
+</odoo>
