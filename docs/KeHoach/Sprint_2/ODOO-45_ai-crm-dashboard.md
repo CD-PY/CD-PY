@@ -85,3 +85,11 @@ Toàn bộ thay đổi nằm trong `addons/cdpy_crm_automation/`. Chỉ đọc d
 
 - Docker Odoo 19 và PostgreSQL 16, cài mới và nâng cấp đều đạt 51/51 test CRM, gồm 6 ca dashboard. Chrome xác nhận quản lý thiếu quyền thấy cảnh báo và không có KPI, đủ quyền thấy 2 phiên và 2 Lead. Khoảng 365 ngày hợp lệ, 366 ngày bị chặn, đặt lại bộ lọc thành công.
 - 10.003 phiên giả lập, cùng kết quả 2 phiên chuyển đổi và 10.001 phiên bàn giao, tiêu cực. Hai lượt đo lại bằng tracemalloc, bộ nhớ Python đỉnh từ 2,52 MB xuống 0,52–0,53 MB, truy vấn từ 6 lên 26, thời gian từ 42–64 ms lên 250–251 ms. Đây là đánh đổi để giới hạn bộ nhớ, chưa đo trên dữ liệu sản xuất.
+
+### ODOO-45 — Tự cập nhật báo cáo khi đổi bộ lọc
+
+- Lỗi trên Chrome: sau khi đổi sự kiện hoặc ngày, KPI và bảng vẫn thuộc bộ lọc cũ cho đến khi bấm Cập nhật.
+- Sửa trong OWL của dashboard. Tự tải khi đổi sự kiện hoặc ngày hợp lệ, ẩn số liệu cũ khi chờ hoặc khi ngày không hợp lệ. Giữ Cập nhật và Đặt lại. Chỉ hiển thị kết quả của bộ lọc mới nhất.
+- Hồi quy trên Chrome với sự kiện, hai mốc ngày, khoảng không hợp lệ, đổi nhanh, làm mới và đặt lại. Chạy test CRM trên DB QA riêng. Không đổi backend và luồng OTP.
+- QA 30/12/2026 trên Odoo 19 và PostgreSQL 16 đạt 51/51 test CRM khi cài và 51/51 khi nâng cấp. Sau khi chỉnh kiểm tra ngày trên giao diện, đã chạy lại nâng cấp và Chrome. Kiểm tra JS, Python, XML và manifest đạt.
+- Chrome xác nhận tự đổi KPI và bảng từ tổng 3 phiên (33,33%) sang Workshop 2 phiên (50%) và Expo 1 phiên (0%). Đã thử hai mốc ngày, xóa ngày, đảo ngày, giới hạn 365/366 ngày, sửa sau lỗi, làm mới, đặt lại trên màn hình 390 px. Khi trì hoãn phản hồi Workshop 900 ms rồi chọn Expo, kết quả cuối vẫn là Expo.
