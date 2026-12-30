@@ -11,15 +11,23 @@ export class AiCrmDashboard extends Component {
 
     setup() {
         this.orm = useService("orm");
+        this.requestId = 0;
         this.state = useState({
-            data: null, loading: false, error: "",
+            data: null, events: [], loading: false, error: "",
             start: "", end: "", eventId: "",
         });
         onWillStart(() => this.load());
     }
 
-    async load() {
-        if (this.state.loading) {
+    async load(event) {
+        // A later filter change (even an invalid date) supersedes any pending response.
+        const requestId = ++this.requestId;
+        this.state.data = null;
+        // The other input's min/max may still reflect the previous Owl render.
+        const { start, end } = this.state;
+        if (event && (!start || !end || start > end)) {
+            this.state.loading = false;
+            this.state.error = _t("Hãy chọn đủ hai ngày và đảm bảo ngày bắt đầu không sau ngày kết thúc.");
             return;
         }
         this.state.loading = true;
@@ -30,14 +38,21 @@ export class AiCrmDashboard extends Component {
                 date_to: this.state.end || null,
                 event_id: this.state.eventId ? Number(this.state.eventId) : null,
             });
+            if (requestId !== this.requestId) {
+                return;
+            }
+            this.state.events = data.events;
             this.state.data = data;
             this.state.start = data.date_from;
             this.state.end = data.date_to;
         } catch (error) {
-            this.state.data = null;
-            this.state.error = error.data?.message || _t("Chưa tải được báo cáo. Vui lòng thử lại.");
+            if (requestId === this.requestId) {
+                this.state.error = error.data?.message || _t("Chưa tải được báo cáo. Vui lòng thử lại.");
+            }
         } finally {
-            this.state.loading = false;
+            if (requestId === this.requestId) {
+                this.state.loading = false;
+            }
         }
     }
 
