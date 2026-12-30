@@ -73,6 +73,12 @@ class TestCdpyBtcCopilot(TransactionCase):
 
         session.draft_input = "200 người, mô tả: Chương trình giao lưu tổng kết năm"
         session.action_send_message()
+        # BR-04: even with 5/5 items collected via chat, MUST NOT auto-create event.event before human confirms!
+        self.assertFalse(session.event_id)
+        self.assertIn("CHƯA tự tạo sự kiện", session.last_ai_reply)
+
+        # Explicit human confirmation creates draft event & submits G1
+        session.action_create_event_from_g1_draft()
         self.assertTrue(session.event_id)
         self.assertEqual(session.event_id.name, "Gala Cuối Năm")
         self.assertFalse(session.event_id.is_published)
@@ -91,6 +97,8 @@ class TestCdpyBtcCopilot(TransactionCase):
             }
         )
         session.action_send_message()
+        self.assertFalse(session.event_id)
+        session.action_create_event_from_g1_draft()
         event = session.event_id
         self.assertTrue(event)
         self.assertEqual(self._gate(event, "G1").state, "submitted")
@@ -176,6 +184,8 @@ class TestCdpyBtcCopilot(TransactionCase):
             }
         )
         session.action_send_message()
+        self.assertFalse(session.event_id)
+        session.action_create_event_from_g1_draft()
         event = session.event_id
         self.assertTrue(event)
 

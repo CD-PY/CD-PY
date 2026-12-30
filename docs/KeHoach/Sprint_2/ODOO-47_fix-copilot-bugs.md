@@ -24,3 +24,9 @@
 - Chạm `models/btc_copilot.py` và `static/src/backend/btc_unified_chatbox.*` (không đổi schema DB, không đổi `security/`, không sửa `event_gate.py` / `event_event.py`).
 - Bắt buộc chạy test hồi quy toàn bộ `/cdpy_event_workflow` (`ODOO-29`, `ODOO-30`, `ODOO-43`, `ODOO-44`, `ODOO-47`) đạt `0 ERROR / 0 CRITICAL`.
 
+## 4. Nhật ký sửa lỗi sau review (Revision)
+- `2026-12-30 (ODOO-48 — Fix BR-04 & Local TZ theo review ODOO-44/ODOO-47)`:
+  - Sửa lỗi `BR-04` trong `_execute_agent_turn`: khi chat hoặc bấm quick prompt *"Điền nhanh G1 (5 mục)"* đủ 5/5 mục, chỉ điền sẵn vào thẻ xem trước G1 (không tự tạo `event.event` hay tự trình duyệt G1 cho đến khi bấm xác nhận **"Tạo sự kiện nháp & Mở G1"**), đồng thời xóa nhánh thừa `if dup:`.
+  - Sửa toàn bộ 4 vị trí còn gọi `.strftime('%d/%m/%Y %H:%M')` trên `datetime` UTC sang `self._format_local_dt(...)` để tin nhắn phản hồi & xác nhận của bot hiển thị đúng giờ địa phương (vd `09:00` thay vì `02:00` UTC).
+  - Bổ sung test `test_04_quick_prompt_g1_does_not_auto_create_and_shows_local_time` và cập nhật `test_btc_copilot.py` theo đúng `BR-04`.
+

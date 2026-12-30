@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Inherit Event Ticket inline list (Odoo 19 standard <list>) for Early Bird / Tier pricing -->
+    <record id="view_event_ticket_list_inherit_cdpy_policy" model="ir.ui.view">
+        <field name="name">event.event.ticket.list.inherit.cdpy.policy</field>
+        <field name="model">event.event.ticket</field>
+        <field name="inherit_id" ref="event.event_event_ticket_view_tree_from_event"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="cdpy_price_tier" optional="show"/>
+                <field name="cdpy_regular_price" optional="show"/>
+                <field name="cdpy_promo_price" optional="show"/>
+                <field name="cdpy_promo_date_start" optional="hide"/>
+                <field name="cdpy_promo_date_end" optional="hide"/>
+                <field name="cdpy_effective_price" optional="show" readonly="1"/>
+                <field
+                    name="cdpy_tier_status"
+                    widget="badge"
+                    optional="show"
+                    decoration-success="cdpy_tier_status == 'active'"
+                    decoration-info="cdpy_tier_status == 'upcoming'"
+                    decoration-muted="cdpy_tier_status in ('standard', 'expired')"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Inherit Event Ticket popup form -->
+    <record id="view_event_ticket_form_inherit_cdpy_policy" model="ir.ui.view">
+        <field name="name">event.event.ticket.form.inherit.cdpy.policy</field>
+        <field name="model">event.event.ticket</field>
+        <field name="inherit_id" ref="event.event_event_ticket_view_form_from_event"/>
+        <field name="arch" type="xml">
+            <xpath expr="//sheet/group" position="after">
+                <group string="Chính sách giá theo đợt (Early Bird / Standard / VIP)" name="cdpy_ticket_policy_group">
+                    <group>
+                        <field name="cdpy_price_tier"/>
+                        <field name="cdpy_regular_price"/>
+                        <field name="cdpy_promo_price"/>
+                    </group>
+                    <group>
+                        <field name="cdpy_promo_date_start"/>
+                        <field name="cdpy_promo_date_end"/>
+                        <field name="cdpy_effective_price" readonly="1"/>
+                        <field
+                            name="cdpy_tier_status"
+                            widget="badge"
+                            readonly="1"
+                            decoration-success="cdpy_tier_status == 'active'"
+                            decoration-info="cdpy_tier_status == 'upcoming'"
+                            decoration-muted="cdpy_tier_status in ('standard', 'expired')"/>
+                    </group>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Inherit Cancel Event Wizard to add batch refund & attendee notification options -->
+    <record id="view_cdpy_event_cancel_wizard_form_inherit_refund" model="ir.ui.view">
+        <field name="name">cdpy.event.cancel.wizard.form.inherit.refund</field>
+        <field name="model">cdpy.event.cancel.wizard</field>
+        <field name="inherit_id" ref="cdpy_event_workflow.view_cdpy_event_cancel_wizard_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='cancel_reason']" position="after">
+                <field name="create_refund_requests"/>
+                <field name="notify_attendees"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Refund / Cancellation Request Views -->
+    <record id="view_cdpy_event_refund_list" model="ir.ui.view">
+        <field name="name">cdpy.event.refund.request.list</field>
+        <field name="model">cdpy.event.refund.request</field>
+        <field name="arch" type="xml">
+            <list string="Yêu cầu hoàn / hủy vé" delete="0">
+                <field name="name"/>
+                <field name="event_id"/>
+                <field name="attendee_name"/>
+                <field name="attendee_email" optional="show"/>
+                <field name="ticket_id" optional="show"/>
+                <field name="ticket_order_ref" optional="hide"/>
+                <field name="refund_amount"/>
+                <field name="source" widget="badge"/>
+                <field
+                    name="state"
+                    widget="badge"
+                    decoration-warning="state == 'pending_review'"
+                    decoration-info="state == 'approved'"
+                    decoration-success="state == 'refunded'"
+                    decoration-danger="state == 'rejected'"/>
+                <field name="approver_id" optional="show"/>
+                <field name="notified_at" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_cdpy_event_refund_form" model="ir.ui.view">
+        <field name="name">cdpy.event.refund.request.form</field>
+        <field name="model">cdpy.event.refund.request</field>
+        <field name="arch" type="xml">
+            <form string="Chi tiết yêu cầu hoàn / hủy vé" delete="0">
+                <header>
+                    <button
+                        name="action_approve"
+                        type="object"
+                        string="Duyệt hủy vé"
+                        class="btn-primary"
+                        invisible="state != 'pending_review'"
+                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                    <button
+                        name="action_mark_refunded"
+                        type="object"
+                        string="Xác nhận đã hoàn tiền"
+                        class="btn-success"
+                        invisible="state != 'approved'"
+                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                    <button
+                        name="action_reject"
+                        type="object"
+                        string="Từ chối"
+                        class="btn-danger"
+                        invisible="state != 'pending_review'"
+                        groups="cdpy_event_workflow.group_cdpy_gate_approver"/>
+                    <field name="state" widget="statusbar" statusbar_visible="pending_review,approved,refunded,rejected"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Thông tin đăng ký &amp; sự kiện">
+                            <field name="event_id" readonly="state != 'pending_review'"/>
+                            <field name="registration_id" readonly="state != 'pending_review'"/>
+                            <field name="ticket_id" readonly="state != 'pending_review'"/>
+                            <field name="attendee_name" readonly="state != 'pending_review'"/>
+                            <field name="attendee_email" readonly="state != 'pending_review'"/>
+                            <field name="partner_id" readonly="state != 'pending_review'"/>
+                        </group>
+                        <group string="Hoàn tiền &amp; Kiểm toán (BR-04)">
+                            <field name="source" readonly="state != 'pending_review'"/>
+                            <field name="ticket_order_ref" readonly="state != 'pending_review'"/>
+                            <field name="refund_amount" readonly="state != 'pending_review'"/>
+                            <field name="requested_by" readonly="1"/>
+                            <field name="approver_id" readonly="1"/>
+                            <field name="approved_at" readonly="1"/>
+                            <field name="refunded_at" readonly="1"/>
+                            <field name="notified_at" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="reason" readonly="state != 'pending_review'" placeholder="Nhập lý do hoàn / hủy vé..."/>
+                        <field name="note" placeholder="Ghi chú duyệt hoặc lý do từ chối (bắt buộc khi từ chối)..."/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_cdpy_event_refund_search" model="ir.ui.view">
+        <field name="name">cdpy.event.refund.request.search</field>
+        <field name="model">cdpy.event.refund.request</field>
+        <field name="arch" type="xml">
+            <search string="Tìm yêu cầu hoàn / hủy vé">
+                <field name="name"/>
+                <field name="event_id"/>
+                <field name="attendee_name"/>
+                <field name="attendee_email"/>
+                <field name="ticket_order_ref"/>
+                <filter name="filter_pending" string="Chờ duyệt" domain="[('state', '=', 'pending_review')]"/>
+                <filter name="filter_approved" string="Đã duyệt hủy vé" domain="[('state', '=', 'approved')]"/>
+                <filter name="filter_refunded" string="Đã hoàn tiền" domain="[('state', '=', 'refunded')]"/>
+                <filter name="filter_event_cancelled" string="Do hủy sự kiện" domain="[('source', '=', 'event_cancelled')]"/>
+                <group>
+                    <filter name="group_event" string="Sự kiện" context="{'group_by': 'event_id'}"/>
+                    <filter name="group_state" string="Trạng thái" context="{'group_by': 'state'}"/>
+                    <filter name="group_source" string="Nguồn phát sinh" context="{'group_by': 'source'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_cdpy_event_refund_request" model="ir.actions.act_window">
+        <field name="name">Yêu cầu hoàn / hủy vé</field>
+        <field name="res_model">cdpy.event.refund.request</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_cdpy_event_refund_list"/>
+        <field name="search_view_id" ref="view_cdpy_event_refund_search"/>
+    </record>
+
+    <!-- Add Refund Requests tab on Event Form -->
+    <record id="view_event_form_inherit_cdpy_refunds" model="ir.ui.view">
+        <field name="name">event.event.form.inherit.cdpy.refunds</field>
+        <field name="model">event.event</field>
+        <field name="inherit_id" ref="cdpy_event_workflow.view_event_form_inherit_cdpy_gates"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='cdpy_event_incidents']" position="after">
+                <page name="cdpy_event_refunds" string="Yêu cầu hoàn / hủy vé" groups="event.group_event_user">
+                    <field name="cdpy_refund_request_ids" nolabel="1">
+                        <list delete="0">
+                            <field name="name"/>
+                            <field name="attendee_name"/>
+                            <field name="ticket_id"/>
+                            <field name="refund_amount"/>
+                            <field name="source" widget="badge"/>
+                            <field
+                                name="state"
+                                widget="badge"
+                                decoration-warning="state == 'pending_review'"
+                                decoration-info="state == 'approved'"
+                                decoration-success="state == 'refunded'"
+                                decoration-danger="state == 'rejected'"/>
+                            <field name="approver_id" optional="show"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Menu under Events -->
+    <menuitem
+        id="menu_cdpy_event_refund_requests"
+        name="Yêu cầu hoàn / hủy vé"
+        parent="event.event_main_menu"
+        action="action_cdpy_event_refund_request"
+        sequence="48"
+        groups="event.group_event_user"/>
+</odoo>

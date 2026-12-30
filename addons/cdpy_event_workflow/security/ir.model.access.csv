@@ -10,3 +10,5 @@ access_cdpy_btc_chat_session_user,cdpy.btc.chat.session event user,model_cdpy_bt
 access_cdpy_btc_chat_session_approver,cdpy.btc.chat.session approver,model_cdpy_btc_chat_session,cdpy_event_workflow.group_cdpy_gate_approver,1,1,1,1
 access_cdpy_btc_chat_message_user,cdpy.btc.chat.message event user,model_cdpy_btc_chat_message,event.group_event_user,1,0,1,0
 access_cdpy_btc_chat_message_approver,cdpy.btc.chat.message approver,model_cdpy_btc_chat_message,cdpy_event_workflow.group_cdpy_gate_approver,1,0,1,0
+access_cdpy_event_refund_user,cdpy.event.refund.request event user,model_cdpy_event_refund_request,event.group_event_user,1,1,1,0
+access_cdpy_event_refund_approver,cdpy.event.refund.request approver,model_cdpy_event_refund_request,cdpy_event_workflow.group_cdpy_gate_approver,1,1,1,0
