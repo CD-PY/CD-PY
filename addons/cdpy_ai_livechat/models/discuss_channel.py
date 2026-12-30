@@ -193,6 +193,7 @@ class DiscussChannel(models.Model):
                 "role": role,
                 "author": author,
                 "text": text,
+                "date": (msg.date.isoformat() + "Z") if msg.date else "",
             })
         return result
 

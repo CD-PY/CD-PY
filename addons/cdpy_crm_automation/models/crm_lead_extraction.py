@@ -177,7 +177,17 @@ class CrmLeadQualification(models.Model):
             partner.signup_prepare(signup_type="signup")
             template = self.env.ref("auth_signup.set_password_email", raise_if_not_found=False)
             if template:
-                template.sudo().send_mail(new_user.id, force_send=False)
+                icp = self.env["ir.config_parameter"].sudo()
+                sender = (icp.get_param("mail.default.from") or "").strip()
+                if not sender:
+                    smtp_server = self.env["ir.mail_server"].sudo().search(
+                        [("active", "=", True)], order="sequence, id", limit=1
+                    )
+                    sender = (smtp_server.smtp_user or "").strip() if smtp_server else ""
+                if sender and "<" not in sender:
+                    sender = f"Trợ lý AI Sự kiện CD-PY <{sender}>"
+                email_values = {"email_from": sender} if sender else None
+                template.sudo().send_mail(new_user.id, force_send=True, email_values=email_values)
                 mail_sent = True
         except Exception as exc:
             _logger.warning("CDPY auth_signup mail dispatch failed for user %s: %s", new_user.id, exc)

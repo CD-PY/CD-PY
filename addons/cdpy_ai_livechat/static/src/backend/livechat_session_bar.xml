@@ -4,7 +4,7 @@
         <xpath expr="//t[@t-if='thread']" position="replace">
             <t t-if="thread">
                 <div class="d-flex flex-column h-100 w-100">
-                    <div class="o_cdpy_session_bar d-flex flex-wrap align-items-center justify-content-between gap-2 px-3 py-2 border-bottom bg-view flex-shrink-0">
+                    <div class="o_cdpy_session_bar d-flex flex-wrap align-items-center justify-content-start gap-2 px-3 py-2 border-bottom bg-view flex-shrink-0">
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             <span t-if="cdpyEventLabel" t-key="'ev_set'" class="badge text-bg-light border">
                                 Sự kiện: <span t-esc="cdpyEventLabel"/>

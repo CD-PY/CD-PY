@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<templates xml:space="preserve">
+    <t t-name="cdpy_crm_automation.CdpyVndNumberField">
+        <span t-if="props.readonly" t-esc="readonlyLabel"/>
+        <input t-else=""
+               type="text"
+               inputmode="numeric"
+               class="o_input"
+               t-att-id="props.id"
+               t-att-value="displayValue"
+               t-on-input="onInput"
+               autocomplete="off"/>
+    </t>
+</templates>

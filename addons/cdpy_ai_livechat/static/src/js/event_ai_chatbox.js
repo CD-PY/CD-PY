@@ -60,7 +60,66 @@
             busy: false,
             sessionReady: false,
             pollTimer: null,
+            lastMsgDate: null,
         };
+
+        const DIVIDER_GAP_MS = 15 * 60 * 1000;
+
+        function pad2(n) {
+            return String(n).padStart(2, "0");
+        }
+
+        function parseMsgDate(raw) {
+            if (!raw) return new Date();
+            const d = raw instanceof Date ? raw : new Date(raw);
+            return isNaN(d.getTime()) ? new Date() : d;
+        }
+
+        function formatTimeHHMM(d) {
+            return pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+        }
+
+        function isSameDay(a, b) {
+            return (
+                a.getFullYear() === b.getFullYear() &&
+                a.getMonth() === b.getMonth() &&
+                a.getDate() === b.getDate()
+            );
+        }
+
+        function formatDividerLabel(d, includeTime) {
+            const now = new Date();
+            const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+            let dayLabel;
+            if (isSameDay(d, now)) {
+                dayLabel = "Hôm nay";
+            } else if (isSameDay(d, yesterday)) {
+                dayLabel = "Hôm qua";
+            } else {
+                dayLabel = pad2(d.getDate()) + "/" + pad2(d.getMonth() + 1) + "/" + d.getFullYear();
+            }
+            return includeTime ? formatTimeHHMM(d) + " " + dayLabel : dayLabel;
+        }
+
+        function maybeInsertTimeDivider(d) {
+            if (!state.lastMsgDate) {
+                const div = document.createElement("div");
+                div.className = "cdpy-time-divider";
+                div.textContent = formatDividerLabel(d, false);
+                messagesEl.appendChild(div);
+                state.lastMsgDate = d;
+                return;
+            }
+            const differentDay = !isSameDay(state.lastMsgDate, d);
+            const gap = d.getTime() - state.lastMsgDate.getTime();
+            if (differentDay || gap >= DIVIDER_GAP_MS) {
+                const div = document.createElement("div");
+                div.className = "cdpy-time-divider";
+                div.textContent = formatDividerLabel(d, true);
+                messagesEl.appendChild(div);
+            }
+            state.lastMsgDate = d;
+        }
 
         function updateModeBadge(mode) {
             state.aiMode = mode || "ai_active";
@@ -80,7 +139,10 @@
             syncPolling();
         }
 
-        function appendMessage(role, author, text) {
+        function appendMessage(role, author, text, rawDate) {
+            const msgDate = parseMsgDate(rawDate);
+            maybeInsertTimeDivider(msgDate);
+
             const row = document.createElement("div");
             row.className = "cdpy-msg-row is-" + role;
 
@@ -99,7 +161,120 @@
 
             const bubble = document.createElement("div");
             bubble.className = "cdpy-msg-bubble";
-            bubble.textContent = text;
+            const textEl = document.createElement("div");
+            textEl.textContent = text;
+            const timeEl = document.createElement("div");
+            timeEl.className = "cdpy-msg-time";
+            timeEl.textContent = formatTimeHHMM(msgDate);
+            bubble.appendChild(textEl);
+            bubble.appendChild(timeEl);
+
+            row.appendChild(authorEl);
+            row.appendChild(bubble);
+            messagesEl.appendChild(row);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+            return row;
+        }
+
+        function renderQuickSuggestions() {
+            const list = document.createElement("div");
+            list.className = "cdpy-quick-list";
+
+            const items = [
+                {
+                    label: "Giá vé & số chỗ còn trống?",
+                    action: function () {
+                        sendQuestion("Sự kiện này còn những hạng vé nào và giá bao nhiêu?");
+                    },
+                },
+                {
+                    label: "Thời gian và địa điểm tổ chức?",
+                    action: function () {
+                        sendQuestion("Thời gian và địa điểm tổ chức sự kiện?");
+                    },
+                },
+                {
+                    label: "Mua vé / Nhận tư vấn qua email",
+                    action: function () {
+                        const buyBtn = document.getElementById("cdpy_chatbox_buy_btn");
+                        if (buyBtn) {
+                            buyBtn.click();
+                        } else {
+                            sendQuestion("Tôi muốn đăng ký mua vé sự kiện.");
+                        }
+                    },
+                },
+                {
+                    label: "Gặp nhân viên CSKH hỗ trợ trực tiếp",
+                    action: function () {
+                        triggerHandover();
+                    },
+                },
+            ];
+
+            for (const item of items) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "cdpy-quick-item";
+
+                const bolt = document.createElement("span");
+                bolt.className = "cdpy-quick-bolt";
+                bolt.textContent = "⚡";
+
+                const text = document.createElement("span");
+                text.textContent = item.label;
+
+                btn.appendChild(bolt);
+                btn.appendChild(text);
+                btn.addEventListener("click", item.action);
+                list.appendChild(btn);
+            }
+
+            messagesEl.appendChild(list);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function appendGreetingMessage() {
+            const msgDate = new Date();
+            maybeInsertTimeDivider(msgDate);
+
+            const row = document.createElement("div");
+            row.className = "cdpy-msg-row is-assistant";
+
+            const authorEl = document.createElement("div");
+            authorEl.className = "cdpy-msg-author";
+            if (botAvatarUrl) {
+                const avatarEl = document.createElement("img");
+                avatarEl.className = "cdpy-msg-avatar";
+                avatarEl.src = botAvatarUrl;
+                avatarEl.alt = "";
+                authorEl.appendChild(avatarEl);
+            }
+            const nameEl = document.createElement("span");
+            nameEl.textContent = "Trợ lý AI";
+            authorEl.appendChild(nameEl);
+
+            const bubble = document.createElement("div");
+            bubble.className = "cdpy-msg-bubble";
+            const textWrap = document.createElement("div");
+            if (eventName) {
+                textWrap.appendChild(document.createTextNode("Xin chào! Bạn đang xem "));
+                const evEl = document.createElement("strong");
+                evEl.className = "cdpy-event-highlight";
+                evEl.textContent = eventName;
+                textWrap.appendChild(evEl);
+                textWrap.appendChild(
+                    document.createTextNode(". Hãy hỏi tôi về giá vé, số chỗ còn lại, lịch trình hoặc chọn nhanh mục bên dưới:")
+                );
+            } else {
+                textWrap.textContent =
+                    "Xin chào! Hãy chọn sự kiện hoặc đặt câu hỏi về vé và lịch tổ chức sự kiện nhé.";
+            }
+            const timeEl = document.createElement("div");
+            timeEl.className = "cdpy-msg-time";
+            timeEl.textContent = formatTimeHHMM(msgDate);
+            bubble.appendChild(textWrap);
+            bubble.appendChild(timeEl);
 
             row.appendChild(authorEl);
             row.appendChild(bubble);
@@ -208,13 +383,19 @@
 
         function renderHistory(messages) {
             messagesEl.textContent = "";
+            state.lastMsgDate = null;
             if (!messages || !messages.length) {
                 appendGreetingMessage();
                 renderQuickSuggestions();
                 return;
             }
             for (const msg of messages) {
-                appendMessage(msg.role || "assistant", msg.author || "Trợ lý AI", msg.text || "");
+                appendMessage(
+                    msg.role || "assistant",
+                    msg.author || "Trợ lý AI",
+                    msg.text || "",
+                    msg.date || null
+                );
             }
         }
 
@@ -282,6 +463,13 @@
             // Trigger reflow so repeat opens always replay the spring animation.
             void panel.offsetWidth;
             panel.classList.add("is-opening");
+            panel.addEventListener(
+                "animationend",
+                function onOpenDone() {
+                    panel.classList.remove("is-opening");
+                },
+                { once: true }
+            );
             window.setTimeout(function () {
                 inputEl.focus();
             }, 120);
@@ -368,6 +556,21 @@
             } finally {
                 setBusy(false);
             }
+        }
+
+        // Toggle 2x expand / restore size button in header
+        const expandBtn = document.getElementById("cdpy_chatbox_expand");
+        if (expandBtn) {
+            expandBtn.addEventListener("click", function () {
+                panel.classList.remove("is-opening", "is-closing");
+                const isExpanded = panel.classList.toggle("is-expanded");
+                expandBtn.textContent = isExpanded ? "⤡" : "⤢";
+                expandBtn.title = isExpanded ? "Thu nhỏ về kích thước ban đầu" : "Phóng to gấp đôi";
+                expandBtn.setAttribute("aria-label", isExpanded ? "Thu nhỏ khung chat" : "Phóng to khung chat");
+                window.setTimeout(function () {
+                    messagesEl.scrollTop = messagesEl.scrollHeight;
+                }, 230);
+            });
         }
 
         launcher.addEventListener("click", openPanel);

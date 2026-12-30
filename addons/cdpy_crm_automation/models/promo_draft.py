@@ -1,7 +1,9 @@
 """FR-08: human-approved promotion drafts and durable, unique mail reservations."""
 import hashlib
 import re
+import unicodedata
 
+from lxml import html
 from psycopg2 import IntegrityError
 
 from odoo import _, api, fields, models
@@ -10,10 +12,27 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from ..services.otp_security import normalize_email, validate_email_format
 
 _PROMO_CODE = re.compile(r"[A-Za-z0-9_-]{1,32}\Z")
+_HIDDEN_STYLE = re.compile(
+    r"(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\s*(?:!important\s*)?(?:;|$)", re.I,
+)
 _PROTECTED = {"state", "approved_by", "sent_at", "mail_id", "send_lead_key", "send_recipient_key",
               "create_uid", "create_date", "write_uid", "write_date"}
 _SALES = "sales_team.group_sale_salesman"
 _MANAGER = "sales_team.group_sale_manager"
+
+
+def _body_text(body):
+    """Read text from a detached HTML tree, never from attributes or comments."""
+    root = html.fragment_fromstring(str(body or ""), create_parent=True)
+    for node in list(root.iterdescendants("*")):
+        if (node.tag in {"script", "style", "template", "head", "noscript"}
+                or "hidden" in node.attrib or _HIDDEN_STYLE.search(node.get("style", ""))):
+            node.drop_tree()
+        elif node.tag == "br" or node.tag in html.defs.block_tags:
+            # Separate paragraphs, but keep a code split by inline formatting intact.
+            node.text = " " + (node.text or "")
+            node.tail = " " + (node.tail or "")
+    return "".join(c for c in root.text_content() if c.isprintable() or c.isspace()).strip()
 
 
 class CdpyCrmPromoDraft(models.Model):
@@ -80,14 +99,21 @@ class CdpyCrmPromoDraft(models.Model):
         return email, company
 
     @api.model
-    def _validate_content(self, vals):
+    def _validate_content(self, vals, *, promo_code=None):
         if "subject" in vals:
             subject = str(vals["subject"] or "").strip()
             if not subject or len(subject) > 255 or any(ch in subject for ch in "\r\n\x00"):
                 raise ValidationError(_("Enter a valid single-line email subject."))
             vals["subject"] = subject
-        if "body_html" in vals and not str(vals["body_html"] or "").strip():
-            raise ValidationError(_("Email content is required."))
+        if "body_html" in vals:
+            text = _body_text(vals["body_html"])
+            if not any(unicodedata.category(c)[0] not in "MZC" for c in text):
+                raise ValidationError(_("Nội dung email không được để trống."))
+            if promo_code and not re.search(rf"(?<![\w-]){re.escape(promo_code)}(?![\w-])", text, re.I):
+                raise ValidationError(_(
+                    "Hãy thêm đúng mã %(code)s vào nội dung email trước khi duyệt. "
+                    "Nếu bản nháp đã được duyệt, hãy hủy và tạo lại.", code=promo_code,
+                ))
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -100,7 +126,7 @@ class CdpyCrmPromoDraft(models.Model):
             if vals.get("draft_type", "promo") != "promo":
                 raise ValidationError(_("This wizard supports promotions only."))
             if not vals.get("subject") or not vals.get("body_html"):
-                raise ValidationError(_("Subject and email content are required."))
+                raise ValidationError(_("Vui lòng nhập tiêu đề và nội dung email."))
             if not vals.get("event_id") or not vals.get("lead_id"):
                 raise ValidationError(_("Event and Lead are required."))
             event = self.env["event.event"].browse(vals["event_id"])
@@ -141,6 +167,8 @@ class CdpyCrmPromoDraft(models.Model):
             draft._lock_for_action()
             if draft.state != "draft":
                 raise UserError(_("Only unapproved drafts may be edited."))
+            if "promo_code" in values and values["promo_code"] != draft.promo_code:
+                raise ValidationError(_("Không thể đổi mã khuyến mãi. Hãy tạo bản nháp mới cho mã khác."))
         return super().write(values)
 
     def unlink(self):
@@ -153,11 +181,12 @@ class CdpyCrmPromoDraft(models.Model):
                 raise UserError(_("Approved or sent promotion records cannot be deleted."))
         return super().unlink()
 
-    def _revalidate_target(self):
+    def _revalidate_for_delivery(self):
         self.ensure_one()
         email, company = self._lead_recipient(self.event_id, self.lead_id)
         if email != self.recipient_email or company != self.company_id:
             raise UserError(_("Recipient changed. Cancel the draft and generate a new one."))
+        self._validate_content({"subject": self.subject, "body_html": self.body_html}, promo_code=self.promo_code)
 
     def action_approve(self):
         self.ensure_one()
@@ -165,8 +194,7 @@ class CdpyCrmPromoDraft(models.Model):
         self._lock_for_action()
         if self.state != "draft":
             raise UserError(_("Only a draft may be approved."))
-        self._revalidate_target()
-        self._validate_content({"subject": self.subject, "body_html": self.body_html})
+        self._revalidate_for_delivery()
         return super(CdpyCrmPromoDraft, self).write({
             "state": "approved", "approved_by": self.env.uid,
         })
@@ -186,7 +214,7 @@ class CdpyCrmPromoDraft(models.Model):
             raise UserError(_("A Sales-approved draft is required before sending."))
         if self.mail_id or self.send_lead_key or self.send_recipient_key:
             raise UserError(_("A send is already reserved for this draft."))
-        self._revalidate_target()
+        self._revalidate_for_delivery()
         lead_key, email_key = self._campaign_keys()
         # Generic existence check across ACL scopes: no recipient or draft data
         # is returned. Normal duplicates are rejected without SQL exception

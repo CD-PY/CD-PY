@@ -9,6 +9,7 @@
                  t-att-data-event-id="event.id"
                  t-att-data-event-name="event.name"/>
 
+            <t t-if="not request.env.user.has_group('base.group_user')">
             <t t-set="cdpy_lc_ch" t-value="request.env['im_livechat.channel'].sudo().search([('cdpy_ai_enabled', '=', True)], limit=1)"/>
             <t t-set="cdpy_theme_key" t-value="cdpy_lc_ch._cdpy_resolve_chat_theme_key() if cdpy_lc_ch else request.env['im_livechat.channel']._cdpy_resolve_chat_theme_key()"/>
             <t t-set="cdpy_icon_url" t-value="cdpy_lc_ch._cdpy_resolve_chat_icon_url() if cdpy_lc_ch else request.env['im_livechat.channel']._cdpy_resolve_chat_icon_url()"/>
@@ -44,6 +45,7 @@
                         </div>
                         <div class="cdpy-chatbox-header-actions">
                             <span id="cdpy_chatbox_mode_badge" class="cdpy-mode-badge">AI trực</span>
+                            <button type="button" id="cdpy_chatbox_expand" class="cdpy-icon-btn cdpy-expand-btn" title="Phóng to gấp đôi" aria-label="Phóng to khung chat">⤢</button>
                             <button type="button" id="cdpy_chatbox_close" class="cdpy-icon-btn" aria-label="Đóng khung chat">×</button>
                         </div>
                     </div>
@@ -67,6 +69,7 @@
                     </form>
                 </div>
             </div>
+            </t>
         </xpath>
     </template>
 </odoo>
