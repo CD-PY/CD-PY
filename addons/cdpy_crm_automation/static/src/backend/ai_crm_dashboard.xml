@@ -6,19 +6,19 @@
                 <header class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                     <div>
                         <h1 class="mb-1">Hiệu quả AI &amp; CRM</h1>
-                        <p class="text-muted mb-0">Theo ngày tạo phiên Live Chat
+                        <p class="text-muted mb-0">Theo ngày tạo phiên Live Chat · Tối đa 365 ngày
                             <t t-if="state.data"> · <t t-esc="state.data.timezone"/></t>
                         </p>
                     </div>
-                    <button type="button" class="btn btn-link" t-on-click="reset" t-att-disabled="state.loading">
+                    <button type="button" class="btn btn-link" t-on-click="reset">
                         <i class="fa fa-undo me-1" aria-hidden="true"/> Đặt lại bộ lọc
                     </button>
                 </header>
-                <form class="o_cdpy_filters" t-on-submit.prevent="load">
+                <form class="o_cdpy_filters" t-on-change="load" t-on-submit.prevent="load">
                     <label>Sự kiện
-                        <select class="form-select" t-model="state.eventId" t-att-disabled="state.loading">
+                        <select class="form-select" t-model="state.eventId">
                             <option value="">Tất cả sự kiện</option>
-                            <option t-foreach="state.data?.events || []" t-as="event" t-key="event.id"
+                            <option t-foreach="state.events" t-as="event" t-key="event.id"
                                     t-att-value="event.id">
                                 <t t-esc="event.name"/> · #<t t-esc="event.id"/>
                             </option>
@@ -26,11 +26,11 @@
                     </label>
                     <label>Từ ngày
                         <input class="form-control" type="date" required="required" t-model="state.start"
-                               t-att-max="state.end" t-att-disabled="state.loading"/>
+                               t-att-max="state.end"/>
                     </label>
                     <label>Đến ngày
                         <input class="form-control" type="date" required="required" t-model="state.end"
-                               t-att-min="state.start" t-att-disabled="state.loading"/>
+                               t-att-min="state.start"/>
                     </label>
                     <button class="btn btn-primary" type="submit" t-att-disabled="state.loading">
                         <i t-att-class="state.loading ? 'fa fa-spinner fa-spin me-1' : 'fa fa-refresh me-1'" aria-hidden="true"/>

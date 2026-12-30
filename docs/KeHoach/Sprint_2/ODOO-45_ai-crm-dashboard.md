@@ -63,3 +63,33 @@ Toàn bộ thay đổi nằm trong `addons/cdpy_crm_automation/`. Chỉ đọc d
 - Trên bản ghép thử với `develop` tại `c533b92`, cài đủ bốn module, chạy riêng `--test-tags /cdpy_crm_automation` sau nâng cấp CRM đạt **40/40** với Odoo 19 và PostgreSQL 16. Gồm cả 3 ca ODOO-45 và 5 ca ODOO-46. Dữ liệu thử riêng, không gửi mail cho khách thật.
 - Toàn bộ bốn module chưa đạt. Odoo báo `0 failed, 4 error(s) of 103 tests`. Cả 4 lỗi ở bước chuẩn bị dữ liệu trong Live Chat, trình G2 khi sự kiện chưa sang Booked. Chạy đối chứng trên `develop` chưa có hai thay đổi cũng gặp 4 lỗi đó và thêm lỗi chuẩn bị ca OTP của CRM. Khi chạy thiếu Event Workflow, TC-LC-07c còn thấy khung chat khách trên trang của nhân viên. Đã tái hiện riêng trên bản gốc. Giữ nguyên mã Live Chat và Event Workflow.
 - Đã kiểm tra cú pháp Python, XML, manifest, khai báo tài nguyên, ACL và `git diff --check`. Trạng thái local, chưa commit, push hoặc mở PR.
+
+### 2026-12-30 (ODOO-45) — Quyền xem KPI và giới hạn truy vấn
+
+**Đã duyệt và triển khai local.** QA trên `develop` tại `ec68523` cho thấy cùng hai phiên, quản lý thiếu nhóm Live Chat thấy 0, quản lý đủ quyền thấy 2. RPC chấp nhận cả khoảng 2000–2099. Chưa đo hiệu năng trên tập lớn.
+
+#### Thay đổi trong cdpy_crm_automation
+
+1. Trong `models/ai_crm_dashboard.py`, kiểm tra thêm `im_livechat.im_livechat_group_user` tại đầu `get_metrics` sau điều kiện quản lý Sales nội bộ. Thiếu nhóm thì trả `AccessError` với nội dung “Bạn cần quyền Người dùng Live Chat để xem báo cáo AI và CRM.” Giữ ACL, record rule và phạm vi công ty trên mọi truy vấn. Không thêm quyền hoặc dùng `sudo()`. Tận dụng xử lý lỗi hiện có ở dashboard để xóa KPI cũ và hiện thông báo.
+2. Giới hạn tối đa **365 ngày tính cả hai đầu** trong `_date_range`, giữ mặc định 30 ngày và biên ngày theo múi giờ. Nếu vượt giới hạn, trả `ValidationError` hướng dẫn thu hẹp khoảng ngày. Không tự cắt dữ liệu. Hiển thị giới hạn cạnh bộ lọc ở `static/src/backend/ai_crm_dashboard.xml`.
+3. Thay `id:array_agg` toàn kỳ bằng `search_fetch` theo lô, với 1.000 phiên/lô, sắp theo ID tăng dần và lấy tiếp bằng `id > last_id`. Chỉ đọc sự kiện, chế độ AI và cảm xúc cần thiết. Gom Lead theo cặp sự kiện và phiên bằng `_read_group` cho từng lô. Chỉ cộng khi sự kiện khớp, đếm mỗi phiên chuyển đổi một lần. Giới hạn danh sách ID phiên trong mỗi truy vấn, giữ nguyên toàn bộ kết quả và tính tỷ lệ sau khi cộng xong. Kiểm tra bộ nhớ cache ORM khi đo tải.
+
+#### Nghiệm thu và hồi quy sau khi sửa
+
+- [x] Bổ sung `tests/test_ai_crm_dashboard.py` và kiểm tra Chrome. Quản lý thiếu quyền thấy lỗi qua RPC và UI kể cả khi là thành viên một phiên. Quản lý đủ quyền thấy 2/2 phiên, bộ lọc thực sự trống vẫn hiển thị 0. Public, Portal và Sales thường bị chặn. Không lộ sự kiện ngoài công ty được phép.
+- [x] Thử mặc định 30 ngày, cùng ngày, 365 ngày, 366 ngày, ngày đảo ngược và biên nửa đêm theo múi giờ. Kiểm tra đặt lại bộ lọc sau lỗi.
+- [x] So sánh với số liệu chuẩn khi vượt hai lô, gồm Lead trùng phiên, Lead lưu trữ, Lead sai sự kiện, chuyển CSKH và cảm xúc tiêu cực. Đo thời gian, bộ nhớ và số truy vấn trước/sau trên cùng dữ liệu. Kiểm tra không truy vấn từng phiên và không mất phiên ở ranh giới lô.
+- [x] Kiểm tra Python, XML, manifest, chạy test cài mới và nâng cấp CRM trên Odoo 19 với `--test-enable --stop-after-init`. Lưu log và ảnh hai tài khoản. Kết quả bên dưới.
+
+#### Kết quả QA ngày 30/12/2026
+
+- Docker Odoo 19 và PostgreSQL 16, cài mới và nâng cấp đều đạt 51/51 test CRM, gồm 6 ca dashboard. Chrome xác nhận quản lý thiếu quyền thấy cảnh báo và không có KPI, đủ quyền thấy 2 phiên và 2 Lead. Khoảng 365 ngày hợp lệ, 366 ngày bị chặn, đặt lại bộ lọc thành công.
+- 10.003 phiên giả lập, cùng kết quả 2 phiên chuyển đổi và 10.001 phiên bàn giao, tiêu cực. Hai lượt đo lại bằng tracemalloc, bộ nhớ Python đỉnh từ 2,52 MB xuống 0,52–0,53 MB, truy vấn từ 6 lên 26, thời gian từ 42–64 ms lên 250–251 ms. Đây là đánh đổi để giới hạn bộ nhớ, chưa đo trên dữ liệu sản xuất.
+
+### ODOO-45 — Tự cập nhật báo cáo khi đổi bộ lọc
+
+- Lỗi trên Chrome: sau khi đổi sự kiện hoặc ngày, KPI và bảng vẫn thuộc bộ lọc cũ cho đến khi bấm Cập nhật.
+- Sửa trong OWL của dashboard. Tự tải khi đổi sự kiện hoặc ngày hợp lệ, ẩn số liệu cũ khi chờ hoặc khi ngày không hợp lệ. Giữ Cập nhật và Đặt lại. Chỉ hiển thị kết quả của bộ lọc mới nhất.
+- Hồi quy trên Chrome với sự kiện, hai mốc ngày, khoảng không hợp lệ, đổi nhanh, làm mới và đặt lại. Chạy test CRM trên DB QA riêng. Không đổi backend và luồng OTP.
+- QA 30/12/2026 trên Odoo 19 và PostgreSQL 16 đạt 51/51 test CRM khi cài và 51/51 khi nâng cấp. Sau khi chỉnh kiểm tra ngày trên giao diện, đã chạy lại nâng cấp và Chrome. Kiểm tra JS, Python, XML và manifest đạt.
+- Chrome xác nhận tự đổi KPI và bảng từ tổng 3 phiên (33,33%) sang Workshop 2 phiên (50%) và Expo 1 phiên (0%). Đã thử hai mốc ngày, xóa ngày, đảo ngày, giới hạn 365/366 ngày, sửa sau lỗi, làm mới, đặt lại trên màn hình 390 px. Khi trì hoãn phản hồi Workshop 900 ms rồi chọn Expo, kết quả cuối vẫn là Expo.

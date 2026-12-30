@@ -18,3 +18,7 @@
 ## ODOO-45 — Đơn vị CSS trong hàm min của SCSS
 - Docker Odoo 19 báo `Incompatible units: 'px' and '%'` khi biên dịch `width: min(100%, 1380px)` dù bộ test Python vẫn có thể chạy xong.
 - Dùng `width: 100%` và `max-width: 1380px` riêng. Kiểm tra cảnh báo `assetsbundle` trên bản cài sạch và mở trang CRM trong trình duyệt.
+
+## ODOO-35 — Mã chiến dịch lệch nội dung và email HTML trống
+- Đổi mã sau khi tạo có thể khiến khóa chống trùng khác mã trong thư. Khóa mã ở cả form lẫn ORM, kiểm tra mã độc lập trong thân thư khi duyệt và ngay trước khi giữ khóa gửi.
+- Trình soạn thảo có thể lưu nội dung trống thành `<p><br></p>`. Kiểm tra phần chữ sau khi tách HTML, kể cả bản đã duyệt trước khi nâng cấp. Hủy và tạo lại bản đã duyệt sai.

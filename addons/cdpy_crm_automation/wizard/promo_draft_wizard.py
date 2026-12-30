@@ -58,7 +58,10 @@ class CdpyCrmPromoDraftWizard(models.TransientModel):
                 or not 5 <= len(output["subject"]) <= 200
                 or not isinstance(output.get("body_text"), str)
                 or not 20 <= len(output["body_text"]) <= 2500):
-            raise UserError(_("Unable to generate a safe promotion draft. Try again later. No email was sent."))
+            raise UserError(_(
+                "Chưa thể tạo bản nháp khuyến mãi an toàn. Vui lòng thử lại sau "
+                "hoặc liên hệ quản trị viên. Chưa có email nào được gửi."
+            ))
         body_html = "<p>" + escape(output["body_text"]).replace("\n", "<br/>") + "</p>"
         draft = Draft.create({
             "event_id": self.event_id.id,
