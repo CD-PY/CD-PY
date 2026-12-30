@@ -1,8 +1,8 @@
 /* Modern, compact /event AI chatbox layout polish + in-bubble interactive OTP form (ODOO-34). */
 .cdpy-chatbox-panel {
-    width: 380px !important;
-    height: 545px !important;
-    max-height: calc(100vh - 96px) !important;
+    width: 380px;
+    height: 545px;
+    max-height: calc(100vh - 36px);
 }
 
 .cdpy-chatbox-messages {
@@ -16,17 +16,9 @@
     height: 0;
 }
 
-/* Single sleek horizontal chip row (no awkward 2-row wrap). */
+/* Horizontal chip row replaced by vertical ⚡ quick-suggestion list under greeting. */
 .cdpy-chatbox-quick-actions {
-    display: flex !important;
-    flex-wrap: nowrap !important;
-    overflow-x: auto !important;
-    gap: 6px !important;
-    padding: 7px 10px 6px !important;
-    border-top: 1px solid #f1f5f9 !important;
-    background: #ffffff !important;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
+    display: none !important;
 }
 
 .cdpy-chatbox-quick-actions::-webkit-scrollbar {
@@ -105,11 +97,15 @@
     margin-left: auto !important;
 }
 
-/* In-bubble interactive form rendered naturally inside an AI chat bubble. */
+/* In-bubble interactive form blended seamlessly into chat background (no outer white box). */
 .cdpy-msg-bubble.cdpy-inbubble-form-wrap {
-    width: 92%;
-    max-width: 310px;
-    padding: 10px 11px !important;
+    width: 100%;
+    max-width: 100%;
+    padding: 2px 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
 }
 
 .cdpy-inbubble-intro {
@@ -146,6 +142,23 @@
     background: #f1f5f9;
     color: #64748b;
     cursor: default;
+}
+
+.cdpy-inbubble-input.is-invalid {
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12) !important;
+}
+
+.cdpy-inbubble-input.is-valid {
+    border-color: #059669 !important;
+}
+
+.cdpy-inbubble-field-err {
+    margin-top: -3px;
+    margin-bottom: 1px;
+    font-size: 11px;
+    line-height: 1.25;
+    color: #dc2626;
 }
 
 .cdpy-inbubble-otp-input {
@@ -219,4 +232,220 @@
 .cdpy-inbubble-status.is-ok {
     color: #047857;
     font-weight: 600;
+}
+
+.cdpy-ticket-select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    font-size: 12.5px;
+    background: #ffffff;
+    color: #1e293b;
+    outline: none;
+}
+
+.cdpy-ticket-select:focus {
+    border-color: var(--cdpy-primary, #4f46e5);
+}
+
+.cdpy-discount-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cdpy-discount-input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 9px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    background: #ffffff;
+    color: #1e293b;
+    outline: none;
+}
+
+.cdpy-discount-input:focus {
+    border-color: var(--cdpy-primary, #4f46e5);
+}
+
+.cdpy-discount-input:disabled {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.cdpy-discount-btn {
+    padding: 6px 10px;
+    border: 1px solid var(--cdpy-primary, #4f46e5);
+    border-radius: 8px;
+    background: #eef2ff;
+    color: var(--cdpy-primary, #4f46e5);
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.cdpy-discount-btn:hover:not(:disabled) {
+    background: #e0e7ff;
+}
+
+.cdpy-discount-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.cdpy-discount-status {
+    margin-top: -2px;
+    font-size: 11px;
+    line-height: 1.3;
+    color: #475569;
+}
+
+.cdpy-discount-status.is-ok {
+    color: #047857;
+    font-weight: 600;
+}
+
+.cdpy-discount-status.is-error {
+    color: #dc2626;
+    font-weight: 600;
+}
+
+.cdpy-ticket-discount-line {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #047857;
+    font-weight: 600;
+}
+
+.cdpy-prev-orders-notice {
+    padding: 6px 9px;
+    border-radius: 8px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    font-size: 11.5px;
+    line-height: 1.35;
+    font-weight: 500;
+}
+
+.cdpy-ticket-qty-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #334155;
+}
+
+.cdpy-qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid #d1d5db;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #ffffff;
+}
+
+.cdpy-qty-btn {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.cdpy-qty-btn:hover:not(:disabled) {
+    background: #e2e8f0;
+}
+
+.cdpy-qty-val {
+    min-width: 30px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.cdpy-ticket-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--cdpy-accent-bg, #eef2ff);
+    color: var(--cdpy-accent-text, #4338ca);
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.cdpy-qr-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding: 10px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px dashed var(--cdpy-accent-border, #c7d2fe);
+}
+
+.cdpy-qr-img {
+    width: 190px;
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    background: #ffffff;
+}
+
+.cdpy-qr-meta {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    color: #334155;
+}
+
+.cdpy-qr-meta-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.cdpy-qr-meta-row strong {
+    color: #0f172a;
+    text-align: right;
+}
+
+.cdpy-qr-demo-note {
+    width: 100%;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: #fef3c7;
+    color: #92400e;
+    font-size: 11px;
+    line-height: 1.35;
+}
+
+.cdpy-copy-btn {
+    align-self: stretch;
+    padding: 6px 10px;
+    border: 1px solid var(--cdpy-accent-border, #c7d2fe);
+    border-radius: 8px;
+    background: var(--cdpy-accent-bg, #eef2ff);
+    color: var(--cdpy-accent-text, #4338ca);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
 }

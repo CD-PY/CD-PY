@@ -12,3 +12,9 @@ access_cdpy_crm_promo_wizard_sales,cdpy.crm.promo.draft.wizard salesman,model_cd
 access_cdpy_crm_promo_wizard_manager,cdpy.crm.promo.draft.wizard manager,model_cdpy_crm_promo_draft_wizard,sales_team.group_sale_manager,1,1,1,1
 access_cdpy_crm_promo_wizard_event,cdpy.crm.promo.draft.wizard event,model_cdpy_crm_promo_draft_wizard,event.group_event_user,1,1,1,1
 access_cdpy_crm_sales_assignment_manager,cdpy.crm.sales.assignment manager,model_cdpy_crm_sales_assignment,sales_team.group_sale_manager,1,1,1,1
+access_cdpy_ticket_order_system,cdpy.ticket.order system admin,model_cdpy_ticket_order,base.group_system,1,1,1,1
+access_cdpy_ticket_order_sales,cdpy.ticket.order sales read,model_cdpy_ticket_order,sales_team.group_sale_salesman,1,0,0,0
+access_cdpy_discount_code_system,cdpy.discount.code system admin,model_cdpy_discount_code,base.group_system,1,1,1,1
+access_cdpy_discount_code_sales_mgr,cdpy.discount.code sales manager,model_cdpy_discount_code,sales_team.group_sale_manager,1,1,1,1
+access_cdpy_discount_code_event_mgr,cdpy.discount.code event manager,model_cdpy_discount_code,event.group_event_manager,1,1,1,1
+access_cdpy_discount_code_sales_read,cdpy.discount.code sales read,model_cdpy_discount_code,sales_team.group_sale_salesman,1,0,0,0
