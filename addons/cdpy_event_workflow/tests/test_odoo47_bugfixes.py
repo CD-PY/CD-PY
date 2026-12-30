@@ -125,3 +125,31 @@ class TestOdoo47Bugfixes(TransactionCase):
         self.assertTrue(res_pub["event"]["is_published"])
         self.assertTrue(s.event_id.is_published)
 
+    def test_04_quick_prompt_g1_does_not_auto_create_and_shows_local_time(self):
+        """Lead review: 5/5 chat quick prompt respects BR-04 (no auto-create) and displays 09:00 local (not 02:00 UTC)."""
+        admin_user = self.env.ref("base.user_admin")
+        admin_user.tz = "Asia/Ho_Chi_Minh"
+        Session = self.env["cdpy.btc.chat.session"].with_user(admin_user)
+        s = Session.browse(Session.api_create_session("Quick Prompt BR-04 & TZ")["id"])
+
+        res = s.api_send_message(
+            "Tạo sự kiện Workshop QuickPrompt 2027 ngày 25/12/2027 lúc 09h tại Hội trường A, "
+            "200 người, mô tả: Kiểm thử BR-04 và múi giờ 09:00"
+        )
+        # BR-04: MUST NOT auto-create event.event when sending 5/5 via chat/quick prompt!
+        self.assertFalse(res["event"])
+        self.assertFalse(s.event_id)
+        self.assertTrue(res["g1_draft"]["ready_to_create"])
+        self.assertEqual(res["g1_draft"]["date_begin"], "25/12/2027 09:00")
+        # Bot reply MUST display local 09:00 (NOT UTC 02:00)
+        reply_draft = res["messages"][-1]["body"]
+        self.assertIn("25/12/2027 09:00", reply_draft)
+        self.assertNotIn("02:00", reply_draft)
+
+        # After explicit confirmation button, confirmation message MUST also show local 09:00 (NOT 02:00 UTC)
+        res_confirm = s.api_confirm_create_event_g1()
+        self.assertTrue(res_confirm["event"])
+        reply_confirm = res_confirm["messages"][-1]["body"]
+        self.assertIn("25/12/2027 09:00", reply_confirm)
+        self.assertNotIn("02:00", reply_confirm)
+

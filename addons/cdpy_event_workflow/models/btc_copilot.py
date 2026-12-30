@@ -639,7 +639,7 @@ class CdpyBtcChatSession(models.Model):
         if begin_dt and end_dt:
             self.proposed_date_begin = begin_dt
             self.proposed_date_end = end_dt
-            collected.append(f"Ngày: {begin_dt.strftime('%d/%m/%Y %H:%M')}")
+            collected.append(f"Ngày: {self._format_local_dt(begin_dt)}")
 
         venue_name = self._extract_venue_name(text)
         if venue_name:
@@ -673,7 +673,7 @@ class CdpyBtcChatSession(models.Model):
             vals["date_end"] = end_dt
             self.proposed_date_begin = begin_dt
             self.proposed_date_end = end_dt
-            changes.append(f"thời gian {begin_dt.strftime('%d/%m/%Y %H:%M')}")
+            changes.append(f"thời gian {self._format_local_dt(begin_dt)}")
 
         venue_name = self._extract_venue_name(text)
         if venue_name:
@@ -845,61 +845,25 @@ class CdpyBtcChatSession(models.Model):
                 lines.append("- Vui lòng nhắn bổ sung các mục còn thiếu (có thể nhắn gộp trong 1 câu). AI chỉ tạo sự kiện nháp & trình duyệt G1 khi đủ 5/5 mục.")
                 return "\n".join(lines), "none", "G1"
 
-            # All 5/5 G1 fields collected -> block exact active duplicate before creating (ODOO-47)
-            dup = self._find_duplicate_active_event(self.proposed_event_name, self.proposed_date_begin)
-            if dup:
-                raise UserError(
-                    _(
-                        "Sự kiện trùng lặp: Hệ thống đã có sự kiện '%s' (ID #%s) cùng tên và thời gian bắt đầu (%s). "
-                        "Vui lòng đổi tên hoặc thời gian khác trước khi tạo sự kiện mới.",
-                        dup.name,
-                        dup.id,
-                        self._format_local_dt(dup.date_begin),
-                    )
-                )
-            event_vals = {
-                "name": self.proposed_event_name,
-                "date_begin": self.proposed_date_begin,
-                "date_end": self.proposed_date_end,
-                "date_tz": self._get_copilot_tz_name(),
-                "seats_limited": True,
-                "seats_max": self.proposed_seats_max,
-                "description": self.proposed_description,
-                "is_published": False,
-            }
-            if "is_multi_slots" in self.env["event.event"]._fields:
-                event_vals["is_multi_slots"] = False
-            if self.proposed_venue_id:
-                event_vals["address_id"] = self.proposed_venue_id.id
-            event = self.env["event.event"].create(event_vals)
-            event.action_check_schedule_conflict()
-            self.event_id = event.id
-            self.name = f"Copilot — {event.name}"
-
-            # If user also included tickets in the same message, save valid ones ready for G2
+            # All 5/5 G1 fields collected -> populate preview draft ONLY, NEVER auto-create event.event (BR-04)!
             tickets = self._parse_tickets(text)
-            ticket_msgs, ticket_warnings = self._upsert_tickets(event, tickets) if tickets else ([], [])
+            if tickets:
+                valid_tickets = [t for t in tickets if t.get("seats_max", 0) > 0]
+                if valid_tickets:
+                    self.proposed_tickets_json = json.dumps(valid_tickets, ensure_ascii=False)
 
-            self._auto_submit_gate(event, "G1")
-            event.with_context(cdpy_skip_ai_hook=True).message_post(
-                body=Markup(
-                    "<p><strong>[Copilot G1]</strong> Đã thu thập đủ 5/5 mục ý tưởng theo yêu cầu của %s, khởi tạo sự kiện nháp và trình duyệt cổng G1.</p>"
-                )
-                % escape(self.env.user.name),
-                subtype_xmlid="mail.mt_note",
-            )
             lines = [
-                f"[Cổng G1 — Đã đủ 5/5 mục! Đã tạo sự kiện nháp '{event.name}' (ID #{event.id}) & Trình duyệt G1]",
-                f"- Thông tin đã lưu: ngày {self.proposed_date_begin.strftime('%d/%m/%Y %H:%M')}, địa điểm '{self.proposed_venue_name}', sức chứa {self.proposed_seats_max} người.",
+                f"[Cổng G1 — Đã đủ 5/5 mục đề xuất cho '{self.proposed_event_name}' — Chờ xác nhận (BR-04)]",
+                f"- Thông tin đã điền vào thẻ xem trước: ngày {self._format_local_dt(self.proposed_date_begin)}, "
+                f"địa điểm '{self.proposed_venue_name}', sức chứa {self.proposed_seats_max} người.",
             ]
-            if dup:
-                lines.append(f"- Lưu ý: Hệ thống đã có sự kiện cùng tên '{dup.name}' (ID #{dup.id}).")
-            if ticket_msgs:
-                lines.append(f"- Đã lưu sẵn hạng vé cho G2: {'; '.join(ticket_msgs)}.")
-            for warn in ticket_warnings:
-                lines.append(f"- Lưu ý vé: {warn}")
-            lines.append("- Bước tiếp theo: Admin vui lòng vào tab Cổng kiểm soát (G1–G5) bấm Phê duyệt cổng G1 — AI sẽ tự nhận tín hiệu và hướng dẫn tiếp G2.")
-            return "\n".join(lines), "create_event_g1", "G1"
+            if self.proposed_tickets_json:
+                lines.append(f"- Hạng vé đề xuất: {len(self._get_proposed_tickets_list())} hạng vé.")
+            lines.append(
+                "- Lưu ý BR-04: Hệ thống CHƯA tự tạo sự kiện và CHƯA tự duyệt cổng G1. "
+                "Vui lòng kiểm tra lại thẻ xem trước bên dưới rồi bấm nút 'Tạo sự kiện nháp & Mở G1' để xác nhận."
+            )
+            return "\n".join(lines), "none", "G1"
 
         event = self.event_id
 
@@ -1487,11 +1451,9 @@ class CdpyBtcChatSession(models.Model):
         )
         lines = [
             f"[Cổng G1 — Đã xác nhận tạo sự kiện nháp '{event.name}' (ID #{event.id}) & Trình duyệt G1]",
-            f"- Thông tin đã lưu: ngày {self.proposed_date_begin.strftime('%d/%m/%Y %H:%M')}, "
+            f"- Thông tin đã lưu: ngày {self._format_local_dt(self.proposed_date_begin)}, "
             f"địa điểm '{self.proposed_venue_name}', sức chứa {self.proposed_seats_max} người.",
         ]
-        if dup:
-            lines.append(f"- Lưu ý: Hệ thống đã có sự kiện cùng tên '{dup.name}' (ID #{dup.id}).")
         if ticket_msgs:
             lines.append(f"- Đã tạo sẵn hạng vé cho G2: {'; '.join(ticket_msgs)}.")
         for warn in ticket_warnings:
