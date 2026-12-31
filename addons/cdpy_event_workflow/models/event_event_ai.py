@@ -97,6 +97,9 @@ class EventEventAiAssistant(models.Model):
                     {
                         "gate_code": gate.gate_code,
                         "state": gate.state,
+                        "approver_name": gate.approver_id.name if gate.approver_id else "",
+                        "approved_at": fields.Datetime.to_string(gate.approved_at) if gate.approved_at else "",
+                        "submitted_by": gate.submitted_by.name if gate.submitted_by else "",
                         "checklist_note": gate.checklist_note or "",
                     }
                 )
@@ -119,6 +122,35 @@ class EventEventAiAssistant(models.Model):
                     bucket[severity] = count
                 bucket["total_open"] += count
 
+        # 3b. Batch refund/cancel request stats if ODOO-50 model cdpy.event.refund.request is available
+        refunds_by_event = {}
+        if event_ids and "cdpy.event.refund.request" in self.env:
+            ref_groups = self.env["cdpy.event.refund.request"]._read_group(
+                domain=[("event_id", "in", event_ids)],
+                groupby=["event_id", "state"],
+                aggregates=["__count", "refund_amount:sum"],
+            )
+            for event_rec, state, count, amount_sum in ref_groups:
+                if not event_rec:
+                    continue
+                bucket = refunds_by_event.setdefault(
+                    event_rec.id,
+                    {
+                        "pending_review": 0,
+                        "approved": 0,
+                        "refunded": 0,
+                        "rejected": 0,
+                        "total_requests": 0,
+                        "total_refund_amount": 0.0,
+                    },
+                )
+                if state in bucket:
+                    bucket[state] = count
+                bucket["total_requests"] += count
+                bucket["total_refund_amount"] = round(
+                    bucket["total_refund_amount"] + float(amount_sum or 0.0), 2
+                )
+
         # 4. Assemble per-event structured context (tickets prefetched via self.event_ticket_ids)
         contexts = {}
         for event in self:
@@ -127,15 +159,20 @@ class EventEventAiAssistant(models.Model):
             )
             tickets_data = []
             for ticket in event.event_ticket_ids:
+                price = float(getattr(ticket, "price", 0.0) or 0.0)
+                seats_sold = (ticket.seats_reserved or 0) + (ticket.seats_used or 0)
                 tickets_data.append(
                     {
                         "ticket_id": ticket.id,
                         "name": ticket.name or "",
-                        "price": getattr(ticket, "price", 0.0) or 0.0,
+                        "price": price,
                         "seats_max": ticket.seats_max,
                         "seats_reserved": ticket.seats_reserved,
                         "seats_used": ticket.seats_used,
+                        "seats_sold": seats_sold,
                         "seats_available": ticket.seats_available,
+                        "expected_revenue": round(price * seats_sold, 2),
+                        "max_revenue": round(price * (ticket.seats_max or 0), 2),
                         "is_sold_out": bool(ticket.is_sold_out),
                     }
                 )
@@ -145,6 +182,25 @@ class EventEventAiAssistant(models.Model):
             incident_stats = incidents_by_event.get(
                 event.id, {"low": 0, "medium": 0, "critical": 0, "total_open": 0}
             )
+            refund_stats = refunds_by_event.get(
+                event.id,
+                {
+                    "pending_review": 0,
+                    "approved": 0,
+                    "refunded": 0,
+                    "rejected": 0,
+                    "total_requests": 0,
+                    "total_refund_amount": 0.0,
+                },
+            )
+            seats_sold_total = (event.seats_reserved or 0) + (event.seats_used or 0)
+            fill_rate_pct = (
+                round((seats_sold_total / float(event.seats_max)) * 100.0, 2)
+                if (event.seats_limited and event.seats_max)
+                else 0.0
+            )
+            total_expected_revenue = round(sum(t["expected_revenue"] for t in tickets_data), 2)
+            total_max_revenue = round(sum(t["max_revenue"] for t in tickets_data), 2)
 
             contexts[event.id] = {
                 "as_of_utc": as_of_str,
@@ -160,12 +216,17 @@ class EventEventAiAssistant(models.Model):
                 "seats_max": event.seats_max,
                 "seats_reserved": event.seats_reserved,
                 "seats_used": event.seats_used,
+                "seats_sold": seats_sold_total,
                 "seats_available": event.seats_available,
+                "fill_rate_pct": fill_rate_pct,
+                "total_expected_revenue": total_expected_revenue,
+                "total_max_revenue": total_max_revenue,
                 "registrations_by_state": reg_stats,
                 "tickets": tickets_data,
                 "gates": gate_list,
                 "pending_gates": pending_gates,
                 "open_incidents": incident_stats,
+                "refund_requests": refund_stats,
             }
         return contexts
 
@@ -177,19 +238,40 @@ class EventEventAiAssistant(models.Model):
             f"- Trạng thái: {ctx['stage'] or 'Chưa đặt'} | Công khai /event: {'Có' if ctx['website_published'] else 'Nháp/Nội bộ'}",
             (
                 f"- Vé & Chỗ ngồi: Tối đa {ctx['seats_max'] if ctx['seats_limited'] else 'Không giới hạn'} | "
-                f"Đã giữ chỗ: {ctx['seats_reserved']} | Còn trống: {ctx['seats_available']} | "
-                f"Đã check-in (Attended): {reg['done']} (Đang mở: {reg['open']}, Nháp: {reg['draft']}, Hủy: {reg['cancel']})"
+                f"Đã giữ chỗ: {ctx['seats_reserved']} | Đã check-in (Attended): {reg['done']} | "
+                f"Còn trống: {ctx['seats_available']} | Tỷ lệ lấp đầy (Fill rate): {ctx.get('fill_rate_pct', 0.0)}% "
+                f"(Đang mở: {reg['open']}, Nháp: {reg['draft']}, Hủy: {reg['cancel']})"
             ),
         ]
         if ctx["tickets"]:
             ticket_parts = [
-                f"{t['name']}: còn {t['seats_available']}/{t['seats_max'] or '∞'} (giá {t['price']:,.0f})"
+                (
+                    f"{t['name']}: giá {t['price']:,.0f} đ, đã bán {t.get('seats_sold', 0)}/{t['seats_max'] or '∞'}, "
+                    f"còn {t['seats_available']}, doanh thu dự kiến {t.get('expected_revenue', 0.0):,.0f} đ"
+                )
                 for t in ctx["tickets"]
             ]
-            lines.append("- Hạng vé: " + "; ".join(ticket_parts))
+            lines.append("- Chi tiết hạng vé: " + "; ".join(ticket_parts))
+            lines.append(
+                f"- Tổng doanh thu dự kiến: {ctx.get('total_expected_revenue', 0.0):,.0f} đ "
+                f"(tối đa nếu bán hết: {ctx.get('total_max_revenue', 0.0):,.0f} đ)"
+            )
         if ctx["gates"]:
-            pending = ", ".join(ctx["pending_gates"]) if ctx["pending_gates"] else "Đã duyệt đủ"
-            lines.append(f"- Cổng kiểm soát G1–G5 chưa duyệt: {pending}")
+            gate_parts = []
+            for g in ctx["gates"]:
+                approver_txt = f" — duyệt bởi {g['approver_name']}" if g.get("approver_name") else ""
+                gate_parts.append(f"{g['gate_code']}: {g['state']}{approver_txt}")
+            lines.append("- Tiến độ cổng G1–G5: " + " | ".join(gate_parts))
+        ref = ctx.get("refund_requests") or {}
+        if ref.get("total_requests", 0) > 0:
+            lines.append(
+                f"- Yêu cầu hoàn/hủy vé (ODOO-50): tổng {ref['total_requests']} "
+                f"(Chờ duyệt: {ref['pending_review']}, Đã duyệt: {ref['approved']}, "
+                f"Đã hoàn tiền: {ref['refunded']}, Từ chối: {ref['rejected']}; "
+                f"tổng tiền hoàn dự kiến: {ref['total_refund_amount']:,.0f} đ)"
+            )
+        else:
+            lines.append("- Yêu cầu hoàn/hủy vé (ODOO-50): 0 yêu cầu.")
         if ctx["open_incidents"]["total_open"] > 0:
             inc = ctx["open_incidents"]
             lines.append(
@@ -202,6 +284,29 @@ class EventEventAiAssistant(models.Model):
             lines.append("- Đang hiển thị số liệu trực tiếp từ Odoo ORM (chế độ dự phòng).")
         lines.append("- Lưu ý BR-04: Mọi thao tác duyệt cổng, mở bán hoặc check-in đều cần nhân sự có quyền xác nhận.")
         return "\n".join(lines)
+
+    def _build_core_ai_chatter_request(self, ctx, question):
+        """Build strict CDPYAIClientRequest payload matching cdpy_core_ai schemas.json (BTCChatterOutput)."""
+        return {
+            "correlation_id": f"cdpy-btc-qa-{uuid.uuid4().hex[:16]}",
+            "feature_module": "event_workflow",
+            "actor_scope": "internal_btc",
+            "event_id": ctx.get("event_id"),
+            "system_instruction": (
+                "Bạn là Trợ lý AI nội bộ chuyên phân tích số liệu cho Ban tổ chức sự kiện (BTC) trên Odoo 19. "
+                "CHỈ trả lời dựa trên dữ liệu thật trong orm_context (tuyệt đối không bịa số liệu — BR-01). "
+                "Trả lời trực tiếp, súc tích, đầy đủ số liệu theo đúng câu hỏi của BTC (tỷ lệ lấp đầy fill_rate_pct, "
+                "chi tiết từng hạng vé, doanh thu dự kiến, tiến độ G1-G5 kèm người duyệt approver_name, "
+                "yêu cầu hoàn/hủy vé refund_requests, sự cố mở). "
+                "NẾU BTC hỏi dữ liệu NGOÀI phạm vi sự kiện hiện tại (ví dụ: CRM Lead, Live Chat, doanh thu/thống kê "
+                "nhiều sự kiện hoặc toàn hệ thống), hãy TỪ CHỐI TRUNG THỰC và nêu rõ trợ lý hiện chỉ truy cập được "
+                "dữ liệu của sự kiện này, tuyệt đối không lặp lại số ghế để trả lời lạc đề. "
+                "Không tự nhận đã sửa dữ liệu hay duyệt cổng (BR-04)."
+            ),
+            "orm_context": ctx,
+            "user_message": (question or "Tóm tắt KPI, tiến độ bán vé và các cổng kiểm soát của sự kiện.").strip()[:2000],
+            "response_schema_name": "BTCChatterOutput",
+        }
 
     def _build_btc_ai_request(self, ctx, question):
         """Build standard AIRequest payload matching ODOO-14_architecture.md contract."""

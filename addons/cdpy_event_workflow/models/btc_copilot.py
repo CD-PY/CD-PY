@@ -22,16 +22,48 @@ _CREATE_NAME_RE = re.compile(
     r"(?:tạo(?:\s+cho\s+tôi)?|khởi\s+tạo|lên\s+kế\s+hoạch|mở)(?:\s+(?:dự\s+án|sự\s+kiện|event))?\s*[:\-]?\s*(.+)",
     re.IGNORECASE,
 )
-_CANCEL_RE = re.compile(r"\b(hủy|huy|cancel|dừng|dung|bỏ sự kiện|bo su kien)\b", re.IGNORECASE)
-_CALENDAR_RE = re.compile(r"\b(lịch|lich|nhắc lịch|nhac lich|calendar|reminder|tổng duyệt|tong duyet)\b", re.IGNORECASE)
-_REPORT_RE = re.compile(r"\b(báo cáo|bao cao|tổng kết|tong ket|sau sự kiện|sau su kien|report|đóng sự kiện|dong su kien|g5)\b", re.IGNORECASE)
+_CANCEL_CMD_RE = re.compile(
+    r"\b(?:hủy\s+sự\s+kiện|huy\s+su\s+kien|cancel\s+(?:this\s+)?event|dừng\s+sự\s+kiện|dung\s+su\s+kien|bỏ\s+sự\s+kiện|bo\s+su\s+kien)\b",
+    re.IGNORECASE,
+)
+_CALENDAR_CMD_RE = re.compile(
+    r"(?:tạo|tao|lập|lap|đặt|dat|thêm|them)?\s*\b(?:nhắc\s*lịch|nhac\s*lich|calendar|lịch\s+tổng\s+duyệt|lich\s+tong\s+duyet|reminder)\b",
+    re.IGNORECASE,
+)
+_REPORT_CMD_RE = re.compile(
+    r"(?:tạo|tao|xuất|xuat|tổng\s*hợp|tong\s*hop|gửi|gui|làm|lam)?\s*"
+    r"\b(?:báo\s*cáo\s*sau\s*sự\s*kiện|bao\s*cao\s*sau\s*su\s*kien|báo\s*cáo\s*g5|bao\s*cao\s*g5|"
+    r"đóng\s*sự\s*kiện|dong\s*su\s*kien|tổng\s*kết\s*sau\s*sự\s*kiện|tong\s*ket\s*sau\s*su\s*kien)\b",
+    re.IGNORECASE,
+)
+_EDIT_CMD_RE = re.compile(
+    r"\b(?:cập\s*nhật|cap\s*nhat|sửa|sua|chỉnh\s*sửa|chinh\s*sua|đổi|doi|thay\s*đổi|thay\s*doi|"
+    r"thêm\s*vé|them\s*ve|chia\s*vé|chia\s*ve|tạo\s*vé|tao\s*ve)\b",
+    re.IGNORECASE,
+)
+_OUT_OF_SCOPE_RE = re.compile(
+    r"\b(?:crm\s*lead|crm\.lead|bao\s*nhiêu\s*lead|bao\s*nhieu\s*lead|tổng\s*lead|tong\s*lead|khách\s*tiềm\s*năng|"
+    r"live\s*chat|livechat|phiên\s*chat\s*khách|toàn\s*hệ\s*thống|toan\s*he\s*thong|"
+    r"tất\s*cả\s*(?:các\s*)?sự\s*kiện|tat\s*ca\s*(?:cac\s*)?su\s*kien|nhiều\s*sự\s*kiện|nhieu\s*su\s*kien)\b",
+    re.IGNORECASE,
+)
+_READONLY_QA_RE = re.compile(
+    r"(?:\?|\b(?:bao\s*nhiêu|bao\s*nhieu|tỷ\s*lệ|ty\s*le|fill\s*rate|lấp\s*đầy|lap\s*day|"
+    r"doanh\s*thu|thống\s*kê|thong\s*ke|chi\s*tiết|chi\s*tiet|tồn\s*kho|ton\s*kho|"
+    r"ai\s*đã|ai\s*da|người\s*duyệt|nguoi\s*duyet|kpi|bảng\s*tổng\s*kết|bang\s*tong\s*ket|"
+    r"tiến\s*độ|tien\s*do|đã\s*hủy|da\s*huy|hoàn\s*/?\s*hủy\s*vé|hoan\s*/?\s*huy\s*ve|"
+    r"hoàn\s*vé|hoan\s*ve|yêu\s*cầu\s*hoàn|yeu\s*cau\s*hoan|còn\s*trống|con\s*trong|check[\-\s]?in)\b)",
+    re.IGNORECASE,
+)
 _SEATS_RE = re.compile(r"\b(\d{1,5})\s*(?:người|nguoi|khách|khach|chỗ|attendee|seat)s?\b", re.IGNORECASE)
 _DATE_RE = re.compile(
     r"(?:ngày|ngay)?\s*(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?(?:\s*(?:lúc|luc|từ|tu)?\s*(\d{1,2})(?:h|:)(\d{2})?)?",
     re.IGNORECASE,
 )
 _VENUE_RE = re.compile(
-    r"(?:tại|tai|địa\s*điểm|dia\s*diem)\s*[:\-]?\s*([^,;\n\.]+)",
+    r"(?<!hiện\s)(?<!hien\s)\b(?:tại|tai|địa\s*điểm|dia\s*diem)\b\s*[:\-]?\s*"
+    r"(.+?)(?=\s*(?:[,;\n\.\?]|\b(?:sức\s*chứa|suc\s*chua|quy\s*mô|quy\s*mo|mô\s*tả|mo\s*ta|"
+    r"hạng\s*vé|hang\s*ve|ngày|ngay|từ\s+\d|tu\s+\d)\b|$))",
     re.IGNORECASE,
 )
 _ONLINE_RE = re.compile(r"\b(online|trực\s*tuyến|truc\s*tuyen)\b", re.IGNORECASE)
@@ -567,6 +599,54 @@ class CdpyBtcChatSession(models.Model):
         except ValueError:
             return None, None
 
+    def _validate_future_event_dates(self, begin_utc, end_utc):
+        """Reject past event dates or invalid end <= begin (ODOO-55)."""
+        now_utc = fields.Datetime.now()
+        if begin_utc and begin_utc <= now_utc:
+            raise UserError(
+                _(
+                    "Ngày bắt đầu sự kiện (%s) đã ở trong quá khứ. Vui lòng chọn ngày giờ ở tương lai.",
+                    self._format_local_dt(begin_utc),
+                )
+            )
+        if begin_utc and end_utc and end_utc <= begin_utc:
+            raise UserError(_("Ngày kết thúc sự kiện phải sau ngày bắt đầu."))
+
+    def _is_valid_venue_name(self, venue_name):
+        """Validate venue name: allow Online or meaningful physical location (reject gibberish/questions)."""
+        clean = " ".join(str(venue_name or "").split()).strip(" .,:;-'\"")
+        if not clean:
+            return False
+        if _ONLINE_RE.search(clean):
+            return True
+        if "?" in clean or len(clean) < 4:
+            return False
+        if re.fullmatch(r"[\d\W_]+", clean):
+            return False
+        low = clean.lower()
+        bad_prefixes = (
+            "của ",
+            "cua ",
+            "là ",
+            "la ",
+            "bao nhiêu",
+            "bao nhieu",
+            "có ",
+            "co ",
+            "đang ",
+            "dang ",
+            "vì ",
+            "vi ",
+        )
+        if any(low.startswith(p) for p in bad_prefixes):
+            return False
+        # Require either multiple words or >= 6 chars (blocks single gibberish tokens like 'abc', 'xyz', 'aaaa')
+        if " " not in clean and len(clean) < 6:
+            return False
+        if len(set(re.sub(r"\s+", "", low))) <= 2:
+            return False
+        return True
+
     def _extract_venue_name(self, text):
         m = _VENUE_RE.search(text or "")
         if m:
@@ -577,7 +657,7 @@ class CdpyBtcChatSession(models.Model):
                 maxsplit=1,
                 flags=re.IGNORECASE,
             )[0].strip(" .,:;-'\"")
-            if venue_name and len(venue_name) >= 2:
+            if self._is_valid_venue_name(venue_name):
                 return venue_name
         if _ONLINE_RE.search(text or ""):
             return "Online"
@@ -627,8 +707,9 @@ class CdpyBtcChatSession(models.Model):
         return candidate or None
 
     def _collect_g1_draft(self, text):
-        """Accumulate G1 required fields into session draft without creating event.event yet."""
+        """Accumulate G1 required fields into session draft without creating event.event or res.partner yet."""
         collected = []
+        warnings = []
         if not self.proposed_event_name:
             name = self._extract_event_name(text)
             if name:
@@ -637,17 +718,23 @@ class CdpyBtcChatSession(models.Model):
 
         begin_dt, end_dt = self._parse_datetime(text)
         if begin_dt and end_dt:
-            self.proposed_date_begin = begin_dt
-            self.proposed_date_end = end_dt
-            collected.append(f"Ngày: {self._format_local_dt(begin_dt)}")
+            if begin_dt <= fields.Datetime.now():
+                warnings.append(
+                    f"Ngày bắt đầu ({self._format_local_dt(begin_dt)}) đã qua — vui lòng chọn ngày giờ ở tương lai."
+                )
+            else:
+                self.proposed_date_begin = begin_dt
+                self.proposed_date_end = end_dt
+                collected.append(f"Ngày: {self._format_local_dt(begin_dt)}")
 
         venue_name = self._extract_venue_name(text)
         if venue_name:
             self.proposed_venue_name = venue_name
-            partner = self._resolve_venue_partner(venue_name)
-            if partner:
-                self.proposed_venue_id = partner.id
             collected.append(f"Địa điểm: {venue_name}")
+        elif _VENUE_RE.search(text or ""):
+            warnings.append(
+                "Địa điểm chưa hợp lệ — vui lòng ghi rõ tên địa điểm & địa chỉ cụ thể (hoặc 'Online')."
+            )
 
         seats_match = _SEATS_RE.search(text or "")
         if seats_match:
@@ -661,7 +748,80 @@ class CdpyBtcChatSession(models.Model):
             if desc_val:
                 self.proposed_description = desc_val
                 collected.append(f"Mô tả: {desc_val}")
-        return collected
+        return collected, warnings
+
+    def _extract_g1_with_llm_nlu(self, text):
+        """Hybrid LLM NLU for natural-language Vietnamese G1 planning messages (BR-04: draft-only!)."""
+        ai_client = self.env["cdpy.ai.client"] if "cdpy.ai.client" in self.env else None
+        if ai_client is None or not hasattr(ai_client, "generate_structured"):
+            return [], []
+        payload = {
+            "correlation_id": f"cdpy-g1-nlu-{uuid4().hex[:16]}",
+            "feature_module": "event_workflow",
+            "actor_scope": "internal_btc",
+            "event_id": None,
+            "system_instruction": (
+                "Bạn là bộ phân tích ngôn ngữ tự nhiên (NLU) hỗ trợ BTC điền khung đề xuất sự kiện G1. "
+                "Nếu tin nhắn chứa thông tin lập kế hoạch sự kiện bằng tiếng Việt tự nhiên (kể cả số viết bằng chữ), "
+                "hãy trích xuất thành chuỗi JSON thuần đặt trong draft_payload.suggested_description "
+                "(keys: event_name, date_begin 'DD/MM/YYYY HH:MM', date_end 'DD/MM/YYYY HH:MM', venue_name, "
+                "seats_max int, description, tickets [{name, price, seats_max}]), proposed_action='draft_event_description', "
+                "requires_human_confirm=true. Nếu là câu hỏi tư vấn thuần túy không có thông tin sự kiện thì để suggested_description='{}'."
+            ),
+            "orm_context": {
+                "copilot_gate": "G1",
+                "now_local": self._format_local_dt(fields.Datetime.now()),
+                "tz": self._get_copilot_tz_name(),
+            },
+            "user_message": (text or "").strip()[:2000],
+            "response_schema_name": "BTCAssistantOutput",
+        }
+        try:
+            ai_res = ai_client.generate_structured(payload)
+        except Exception:
+            return [], []
+        if (
+            not isinstance(ai_res, dict)
+            or ai_res.get("status") != "success"
+            or ai_res.get("fallback_required")
+            or not isinstance(ai_res.get("structured_data"), dict)
+        ):
+            return [], []
+        sdata = ai_res["structured_data"]
+        draft_payload = sdata.get("draft_payload") if isinstance(sdata.get("draft_payload"), dict) else {}
+        parsed = parse_ai_g1_json_proposal(draft_payload.get("suggested_description") or "")
+        if not parsed:
+            return [], []
+
+        collected = []
+        warnings = []
+        if parsed.get("event_name") and not self.proposed_event_name:
+            self.proposed_event_name = parsed["event_name"]
+            collected.append(f"Tên: {parsed['event_name']}")
+        if parsed.get("date_begin"):
+            b_utc = self._local_dt_to_utc(parsed["date_begin"])
+            e_utc = self._local_dt_to_utc(parsed.get("date_end") or (parsed["date_begin"] + timedelta(hours=3)))
+            if b_utc <= fields.Datetime.now():
+                warnings.append(
+                    f"Ngày bắt đầu ({self._format_local_dt(b_utc)}) đã ở trong quá khứ — vui lòng chọn ngày ở tương lai."
+                )
+            else:
+                self.proposed_date_begin = b_utc
+                self.proposed_date_end = e_utc
+                collected.append(f"Ngày: {self._format_local_dt(b_utc)}")
+        if parsed.get("venue_name") and self._is_valid_venue_name(parsed["venue_name"]):
+            self.proposed_venue_name = parsed["venue_name"]
+            collected.append(f"Địa điểm: {parsed['venue_name']}")
+        if parsed.get("seats_max") and parsed["seats_max"] > 0:
+            self.proposed_seats_max = parsed["seats_max"]
+            collected.append(f"Sức chứa: {parsed['seats_max']} người")
+        if parsed.get("description") and not self.proposed_description:
+            self.proposed_description = parsed["description"]
+            collected.append(f"Mô tả: {parsed['description']}")
+        if parsed.get("tickets"):
+            self.proposed_tickets_json = json.dumps(parsed["tickets"], ensure_ascii=False)
+            collected.append(f"Hạng vé: {len(parsed['tickets'])} hạng")
+        return collected, warnings
 
     def _apply_details_to_event(self, event, text):
         """Parse & immediately apply details + tickets to existing draft event (never publishes)."""
@@ -726,30 +886,72 @@ class CdpyBtcChatSession(models.Model):
 
         reply_text, action_done, next_gate = self._execute_agent_turn(user_text)
 
-        # Optional Gemini commentary when cdpy.ai.client is installed and returns success
+        self.proposed_action = action_done
+        self.current_gate = next_gate
+        self.draft_input = False
+        self._log_message("assistant", reply_text, gate_code=next_gate, suggested_action=action_done)
+        return True
+
+    def _is_out_of_scope_btc_question(self, text):
+        return bool(_OUT_OF_SCOPE_RE.search(text or ""))
+
+    def _is_readonly_analytics_question(self, text):
+        cleaned = (text or "").strip()
+        if not cleaned:
+            return False
+        if _CANCEL_CMD_RE.search(cleaned) or _REPORT_CMD_RE.search(cleaned) or _CALENDAR_CMD_RE.search(cleaned):
+            return False
+        if _EDIT_CMD_RE.search(cleaned):
+            return False
+        # Direct ticket-tier assignment (e.g. "vé VIP 500k 50 vé") is a G2 action, not read-only Q&A
+        if self._parse_tickets(cleaned):
+            return False
+        return bool(_READONLY_QA_RE.search(cleaned))
+
+    def _answer_event_readonly_qa(self, event, text):
+        """Answer read-only analytics/Q&A strictly from ORM context without mutating DB or changing gate (ODOO-55)."""
+        self.ensure_one()
+        if self._is_out_of_scope_btc_question(text):
+            return (
+                f"[Phạm vi dữ liệu — Trợ lý AI BTC cho '{event.name}' (ID #{event.id})]\n"
+                "- Xin lỗi, trợ lý này chỉ có quyền truy cập số liệu ORM của **duy nhất sự kiện hiện tại** "
+                f"('{event.name}', ID #{event.id}).\n"
+                "- Dữ liệu CRM Lead, Live Chat khách hàng hoặc thống kê tổng hợp nhiều sự kiện toàn hệ thống "
+                "nằm ngoài phạm vi phiên này — vui lòng kiểm tra trực tiếp tại phân hệ CRM / Live Chat / Dashboard tương ứng (BR-01)."
+            )
+
+        ctx = event.build_btc_event_context()[event.id]
         ai_client = self.env["cdpy.ai.client"] if "cdpy.ai.client" in self.env else None
-        if self.event_id and ai_client is not None and hasattr(ai_client, "generate_structured"):
+        fallback_reason = None
+        if ai_client is not None and hasattr(ai_client, "generate_structured"):
             try:
-                ctx = self.event_id.build_btc_event_context()[self.event_id.id]
-                ctx["copilot_gate"] = next_gate
-                req = self.event_id._build_btc_ai_request(ctx, user_text)
+                req = event._build_core_ai_chatter_request(ctx, text)
                 ai_res = ai_client.generate_structured(req)
                 if (
                     isinstance(ai_res, dict)
                     and ai_res.get("status") == "success"
                     and not ai_res.get("fallback_required")
                     and isinstance(ai_res.get("structured_data"), dict)
-                    and ai_res["structured_data"].get("summary")
+                    and (ai_res["structured_data"].get("summary") or "").strip()
                 ):
-                    reply_text = f"{ai_res['structured_data']['summary']}\n\n{reply_text}"
+                    summary = ai_res["structured_data"]["summary"].strip()
+                    actions = [
+                        str(a).strip()
+                        for a in (ai_res["structured_data"].get("suggested_actions") or [])
+                        if str(a).strip()
+                    ]
+                    if actions:
+                        summary += "\n\nGợi ý cho BTC (chờ người xác nhận):\n- " + "\n- ".join(actions)
+                    return summary
+                fallback_reason = (
+                    (ai_res or {}).get("status", "fallback") if isinstance(ai_res, dict) else "invalid_response"
+                )
             except Exception:
-                pass
+                fallback_reason = "ai_client_error"
+        else:
+            fallback_reason = "ai_client_unavailable"
 
-        self.proposed_action = action_done
-        self.current_gate = next_gate
-        self.draft_input = False
-        self._log_message("assistant", reply_text, gate_code=next_gate, suggested_action=action_done)
-        return True
+        return event._format_deterministic_btc_summary(ctx, question=text, fallback_reason=fallback_reason)
 
     def _is_open_consultation_request(self, text):
         """Detect open-ended brainstorming/advisory questions at G1 (e.g. asking for event name ideas)."""
@@ -825,24 +1027,29 @@ class CdpyBtcChatSession(models.Model):
     def _execute_agent_turn(self, text):
         self.ensure_one()
 
-        # 1. G1 — No event yet: route open advisory questions to LLM first; apply 5/5 checklist only for creation data
+        # 1. G1 — No event yet: route open advisory questions to LLM first; apply Hybrid NLU + 5/5 draft preview (BR-04)
         if not self.event_id:
             if self._is_open_consultation_request(text):
                 return self._answer_open_g1_consultation(text), "none", "G1"
 
-            collected = self._collect_g1_draft(text)
-            if not collected:
+            collected, draft_warnings = self._collect_g1_draft(text)
+            if not collected and not draft_warnings:
+                collected, draft_warnings = self._extract_g1_with_llm_nlu(text)
+            if not collected and not draft_warnings:
                 return self._answer_open_g1_consultation(text), "none", "G1"
 
             missing_g1 = self._get_missing_g1_fields()
-            if missing_g1:
+            if missing_g1 or draft_warnings:
                 lines = ["[Cổng G1 — Thu thập thông tin ý tưởng (Chưa đủ điều kiện tạo sự kiện)]"]
                 if collected:
                     lines.append(f"- Đã ghi nhận: {', '.join(collected)}.")
-                lines.append(f"- Còn thiếu ({len(missing_g1)}/5 mục bắt buộc để mở cổng G1):")
-                for item in missing_g1:
-                    lines.append(f"  + {item}")
-                lines.append("- Vui lòng nhắn bổ sung các mục còn thiếu (có thể nhắn gộp trong 1 câu). AI chỉ tạo sự kiện nháp & trình duyệt G1 khi đủ 5/5 mục.")
+                for w in draft_warnings:
+                    lines.append(f"- Lưu ý kiểm tra: {w}")
+                if missing_g1:
+                    lines.append(f"- Còn thiếu ({len(missing_g1)}/5 mục bắt buộc để mở cổng G1):")
+                    for item in missing_g1:
+                        lines.append(f"  + {item}")
+                lines.append("- Vui lòng bổ sung/chỉnh lại thông tin hợp lệ (có thể chat tự nhiên hoặc tải file biểu mẫu). AI chỉ tạo sự kiện nháp khi bạn bấm xác nhận.")
                 return "\n".join(lines), "none", "G1"
 
             # All 5/5 G1 fields collected -> populate preview draft ONLY, NEVER auto-create event.event (BR-04)!
@@ -867,8 +1074,12 @@ class CdpyBtcChatSession(models.Model):
 
         event = self.event_id
 
-        # 2. Cancel intent (G3 branch) — allowed once event exists, requires reason, NEVER auto-cancels
-        if _CANCEL_RE.search(text):
+        # 2. Read-only Q&A / Analytics / Out-of-scope check FIRST -> 0 DB writes, 0 gate rollback (ODOO-55 P0/P1/P2!)
+        if self._is_out_of_scope_btc_question(text) or self._is_readonly_analytics_question(text):
+            return self._answer_event_readonly_qa(event, text), "none", self.current_gate
+
+        # 3. Explicit Cancel command (G3 branch) — NEVER triggered by "Đã hủy" / "hoàn/hủy vé" in Q&A!
+        if _CANCEL_CMD_RE.search(text):
             reason = ""
             for sep in ("vì ", "do ", "lý do ", "ly do ", "reason "):
                 idx = text.lower().find(sep)
@@ -881,7 +1092,7 @@ class CdpyBtcChatSession(models.Model):
                     "- Để gửi Admin duyệt hủy, bạn bắt buộc nêu rõ lý do hợp lý.\n"
                     "- Ví dụ: 'Hủy sự kiện vì thiếu diễn giả chính'.",
                     "none",
-                    "G3",
+                    self.current_gate,
                 )
             self.proposed_cancel_reason = reason
             self.state = "cancelled"
@@ -902,8 +1113,8 @@ class CdpyBtcChatSession(models.Model):
                 "G3",
             )
 
-        # 3. G4 Calendar reminder intent — strictly requires G3 approved!
-        if _CALENDAR_RE.search(text):
+        # 4. Explicit G4 Calendar reminder command — strictly requires G3 approved!
+        if _CALENDAR_CMD_RE.search(text):
             if not self._is_gate_approved(event, "G3"):
                 return (
                     f"[Chặn tuần tự G4 — Cổng G3 chưa được Admin phê duyệt]\n"
@@ -927,8 +1138,8 @@ class CdpyBtcChatSession(models.Model):
                 "G4",
             )
 
-        # 4. G5 Post-event report intent — strictly requires G4 approved!
-        if _REPORT_RE.search(text):
+        # 5. Explicit G5 Post-event report command — NEVER triggered by "tiến độ G1–G5"!
+        if _REPORT_CMD_RE.search(text):
             if not self._is_gate_approved(event, "G4"):
                 return (
                     f"[Chặn tuần tự G5 — Cổng G4 chưa được Admin phê duyệt]\n"
@@ -947,7 +1158,13 @@ class CdpyBtcChatSession(models.Model):
                 "G5",
             )
 
-        # 5. Apply any details / tickets sent by user to draft event (always allowed)
+        # 6. Only mutate existing event when user explicitly sends edit command or ticket-tier input (BR-04!)
+        has_ticket_input = bool(self._parse_tickets(text))
+        is_edit_intent = bool(_EDIT_CMD_RE.search(text)) or has_ticket_input
+        if not is_edit_intent:
+            # General/unclassified question on an existing event -> answer read-only without mutating DB!
+            return self._answer_event_readonly_qa(event, text), "none", self.current_gate
+
         changes, ticket_warnings = self._apply_details_to_event(event, text)
 
         # Strict sequential evaluation: G1 -> G2 -> G3 -> G4 -> G5
@@ -1324,19 +1541,30 @@ class CdpyBtcChatSession(models.Model):
                 extracted = merged
                 parser_mode = "ai_fallback"
 
-        # Populate proposed_* fields ONLY — NEVER create event.event or submit/approve gates (BR-04)
+        # Populate proposed_* fields ONLY — NEVER create event.event or res.partner or submit/approve gates (BR-04)
         # Convert naive local timestamps from file (user TZ, default Asia/Ho_Chi_Minh) to UTC (ODOO-47)
+        begin_utc = self._local_dt_to_utc(extracted["date_begin"]) if extracted.get("date_begin") else None
+        end_utc = self._local_dt_to_utc(extracted["date_end"]) if extracted.get("date_end") else None
+        if begin_utc:
+            try:
+                self._validate_future_event_dates(begin_utc, end_utc)
+            except UserError:
+                self.g1_import_file = False
+                raise
+
         if extracted.get("event_name"):
             self.proposed_event_name = extracted["event_name"]
-        if extracted.get("date_begin"):
-            self.proposed_date_begin = self._local_dt_to_utc(extracted["date_begin"])
-        if extracted.get("date_end"):
-            self.proposed_date_end = self._local_dt_to_utc(extracted["date_end"])
+        if begin_utc:
+            self.proposed_date_begin = begin_utc
+        if end_utc:
+            self.proposed_date_end = end_utc
         if extracted.get("venue_name"):
+            if not self._is_valid_venue_name(extracted["venue_name"]):
+                self.g1_import_file = False
+                raise UserError(
+                    _("Địa điểm trong file ('%s') chưa hợp lệ. Vui lòng ghi rõ địa chỉ cụ thể hoặc 'Online'.", extracted["venue_name"])
+                )
             self.proposed_venue_name = extracted["venue_name"]
-            partner = self._resolve_venue_partner(extracted["venue_name"])
-            if partner:
-                self.proposed_venue_id = partner.id
         if extracted.get("seats_max") and extracted["seats_max"] > 0:
             self.proposed_seats_max = extracted["seats_max"]
         if extracted.get("description"):
@@ -1399,6 +1627,11 @@ class CdpyBtcChatSession(models.Model):
                     "Chưa đủ 5/5 mục bắt buộc để tạo sự kiện nháp G1. Còn thiếu: %s",
                     ", ".join(missing_g1),
                 )
+            )
+        self._validate_future_event_dates(self.proposed_date_begin, self.proposed_date_end)
+        if not self._is_valid_venue_name(self.proposed_venue_name or (self.proposed_venue_id.name if self.proposed_venue_id else "")):
+            raise UserError(
+                _("Địa điểm tổ chức chưa hợp lệ. Vui lòng ghi rõ tên địa điểm & địa chỉ cụ thể (hoặc 'Online').")
             )
 
         dup = self._find_duplicate_active_event(self.proposed_event_name, self.proposed_date_begin)
@@ -1688,6 +1921,7 @@ class CdpyBtcChatSession(models.Model):
             "can_publish_event": bool(
                 event and is_approver and self._is_gate_approved(event, "G3")
             ),
+            "g2_missing_fields": self._get_missing_g2_fields(event) if event else [],
         }
 
     def api_send_message(self, text):
@@ -1752,6 +1986,16 @@ class CdpyBtcChatSession(models.Model):
         gate = self.env["cdpy.event.gate"].browse(int(gate_id)).exists()
         if not gate or gate.event_id.id != self.event_id.id:
             raise UserError(_("Không tìm thấy cổng kiểm soát thuộc sự kiện của phiên này."))
+        if gate.gate_code == "G2" and action_name in ("submit", "approve"):
+            missing_g2 = self._get_missing_g2_fields(self.event_id)
+            if missing_g2:
+                raise UserError(
+                    _(
+                        "Chưa thể %s cổng G2 vì sự kiện còn thiếu điều kiện: %s",
+                        "trình duyệt" if action_name == "submit" else "phê duyệt",
+                        ", ".join(missing_g2),
+                    )
+                )
         if note and action_name in ("approve", "reject", "reopen"):
             gate.write({"note": str(note).strip()})
         getattr(gate, method_name)()
