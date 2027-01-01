@@ -388,8 +388,8 @@ class TestCdpyIntegrationAndBusinessRules(TransactionCase):
                         expected_channel_uuid=channel.uuid,
                     )
                 self.assertTrue(res["fallback_required"])
-                self.assertTrue(res["needs_handover"])
-                self.assertEqual(channel.cdpy_ai_mode, "handed_off")
+                self.assertFalse(res["needs_handover"])
+                self.assertEqual(channel.cdpy_ai_mode, "ai_active")
                 latest_log = self.env["cdpy.ai.log"].sudo().search([], order="id desc", limit=1)
                 self.assertNotIn("cdpy-offline-test-key", latest_log.error_summary or "")
 

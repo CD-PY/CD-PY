@@ -223,6 +223,23 @@ body.cdpy-has-event-chatbox .o-mail-ChatWindowContainer {
     line-height: 1;
 }
 
+.cdpy-handover-banner {
+    padding: 7px 12px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    font-weight: 500;
+    background: #fffbeb;
+    color: #92400e;
+    border-bottom: 1px solid #fde68a;
+    flex-shrink: 0;
+}
+
+.cdpy-handover-banner.is-online {
+    background: #eff6ff;
+    color: #1e40af;
+    border-bottom-color: #bfdbfe;
+}
+
 #cdpy_livechat_root .cdpy-chatbox-header {
     background: var(--cdpy-header-bg) !important;
 }

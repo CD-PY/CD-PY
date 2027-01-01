@@ -23,7 +23,7 @@ def _read_response(key, model, body, deadline):
         with requests.post(
             f"{_BASE_URL}{model}:generateContent",
             headers={"x-goog-api-key": key},
-            json=body, timeout=(min(5, remaining), remaining),
+            json=body, timeout=(min(10, remaining), remaining),
             allow_redirects=False, stream=True,
         ) as response:
             code = response.status_code

@@ -9,7 +9,10 @@ from odoo.tools import html2plaintext
 
 from ..services.event_context import (
     DEFAULT_PUBLIC_FALLBACK_MESSAGE,
+    HANDOVER_CONFIRM_FIRST_EMPTY_MESSAGE,
+    HANDOVER_CONFIRM_FIRST_MESSAGE,
     MAX_HISTORY_TURNS,
+    TRANSIENT_AI_ERROR_MESSAGE,
     build_public_ai_request,
     build_public_event_context,
     detect_explicit_handover_reason,
@@ -17,6 +20,7 @@ from ..services.event_context import (
     format_handover_reply,
     normalize_handover_reason,
     sanitize_public_reply,
+    sanitize_visitor_message,
 )
 
 
@@ -42,6 +46,11 @@ class DiscussChannel(models.Model):
     )
     cdpy_handoff_reason = fields.Char(string="Lý do chuyển CSKH", size=64)
     cdpy_handoff_at = fields.Datetime(string="Thời điểm bàn giao CSKH")
+    cdpy_handover_attempt_count = fields.Integer(
+        string="Số lần yêu cầu gặp CSKH",
+        default=0,
+        help="Đếm số lần khách chủ động xin gặp CSKH trong phiên để xác nhận 2 bước chống spam (BUG-01).",
+    )
 
     def _is_cdpy_livechat_operator(self):
         return (
@@ -124,12 +133,12 @@ class DiscussChannel(models.Model):
         return turns
 
     def _cdpy_record_chat_turn(self, user_message, reply_text=None, *, expected_channel_uuid=None, post_assistant=True):
-        """Persist visitor question and AI response on discuss.channel after access verification."""
+        """Persist visitor question (preserving customer contact info for CSKH) and AI response (BR-03, BUG-07)."""
         self.ensure_one()
         self._check_cdpy_visitor_access(expected_channel_uuid=expected_channel_uuid)
         channel_sudo = self.sudo()
         partner, guest = self.env["res.partner"]._get_current_persona()
-        clean_user = sanitize_public_reply(user_message)
+        clean_user = sanitize_visitor_message(user_message)
         if clean_user:
             channel_sudo.message_post(
                 body=clean_user,
@@ -169,8 +178,7 @@ class DiscussChannel(models.Model):
         result = []
         for msg in reversed(messages):
             plain = " ".join(html2plaintext(msg.body or "").split())
-            text = sanitize_public_reply(plain)
-            if not text:
+            if not plain:
                 continue
             if bot_partner and msg.author_id == bot_partner:
                 role = "assistant"
@@ -188,6 +196,10 @@ class DiscussChannel(models.Model):
             else:
                 role = "operator"
                 author = "CSKH"
+            # Preserve visitor's own contact info (BUG-07); always scrub AI/operator outputs (BR-03).
+            text = sanitize_visitor_message(plain) if role == "user" else sanitize_public_reply(plain)
+            if not text:
+                continue
             result.append({
                 "id": msg.id,
                 "role": role,
@@ -272,8 +284,80 @@ class DiscussChannel(models.Model):
             "cdpy_ai_mode": "ai_active",
             "cdpy_handoff_reason": False,
             "cdpy_handoff_at": False,
+            "cdpy_handover_attempt_count": 0,
         })
         return True
+
+    def _cdpy_has_prior_visitor_question(self):
+        """Return True if this channel already has at least one persisted visitor message."""
+        self.ensure_one()
+        bot_partner = self.env.ref("base.partner_root", raise_if_not_found=False)
+        domain = [
+            ("model", "=", "discuss.channel"),
+            ("res_id", "=", self.id),
+            ("message_type", "=", "comment"),
+        ]
+        if bot_partner:
+            domain.append(("author_id", "!=", bot_partner.id))
+        return bool(self.env["mail.message"].sudo().search_count(domain))
+
+    def _cdpy_handle_customer_handover_step(self, orm_context, expected_channel_uuid=None):
+        """2-step handover confirmation for voluntary customer_request (BUG-01, BUG-02)."""
+        self.ensure_one()
+        channel_sudo = self.sudo()
+        has_online = self._cdpy_has_available_operator()
+        if channel_sudo.cdpy_ai_mode == "handed_off":
+            return self._cdpy_fallback_result(
+                orm_context,
+                reason="customer_request",
+                status="handed_off",
+                trigger_handover=False,
+            )
+
+        attempts = int(channel_sudo.cdpy_handover_attempt_count or 0)
+        if attempts < 1:
+            has_prior = self._cdpy_has_prior_visitor_question()
+            channel_sudo.write({"cdpy_handover_attempt_count": attempts + 1})
+            confirm_text = HANDOVER_CONFIRM_FIRST_MESSAGE if has_prior else HANDOVER_CONFIRM_FIRST_EMPTY_MESSAGE
+            return {
+                "status": "handover_confirm",
+                "fallback_required": False,
+                "reply_text": confirm_text,
+                "detected_intent": "human_request",
+                "needs_handover": False,
+                "handover_reason": "customer_request",
+                "cited_event_ids": [ev["event_id"] for ev in orm_context.get("events", [])],
+                "ai_mode": channel_sudo.cdpy_ai_mode,
+                "operator_available": has_online,
+                "show_quick_suggestions": True,
+                "handover_attempt_count": attempts + 1,
+                "orm_context": orm_context,
+            }
+
+        channel_sudo.write({"cdpy_handover_attempt_count": attempts + 1})
+        return self._cdpy_fallback_result(
+            orm_context,
+            reason="customer_request",
+            status="handed_off",
+            trigger_handover=True,
+        )
+
+    def _cdpy_transient_error_result(self, orm_context, status="api_error"):
+        """Handle transient AI errors (timeout/429/5xx/invalid_output) without locking CSKH or dumping raw data (BUG-03)."""
+        channel_sudo = self.sudo()
+        return {
+            "status": status,
+            "fallback_required": True,
+            "reply_text": TRANSIENT_AI_ERROR_MESSAGE,
+            "detected_intent": "out_of_scope",
+            "needs_handover": False,
+            "handover_reason": "ai_error",
+            "cited_event_ids": [],
+            "ai_mode": channel_sudo.cdpy_ai_mode,
+            "operator_available": self._cdpy_has_available_operator(),
+            "show_quick_suggestions": False,
+            "orm_context": orm_context,
+        }
 
     def _cdpy_fallback_result(self, orm_context, reason, status="fallback", *, trigger_handover=False):
         channel_sudo = self.sudo()
@@ -315,6 +399,7 @@ class DiscussChannel(models.Model):
             "cited_event_ids": [ev["event_id"] for ev in orm_context.get("events", [])],
             "ai_mode": channel_sudo.cdpy_ai_mode,
             "operator_available": has_online,
+            "show_quick_suggestions": False,
             "orm_context": orm_context,
         }
 
@@ -351,12 +436,17 @@ class DiscussChannel(models.Model):
             )
 
         explicit_reason = detect_explicit_handover_reason(clean_msg)
-        if explicit_reason:
+        if explicit_reason == "complaint":
             return self._cdpy_fallback_result(
                 orm_context,
-                reason=explicit_reason,
+                reason="complaint",
                 status="handed_off",
                 trigger_handover=True,
+            )
+        if explicit_reason == "customer_request":
+            return self._cdpy_handle_customer_handover_step(
+                orm_context,
+                expected_channel_uuid=expected_channel_uuid,
             )
 
         ai_client = self.env["cdpy.ai.client"] if "cdpy.ai.client" in self.env else None
@@ -365,7 +455,7 @@ class DiscussChannel(models.Model):
                 orm_context,
                 reason="ai_client_unavailable",
                 status="disabled",
-                trigger_handover=True,
+                trigger_handover=False,
             )
 
         payload = build_public_ai_request(
@@ -378,11 +468,9 @@ class DiscussChannel(models.Model):
         try:
             ai_res = ai_client.generate_structured(payload, session_key=session_key)
         except Exception:
-            return self._cdpy_fallback_result(
+            return self._cdpy_transient_error_result(
                 orm_context,
-                reason="ai_client_exception",
                 status="api_error",
-                trigger_handover=True,
             )
 
         if (
@@ -392,11 +480,16 @@ class DiscussChannel(models.Model):
             or not isinstance(ai_res.get("structured_data"), dict)
         ):
             status = ai_res.get("status", "api_error") if isinstance(ai_res, dict) else "api_error"
-            return self._cdpy_fallback_result(
+            if status == "disabled":
+                return self._cdpy_fallback_result(
+                    orm_context,
+                    reason="disabled",
+                    status="disabled",
+                    trigger_handover=False,
+                )
+            return self._cdpy_transient_error_result(
                 orm_context,
-                reason=status,
                 status=status,
-                trigger_handover=True,
             )
 
         data = ai_res["structured_data"]
@@ -407,11 +500,9 @@ class DiscussChannel(models.Model):
         ]
         reply_text = sanitize_public_reply(data.get("reply_text"))
         if not reply_text:
-            return self._cdpy_fallback_result(
+            return self._cdpy_transient_error_result(
                 orm_context,
-                reason="empty_reply",
                 status="invalid_output",
-                trigger_handover=True,
             )
 
         detected_intent = data.get("detected_intent", "event_qa")
@@ -420,10 +511,21 @@ class DiscussChannel(models.Model):
             "out_of_scope",
             "insufficient_orm_data",
         ):
-            # Offer CSKH contact or another question without locking the chat session.
+            # Offer CSKH contact or another question without locking the chat session (BUG-09).
             needs_handover = False
+        elif detected_intent == "human_request" or (
+            bool(data.get("needs_handover"))
+            and normalize_handover_reason(data.get("handover_reason"), detected_intent=detected_intent)
+            == "customer_request"
+        ):
+            # Route voluntary human_request through the same 2-step confirmation (BUG-01, BUG-09).
+            return self._cdpy_handle_customer_handover_step(
+                orm_context,
+                expected_channel_uuid=expected_channel_uuid,
+            )
         else:
-            needs_handover = bool(data.get("needs_handover")) or detected_intent in ("complaint", "human_request")
+            needs_handover = bool(data.get("needs_handover")) or detected_intent == "complaint"
+
         handover_reason = None
         has_online_operator = self._cdpy_has_available_operator()
         if needs_handover:
@@ -453,5 +555,6 @@ class DiscussChannel(models.Model):
             "cited_event_ids": cited_ids,
             "ai_mode": channel_sudo.cdpy_ai_mode,
             "operator_available": has_online_operator,
+            "show_quick_suggestions": False,
             "orm_context": orm_context,
         }

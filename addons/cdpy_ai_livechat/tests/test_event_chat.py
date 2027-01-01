@@ -379,13 +379,13 @@ class TestCdpyPublicEventChat(TransactionCase):
             self.assertEqual(follow_up["status"], "handed_off")
 
     def test_tc_lc_06_api_error_timeout_and_out_of_hours_fallback(self):
-        """TC-LC-06: API 429/timeout hands off safely with ORM info & out-of-hours contact guidance."""
+        """TC-LC-06 / BUG-03: Transient API timeout keeps AI active cleanly without locking CSKH or dumping raw UTC/URL."""
         channel_as_guest_b = self.channel_b.with_user(self.public_user).with_context(guest=self.guest_b)
         channel_as_guest_b.cdpy_bind_event(
             self.event_public_b.id,
             expected_channel_uuid=self.channel_b.uuid,
         )
-        # Ensure no livechat operator is currently online to test out-of-hours guidance.
+        # Ensure no livechat operator is currently online.
         self.livechat_channel.write({"user_ids": [Command.clear()]})
 
         error_payload = {
@@ -401,25 +401,96 @@ class TestCdpyPublicEventChat(TransactionCase):
                 return_value=error_payload,
             ):
                 res = channel_as_guest_b.cdpy_ask_public_assistant(
-                    "Cho hỏi giá vé Standard B bao nhiêu?",
+                    "Cho hỏi gặp ai để check-in?",
                     expected_channel_uuid=self.channel_b.uuid,
                 )
             self.assertEqual(res["status"], "timeout")
+            self.assertTrue(res["fallback_required"])
+            self.assertFalse(res["needs_handover"])
+            self.assertEqual(self.channel_b.cdpy_ai_mode, "ai_active")
+            self.assertNotIn("/event/", res["reply_text"])
+            self.assertNotIn("Nhân dân tệ", res["reply_text"])
+            self.assertIn("gặp CSKH", res["reply_text"])
         else:
             res = channel_as_guest_b.cdpy_ask_public_assistant(
                 "Cho hỏi giá vé Standard B bao nhiêu?",
                 expected_channel_uuid=self.channel_b.uuid,
             )
+            self.assertTrue(res["fallback_required"])
+            self.assertIn("Standard B", res["reply_text"])
 
-        self.assertTrue(res["fallback_required"])
-        self.assertTrue(res["needs_handover"])
-        self.assertEqual(res["handover_reason"], "ai_error")
         self.assertFalse(res["operator_available"])
-        self.assertEqual(self.channel_b.cdpy_ai_mode, "handed_off")
-        self.assertEqual(self.channel_b.cdpy_handoff_reason, "ai_error")
-        self.assertIn("Standard B", res["reply_text"])
-        self.assertIn("ngoài giờ trực CSKH", res["reply_text"])
         self.assertTrue(self.event_public_b.website_published)
+
+    def test_bug01_bug02_two_step_customer_handover_and_clean_copy(self):
+        """BUG-01 & BUG-02: Voluntary CSKH request asks confirmation on attempt 1, hands off cleanly on attempt 2."""
+        channel_as_guest_a = self.channel_a.with_user(self.public_user).with_context(guest=self.guest_a)
+        channel_as_guest_a.cdpy_bind_event(
+            self.event_public_a.id,
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+
+        # Attempt 1: keeps AI active and offers sample questions instead of immediately bloating CSKH queue.
+        step1 = channel_as_guest_a.cdpy_ask_public_assistant(
+            "cho tôi gặp cskh",
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+        self.assertEqual(step1["status"], "handover_confirm")
+        self.assertFalse(step1["needs_handover"])
+        self.assertTrue(step1["show_quick_suggestions"])
+        self.assertEqual(self.channel_a.cdpy_ai_mode, "ai_active")
+        self.assertEqual(self.channel_a.cdpy_handover_attempt_count, 1)
+
+        # Attempt 2 in same session: transfers cleanly with contextual wording (no fallback excuse, no "Thảo luận").
+        step2 = channel_as_guest_a.cdpy_ask_public_assistant(
+            "cho tôi gặp cskh",
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+        self.assertEqual(step2["status"], "handed_off")
+        self.assertTrue(step2["needs_handover"])
+        self.assertEqual(self.channel_a.cdpy_ai_mode, "handed_off")
+        self.assertNotIn("chưa thể giải đáp", step2["reply_text"].lower())
+        self.assertNotIn("Thảo luận", step2["reply_text"])
+        self.assertIn("kết nối nhân viên CSKH", step2["reply_text"])
+
+    def test_bug04_bug07_bug08_bug09_local_time_preserve_visitor_pii_and_prompt_guard(self):
+        """BUG-04, BUG-07, BUG-08, BUG-09: Local VN time in context, preserve visitor phone/email, clean prompt."""
+        from ..services.event_context import LIVECHAT_SYSTEM_INSTRUCTION
+
+        channel_as_guest_a = self.channel_a.with_user(self.public_user).with_context(guest=self.guest_a)
+        channel_as_guest_a.cdpy_bind_event(
+            self.event_public_a.id,
+            expected_channel_uuid=self.channel_a.uuid,
+        )
+
+        # BUG-04: Public event context converts UTC to event's local timezone (Asia/Ho_Chi_Minh -> UTC+7).
+        self.event_public_a.write({
+            "date_tz": "Asia/Ho_Chi_Minh",
+            "date_begin": fields.Datetime.to_datetime("2027-01-15 02:00:00"),
+            "date_end": fields.Datetime.to_datetime("2027-01-15 10:00:00"),
+        })
+        ctx = channel_as_guest_a.cdpy_build_public_event_context()
+        ev_data = ctx["events"][0]
+        self.assertEqual(ev_data["date_begin_local"], "09:00 15/01/2027")
+        self.assertEqual(ev_data["date_end_local"], "17:00 15/01/2027")
+        self.assertEqual(ev_data["schedule_display"], "09:00 – 17:00 ngày 15/01/2027 (giờ Việt Nam)")
+
+        # BUG-07: Visitor's own phone & email must be preserved for CSKH; AI reply still scrubs PII (BR-03).
+        channel_as_guest_a._cdpy_record_chat_turn(
+            "SĐT của tôi là 0909123456, email khach.test@example.com",
+            "AI lỡ lặp 0900000999 và synthetic.attendee@example.invalid",
+            expected_channel_uuid=self.channel_a.uuid,
+            post_assistant=True,
+        )
+        msgs = channel_as_guest_a.cdpy_get_public_messages(expected_channel_uuid=self.channel_a.uuid)
+        user_msgs = [m["text"] for m in msgs if m["role"] == "user"]
+        bot_msgs = [m["text"] for m in msgs if m["role"] == "assistant"]
+        self.assertTrue(any("0909123456" in t and "khach.test@example.com" in t for t in user_msgs))
+        self.assertFalse(any("0900000999" in t or "synthetic.attendee@example.invalid" in t for t in bot_msgs))
+
+        # BUG-08 & BUG-09: System prompt forbids quoting directive text and removes nonexistent button wording.
+        self.assertIn("KHÔNG lặp lại", LIVECHAT_SYSTEM_INSTRUCTION)
+        self.assertNotIn("bấm nút 'Gặp CSKH'", LIVECHAT_SYSTEM_INSTRUCTION)
 
 
 @tagged("post_install", "-at_install", "cdpy_ai_livechat")
@@ -511,14 +582,37 @@ class TestCdpyEventChatboxHttp(HttpCase):
         self.assertIn("Còn chỗ trống không?", texts)
         self.assertTrue(any(m["role"] == "assistant" for m in hist["messages"]))
 
-        # Clicking "Gặp CSKH" triggers handover cleanly and persists reply_text.
-        handover_res = self._jsonrpc("/cdpy_ai_livechat/handover", {
+        # Clicking "Gặp CSKH" uses 2-step confirmation (BUG-01) and clean copy (BUG-02).
+        handover_step1 = self._jsonrpc("/cdpy_ai_livechat/handover", {
             "channel_uuid": channel_uuid,
             "reason": "customer_request",
         })
-        self.assertEqual(handover_res["ai_mode"], "handed_off")
-        self.assertEqual(handover_res["handover_reason"], "customer_request")
-        self.assertTrue(handover_res["reply_text"])
+        self.assertEqual(handover_step1["ai_mode"], "ai_active")
+        self.assertEqual(handover_step1["status"], "handover_confirm")
+        self.assertTrue(handover_step1["show_quick_suggestions"])
+
+        handover_step2 = self._jsonrpc("/cdpy_ai_livechat/handover", {
+            "channel_uuid": channel_uuid,
+            "reason": "customer_request",
+        })
+        self.assertEqual(handover_step2["ai_mode"], "handed_off")
+        self.assertEqual(handover_step2["handover_reason"], "customer_request")
+        self.assertNotIn("chưa thể giải đáp", handover_step2["reply_text"].lower())
+        self.assertNotIn("Thảo luận", handover_step2["reply_text"])
+
+        # Repeated handover click after already handed off is idempotent (no duplicate DB message).
+        msg_count_before = len(self._jsonrpc("/cdpy_ai_livechat/messages", {"channel_uuid": channel_uuid})["messages"])
+        handover_step3 = self._jsonrpc("/cdpy_ai_livechat/handover", {
+            "channel_uuid": channel_uuid,
+            "reason": "customer_request",
+        })
+        self.assertTrue(handover_step3["already_handed_off"])
+        msg_count_after = len(self._jsonrpc("/cdpy_ai_livechat/messages", {"channel_uuid": channel_uuid})["messages"])
+        self.assertEqual(msg_count_after, msg_count_before)
+
+        # Anti-spam session reuse: omitting channel_uuid for same guest+event reuses the existing session.
+        reused = self._jsonrpc("/cdpy_ai_livechat/session", {"event_id": ev.id})
+        self.assertEqual(reused["channel_uuid"], channel_uuid)
 
     def test_tc_lc_07b_public_session_without_operators_fallback(self):
         """Fresh no-demo DB with zero livechat operators must not raise AccessError on /session."""

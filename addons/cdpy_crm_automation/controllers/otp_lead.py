@@ -400,6 +400,14 @@ class CdpyOtpLeadController(http.Controller):
             ),
         }
 
+    def _resolve_ticket_unit_price(self, ticket):
+        if hasattr(ticket, "cdpy_get_effective_price"):
+            try:
+                return float(ticket.cdpy_get_effective_price() or 0.0)
+            except Exception:
+                pass
+        return float(getattr(ticket, "price", 0.0) or 0.0)
+
     def _serialize_event_tickets(self, event):
         if not event or not event.website_published:
             return []
@@ -412,7 +420,7 @@ class CdpyOtpLeadController(http.Controller):
                 {
                     "id": t.id,
                     "name": t.name or _("Vé sự kiện"),
-                    "price": float(getattr(t, "price", 0.0) or 0.0),
+                    "price": self._resolve_ticket_unit_price(t),
                     "seats_max": seats_max,
                     "seats_available": seats_avail if seats_max > 0 else 10,
                     "unlimited": seats_max == 0,
@@ -443,6 +451,8 @@ class CdpyOtpLeadController(http.Controller):
             "ok": True,
             "event_id": event.id if event else False,
             "event_name": event.name if event else "",
+            "event_seats_limited": bool(event.seats_limited) if event else False,
+            "event_seats_available": max(0, int(event.seats_available or 0)) if (event and event.seats_limited) else None,
             "tickets": self._serialize_event_tickets(event),
             "previous_orders": self._get_customer_event_orders(event, partner=partner),
         }
@@ -465,7 +475,7 @@ class CdpyOtpLeadController(http.Controller):
         except (TypeError, ValueError):
             qty = 1
 
-        unit_price = float(getattr(ticket, "price", 0.0) or 0.0)
+        unit_price = self._resolve_ticket_unit_price(ticket)
         subtotal = int(round(unit_price * qty, 0))
         code_norm = (code or "").strip().upper()
         if not code_norm:
@@ -554,7 +564,7 @@ class CdpyOtpLeadController(http.Controller):
         contact_name = (partner.name if partner else "") or (email_norm.split("@")[0] if email_norm else "Khách hàng")
         phone_norm = normalize_phone(partner.phone if partner else "")
 
-        unit_price = float(getattr(ticket, "price", 0.0) or 0.0)
+        unit_price = self._resolve_ticket_unit_price(ticket)
         subtotal_amount = int(round(unit_price * qty, 0))
         discount_rec = False
         discount_code_str = ""

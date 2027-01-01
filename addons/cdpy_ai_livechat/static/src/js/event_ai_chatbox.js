@@ -45,6 +45,7 @@
         const inputEl = document.getElementById("cdpy_chatbox_input");
         const sendBtn = document.getElementById("cdpy_chatbox_send");
         const modeBadge = document.getElementById("cdpy_chatbox_mode_badge");
+        const handoverBanner = document.getElementById("cdpy_chatbox_handover_banner");
         const handoverBtn = document.getElementById("cdpy_chatbox_handover_btn");
         const quickActions = document.getElementById("cdpy_chatbox_quick_actions");
 
@@ -57,10 +58,12 @@
         const state = {
             channelUuid: window.sessionStorage.getItem(storageKey) || null,
             aiMode: "ai_active",
+            operatorAvailable: false,
             busy: false,
             sessionReady: false,
             pollTimer: null,
             lastMsgDate: null,
+            lastServerCount: 0,
         };
 
         const DIVIDER_GAP_MS = 15 * 60 * 1000;
@@ -121,21 +124,46 @@
             state.lastMsgDate = d;
         }
 
-        function updateModeBadge(mode) {
-            state.aiMode = mode || "ai_active";
-            if (!modeBadge) {
+        function updateHandoverBanner() {
+            if (!handoverBanner) {
                 return;
             }
-            if (state.aiMode === "handed_off") {
-                modeBadge.textContent = "Đã chuyển CSKH";
-                modeBadge.classList.add("is-handed-off");
-            } else if (state.aiMode === "ai_disabled") {
-                modeBadge.textContent = "AI tạm tắt";
-                modeBadge.classList.remove("is-handed-off");
-            } else {
-                modeBadge.textContent = "AI trực";
-                modeBadge.classList.remove("is-handed-off");
+            if (state.aiMode !== "handed_off") {
+                handoverBanner.classList.add("d-none");
+                handoverBanner.style.display = "none";
+                return;
             }
+            handoverBanner.classList.remove("d-none");
+            handoverBanner.style.display = "block";
+            if (state.operatorAvailable) {
+                handoverBanner.classList.add("is-online");
+                handoverBanner.textContent =
+                    "💬 Phiên chat đã kết nối hàng chờ CSKH. Nhân viên hỗ trợ đang tiếp nhận và sẽ trả lời bạn ngay.";
+            } else {
+                handoverBanner.classList.remove("is-online");
+                handoverBanner.textContent =
+                    "⏳ Hiện chưa có nhân viên CSKH trực tuyến. Tin nhắn của bạn vẫn được lưu lại — hãy để lại Họ tên & Email/SĐT để CSKH liên hệ sớm nhất.";
+            }
+        }
+
+        function updateModeBadge(mode, operatorAvailable) {
+            state.aiMode = mode || "ai_active";
+            if (typeof operatorAvailable === "boolean") {
+                state.operatorAvailable = operatorAvailable;
+            }
+            if (modeBadge) {
+                if (state.aiMode === "handed_off") {
+                    modeBadge.textContent = "Đã chuyển CSKH";
+                    modeBadge.classList.add("is-handed-off");
+                } else if (state.aiMode === "ai_disabled") {
+                    modeBadge.textContent = "AI tạm tắt";
+                    modeBadge.classList.remove("is-handed-off");
+                } else {
+                    modeBadge.textContent = "AI trực";
+                    modeBadge.classList.remove("is-handed-off");
+                }
+            }
+            updateHandoverBanner();
             syncPolling();
         }
 
@@ -176,7 +204,7 @@
             return row;
         }
 
-        function renderQuickSuggestions() {
+        function renderQuickSuggestions(confirmHandover) {
             const list = document.createElement("div");
             list.className = "cdpy-quick-list";
 
@@ -205,9 +233,11 @@
                     },
                 },
                 {
-                    label: "Gặp nhân viên CSKH hỗ trợ trực tiếp",
+                    label: confirmHandover
+                        ? "Xác nhận gặp nhân viên CSKH trực tiếp"
+                        : "Gặp nhân viên CSKH hỗ trợ trực tiếp",
                     action: function () {
-                        triggerHandover();
+                        triggerHandover(Boolean(confirmHandover));
                     },
                 },
             ];
@@ -283,104 +313,6 @@
             return row;
         }
 
-        function renderQuickSuggestions() {
-            const list = document.createElement("div");
-            list.className = "cdpy-quick-list";
-
-            const items = [
-                {
-                    label: "Giá vé & số chỗ còn trống?",
-                    action: function () {
-                        sendQuestion("Sự kiện này còn những hạng vé nào và giá bao nhiêu?");
-                    },
-                },
-                {
-                    label: "Thời gian và địa điểm tổ chức?",
-                    action: function () {
-                        sendQuestion("Thời gian và địa điểm tổ chức sự kiện?");
-                    },
-                },
-                {
-                    label: "Mua vé / Nhận tư vấn qua email",
-                    action: function () {
-                        const buyBtn = document.getElementById("cdpy_chatbox_buy_btn");
-                        if (buyBtn) {
-                            buyBtn.click();
-                        } else {
-                            sendQuestion("Tôi muốn đăng ký mua vé sự kiện.");
-                        }
-                    },
-                },
-                {
-                    label: "Gặp nhân viên CSKH hỗ trợ trực tiếp",
-                    action: function () {
-                        triggerHandover();
-                    },
-                },
-            ];
-
-            for (const item of items) {
-                const btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "cdpy-quick-item";
-
-                const bolt = document.createElement("span");
-                bolt.className = "cdpy-quick-bolt";
-                bolt.textContent = "⚡";
-
-                const text = document.createElement("span");
-                text.textContent = item.label;
-
-                btn.appendChild(bolt);
-                btn.appendChild(text);
-                btn.addEventListener("click", item.action);
-                list.appendChild(btn);
-            }
-
-            messagesEl.appendChild(list);
-            messagesEl.scrollTop = messagesEl.scrollHeight;
-        }
-
-        function appendGreetingMessage() {
-            const row = document.createElement("div");
-            row.className = "cdpy-msg-row is-assistant";
-
-            const authorEl = document.createElement("div");
-            authorEl.className = "cdpy-msg-author";
-            if (botAvatarUrl) {
-                const avatarEl = document.createElement("img");
-                avatarEl.className = "cdpy-msg-avatar";
-                avatarEl.src = botAvatarUrl;
-                avatarEl.alt = "";
-                authorEl.appendChild(avatarEl);
-            }
-            const nameEl = document.createElement("span");
-            nameEl.textContent = "Trợ lý AI";
-            authorEl.appendChild(nameEl);
-
-            const bubble = document.createElement("div");
-            bubble.className = "cdpy-msg-bubble";
-            if (eventName) {
-                bubble.appendChild(document.createTextNode("Xin chào! Bạn đang xem "));
-                const evEl = document.createElement("strong");
-                evEl.className = "cdpy-event-highlight";
-                evEl.textContent = eventName;
-                bubble.appendChild(evEl);
-                bubble.appendChild(
-                    document.createTextNode(". Hãy hỏi tôi về giá vé, số chỗ còn lại, lịch trình hoặc chọn nhanh mục bên dưới:")
-                );
-            } else {
-                bubble.textContent =
-                    "Xin chào! Hãy chọn sự kiện hoặc đặt câu hỏi về vé và lịch tổ chức sự kiện nhé.";
-            }
-
-            row.appendChild(authorEl);
-            row.appendChild(bubble);
-            messagesEl.appendChild(row);
-            messagesEl.scrollTop = messagesEl.scrollHeight;
-            return row;
-        }
-
         function renderHistory(messages) {
             messagesEl.textContent = "";
             state.lastMsgDate = null;
@@ -416,7 +348,8 @@
             state.channelUuid = res.channel_uuid;
             window.sessionStorage.setItem(storageKey, res.channel_uuid);
             state.sessionReady = true;
-            updateModeBadge(res.ai_mode);
+            state.lastServerCount = (res.messages || []).length;
+            updateModeBadge(res.ai_mode, res.operator_available);
             renderHistory(res.messages);
             return state.channelUuid;
         }
@@ -429,9 +362,13 @@
                 const res = await jsonRpc("/cdpy_ai_livechat/messages", {
                     channel_uuid: state.channelUuid,
                 });
-                updateModeBadge(res.ai_mode);
-                if (res.messages && res.messages.length) {
-                    renderHistory(res.messages);
+                updateModeBadge(res.ai_mode, res.operator_available);
+                const msgs = res.messages || [];
+                // Only re-render when the server actually has new persisted messages (e.g. human CSKH reply)
+                // so ephemeral offline handover notices and open inline OTP/ticket forms are never wiped!
+                if (msgs.length > state.lastServerCount) {
+                    state.lastServerCount = msgs.length;
+                    renderHistory(msgs);
                 }
             } catch (_err) {
                 // Keep quiet on transient polling failures.
@@ -511,20 +448,38 @@
             appendMessage("user", "Bạn", cleanText);
             inputEl.value = "";
             setBusy(true);
-            const typingRow = appendMessage("assistant", "Trợ lý AI", "Đang kiểm tra dữ liệu sự kiện...");
+            const typingRow = appendMessage(
+                state.aiMode === "handed_off" ? "operator" : "assistant",
+                state.aiMode === "handed_off" ? "Hệ thống CSKH" : "Trợ lý AI",
+                state.aiMode === "handed_off" ? "Đang gửi tin nhắn tới CSKH..." : "Đang kiểm tra dữ liệu sự kiện..."
+            );
             try {
                 const uuid = await ensureSession();
+                const wasHandedOff = state.aiMode === "handed_off";
                 const res = await jsonRpc("/cdpy_ai_livechat/ask", {
                     channel_uuid: uuid,
                     message: cleanText,
                 });
                 typingRow.remove();
-                updateModeBadge(res.ai_mode);
-                appendMessage(
-                    res.ai_mode === "handed_off" && res.status === "handed_off" ? "operator" : "assistant",
-                    res.ai_mode === "handed_off" ? "Hệ thống CSKH" : "Trợ lý AI",
-                    res.reply_text || "Đã ghi nhận yêu cầu hỗ trợ của bạn."
-                );
+                updateModeBadge(res.ai_mode, res.operator_available);
+                if (wasHandedOff && res.status === "handed_off") {
+                    state.lastServerCount += 1;
+                    const followUpNotice = res.operator_available
+                        ? "Đã chuyển tin nhắn của bạn tới nhân viên CSKH đang trực. Vui lòng đợi trong giây lát nhé!"
+                        : "Đã ghi nhận tin nhắn của bạn. Hiện chưa có nhân viên CSKH trực tuyến — bạn vui lòng để lại Họ tên, Email hoặc Số điện thoại để nhân viên liên hệ lại sớm nhất nhé!";
+                    appendMessage("operator", "Hệ thống CSKH", followUpNotice);
+                } else {
+                    state.lastServerCount += 2;
+                    const isHandedOffNow = res.ai_mode === "handed_off";
+                    appendMessage(
+                        isHandedOffNow ? "operator" : "assistant",
+                        isHandedOffNow ? "Hệ thống CSKH" : "Trợ lý AI",
+                        res.reply_text || "Đã ghi nhận yêu cầu hỗ trợ của bạn."
+                    );
+                    if (res.show_quick_suggestions && !isHandedOffNow) {
+                        renderQuickSuggestions(true);
+                    }
+                }
             } catch (err) {
                 typingRow.remove();
                 appendMessage("assistant", "Hệ thống", "Không thể gửi câu hỏi: " + err.message);
@@ -534,10 +489,17 @@
             }
         }
 
-        async function triggerHandover() {
+        async function triggerHandover(isConfirm) {
             if (state.busy) {
                 return;
             }
+            appendMessage(
+                "user",
+                "Bạn",
+                isConfirm
+                    ? "Xác nhận gặp nhân viên CSKH trực tiếp"
+                    : "Gặp nhân viên CSKH hỗ trợ trực tiếp"
+            );
             setBusy(true);
             try {
                 const uuid = await ensureSession();
@@ -545,12 +507,19 @@
                     channel_uuid: uuid,
                     reason: "customer_request",
                 });
-                updateModeBadge(res.ai_mode);
+                if (!res.already_handed_off) {
+                    state.lastServerCount += 1;
+                }
+                updateModeBadge(res.ai_mode, res.operator_available);
+                const isHandedOffNow = res.ai_mode === "handed_off";
                 appendMessage(
-                    "operator",
-                    "Hệ thống CSKH",
+                    isHandedOffNow ? "operator" : "assistant",
+                    isHandedOffNow ? "Hệ thống CSKH" : "Trợ lý AI",
                     res.reply_text || "Phiên chat đã được chuyển cho nhân viên CSKH hỗ trợ."
                 );
+                if (res.show_quick_suggestions && !isHandedOffNow) {
+                    renderQuickSuggestions(true);
+                }
             } catch (err) {
                 appendMessage("assistant", "Hệ thống", "Không thể chuyển CSKH: " + err.message);
             } finally {
