@@ -114,10 +114,13 @@ class TestOdoo55CopilotQaNlu(TransactionCase):
         with patch.object(ai_cls, "generate_structured", new=fake_chatter_llm):
             res2 = session.api_send_message("Chi tiết từng hạng vé, tồn kho và doanh thu dự kiến?")
         self.assertEqual(len(captured), 1)
-        self.assertEqual(captured[0]["feature_module"], "event_workflow")
-        self.assertEqual(captured[0]["actor_scope"], "internal_btc")
-        self.assertEqual(captured[0]["response_schema_name"], "BTCChatterOutput")
-        self.assertEqual(captured[0]["orm_context"]["total_expected_revenue"], 900000.0)
+        from odoo.addons.cdpy_core_ai.models.ai_client import _adapt
+        adapted2 = _adapt(captured[0])
+        self.assertTrue(adapted2, "Chatter Q&A payload MUST pass cdpy_core_ai._adapt()")
+        self.assertEqual(adapted2["feature_module"], "event_workflow")
+        self.assertEqual(adapted2["actor_scope"], "internal_btc")
+        self.assertEqual(adapted2["response_schema_name"], "BTCChatterOutput")
+        self.assertEqual(adapted2["orm_context"]["total_expected_revenue"], 900000.0)
         reply2 = res2["messages"][-1]["body"]
         self.assertIn("900,000 đ", reply2)
         self.assertNotIn("[Cổng G4 — Sẵn sàng vận hành", reply2)
@@ -139,11 +142,26 @@ class TestOdoo55CopilotQaNlu(TransactionCase):
         self.assertNotIn("Yêu cầu lý do hủy", reply4)
         self.assertIn("Yêu cầu hoàn/hủy vé", reply4)
 
-        # Q5 (P2): Out-of-scope question (CRM Lead / Live Chat / all events) -> honest scope refusal
+        # Q5 (P2): Out-of-scope question (CRM Lead / Live Chat / all events) -> honest scope refusal (plain text, no **)
         res5 = session.api_send_message("CRM có bao nhiêu Lead từ Live Chat toàn hệ thống?")
         self.assertEqual(res5["current_gate"], "G4")
         reply5 = res5["messages"][-1]["body"]
         self.assertIn("ngoài phạm vi", reply5)
+        self.assertNotIn("**", reply5)
+
+        # Q6 (ChauKiet L6): "Liệt kê chính sách đổi vé và hoàn tiền của sự kiện" (no ?, has "đổi") -> read-only Q&A!
+        with patch.object(ai_cls, "generate_structured", return_value={"status": "error", "fallback_required": True}):
+            res6 = session.api_send_message("Liệt kê chính sách đổi vé và hoàn tiền của sự kiện")
+        reply6 = res6["messages"][-1]["body"]
+        self.assertNotIn("[Cổng G4 — Sẵn sàng vận hành", reply6)
+        self.assertIn("Sự cố đang mở: 0 sự cố.", reply6)
+
+        # Q7 (ChauKiet L2): Explicit edit command on published G4 event MUST be blocked without mutating DB!
+        orig_seats = event.seats_max
+        res7 = session.api_send_message("Đổi sức chứa 999 người")
+        event.invalidate_recordset()
+        self.assertEqual(event.seats_max, orig_seats)
+        self.assertIn("không cho phép chỉnh sửa trực tiếp", res7["messages"][-1]["body"])
 
     def test_02_block_past_dates_and_invalid_venues_and_no_draft_partner_junk(self):
         """Past dates rejected in chat & file import; gibberish venue rejected; no res.partner created during draft."""
@@ -238,4 +256,48 @@ class TestOdoo55CopilotQaNlu(TransactionCase):
         self.assertEqual(res["g1_draft"]["event_name"], "Giao lưu Công nghệ Sinh viên 2027")
         self.assertEqual(res["g1_draft"]["seats_max"], 150)
         self.assertEqual(res["g1_draft"]["date_begin"], "15/10/2027 09:00")
+
+    def test_05_all_4_ai_callers_pass_core_ai_adapt_and_quick_prompts_use_2027(self):
+        """PR #93 review: verify ALL 4 AI callers produce valid payloads accepted by cdpy_core_ai._adapt()."""
+        from odoo.addons.cdpy_core_ai.models.ai_client import _adapt
+
+        Session = self.env["cdpy.btc.chat.session"].with_user(self.admin_user)
+        s = Session.browse(Session.api_create_session("Adapt Contract Check")["id"])
+
+        # Quick prompts at G1 must use 2027 (not past year 2026)
+        prompts = s._build_quick_prompts()
+        quick_g1 = next(p["text"] for p in prompts if "Điền nhanh G1" in p["label"])
+        self.assertIn("2027", quick_g1)
+        self.assertNotIn("2026", quick_g1)
+
+        # Verify all 3 BTCAssistantOutput callers in btc_copilot.py pass _adapt()
+        captured = []
+
+        def capture_only(_self, payload):
+            captured.append(payload)
+            return {"status": "error", "fallback_required": True}
+
+        ai_cls = type(self.env["cdpy.ai.client"])
+        with patch.object(ai_cls, "generate_structured", new=capture_only):
+            s._extract_g1_with_llm_nlu("Cuối năm 2027 làm sự kiện AI 100 người")
+            s._answer_open_g1_consultation("Gợi ý 5 tên sự kiện Robotics 2027")
+            s._extract_g1_with_ai_fallback("Nội dung file tự do", {}, "md", ["event_name"])
+
+        self.assertEqual(len(captured), 3)
+        for idx, req in enumerate(captured, start=1):
+            adapted = _adapt(req)
+            self.assertTrue(adapted, f"Caller #{idx} payload rejected by cdpy_core_ai._adapt()")
+            self.assertEqual(adapted["feature_module"], "event_workflow")
+            self.assertEqual(adapted["actor_scope"], "internal_btc")
+            self.assertEqual(adapted["response_schema_name"], "BTCAssistantOutput")
+
+        # Verify 4th caller: event_event_ai._build_core_ai_chatter_request passes _adapt()
+        session_g4, event_g4 = self._create_g4_published_session()
+        ctx = event_g4.build_btc_event_context()[event_g4.id]
+        chatter_req = event_g4._build_core_ai_chatter_request(ctx, "Liệt kê chi tiết vé")
+        adapted_chatter = _adapt(chatter_req)
+        self.assertTrue(adapted_chatter, "Chatter Q&A payload rejected by cdpy_core_ai._adapt()")
+        self.assertEqual(adapted_chatter["feature_module"], "event_workflow")
+        self.assertEqual(adapted_chatter["actor_scope"], "internal_btc")
+        self.assertEqual(adapted_chatter["response_schema_name"], "BTCChatterOutput")
 

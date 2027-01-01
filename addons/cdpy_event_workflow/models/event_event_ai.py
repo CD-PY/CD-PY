@@ -278,6 +278,8 @@ class EventEventAiAssistant(models.Model):
                 f"- Sự cố đang mở: {inc['total_open']} "
                 f"(Critical: {inc['critical']}, Medium: {inc['medium']}, Low: {inc['low']})"
             )
+        else:
+            lines.append("- Sự cố đang mở: 0 sự cố.")
         if question:
             lines.append(f"- Câu hỏi BTC: {question}")
         if fallback_reason:
@@ -286,15 +288,13 @@ class EventEventAiAssistant(models.Model):
         return "\n".join(lines)
 
     def _build_core_ai_chatter_request(self, ctx, question):
-        """Build strict CDPYAIClientRequest payload matching cdpy_core_ai schemas.json (BTCChatterOutput)."""
+        """Build outer AIRequest payload accepted by cdpy.ai.client._adapt() for BTCChatterOutput."""
         return {
-            "correlation_id": f"cdpy-btc-qa-{uuid.uuid4().hex[:16]}",
-            "feature_module": "event_workflow",
-            "actor_scope": "internal_btc",
-            "event_id": ctx.get("event_id"),
+            "trace_id": str(uuid.uuid4()),
+            "task_type": "organizer_chatter_qa",
             "system_instruction": (
                 "Bạn là Trợ lý AI nội bộ chuyên phân tích số liệu cho Ban tổ chức sự kiện (BTC) trên Odoo 19. "
-                "CHỈ trả lời dựa trên dữ liệu thật trong orm_context (tuyệt đối không bịa số liệu — BR-01). "
+                "CHỈ trả lời dựa trên dữ liệu thật trong trusted_context (tuyệt đối không bịa số liệu — BR-01). "
                 "Trả lời trực tiếp, súc tích, đầy đủ số liệu theo đúng câu hỏi của BTC (tỷ lệ lấp đầy fill_rate_pct, "
                 "chi tiết từng hạng vé, doanh thu dự kiến, tiến độ G1-G5 kèm người duyệt approver_name, "
                 "yêu cầu hoàn/hủy vé refund_requests, sự cố mở). "
@@ -303,9 +303,19 @@ class EventEventAiAssistant(models.Model):
                 "dữ liệu của sự kiện này, tuyệt đối không lặp lại số ghế để trả lời lạc đề. "
                 "Không tự nhận đã sửa dữ liệu hay duyệt cổng (BR-04)."
             ),
-            "orm_context": ctx,
-            "user_message": (question or "Tóm tắt KPI, tiến độ bán vé và các cổng kiểm soát của sự kiện.").strip()[:2000],
-            "response_schema_name": "BTCChatterOutput",
+            "trusted_context": ctx,
+            "untrusted_user_input": (
+                question or "Tóm tắt KPI, tiến độ bán vé và các cổng kiểm soát của sự kiện."
+            ).strip()[:2000],
+            "history_window": [],
+            "output_schema": {
+                "type": "object",
+                "required": ["summary", "suggested_actions"],
+                "properties": {
+                    "summary": {"type": "string"},
+                    "suggested_actions": {"type": "array", "items": {"type": "string"}},
+                },
+            },
         }
 
     def _build_btc_ai_request(self, ctx, question):

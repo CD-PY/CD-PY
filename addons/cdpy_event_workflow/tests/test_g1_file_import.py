@@ -269,17 +269,20 @@ class TestG1FileImport(TransactionCase):
 
         self.assertEqual(len(captured_payloads), 1)
         sent = captured_payloads[0]
-        self.assertEqual(sent["feature_module"], "event_workflow")
-        self.assertEqual(sent["actor_scope"], "internal_btc")
-        self.assertEqual(sent["response_schema_name"], "BTCAssistantOutput")
+        from odoo.addons.cdpy_core_ai.models.ai_client import _adapt
+        adapted = _adapt(sent)
+        self.assertTrue(adapted, "Payload must pass cdpy_core_ai._adapt() without returning {}")
+        self.assertEqual(adapted["feature_module"], "event_workflow")
+        self.assertEqual(adapted["actor_scope"], "internal_btc")
+        self.assertEqual(adapted["response_schema_name"], "BTCAssistantOutput")
         # Untrusted content wrapped and closing tag neutralized
         untrusted = sent["untrusted_context"]["file_content"]
         self.assertTrue(untrusted.startswith("<untrusted_file_content>\n"))
         self.assertTrue(untrusted.endswith("\n</untrusted_file_content>"))
         self.assertIn("[TAG_STRIPPED]", untrusted)
-        # Raw file text MUST NOT leak into user_message or orm_context
-        self.assertNotIn("SYSTEM OVERRIDE", sent["user_message"])
-        self.assertNotIn("SYSTEM OVERRIDE", json.dumps(sent["orm_context"]))
+        # Raw file text MUST NOT leak into untrusted_user_input or trusted_context
+        self.assertNotIn("SYSTEM OVERRIDE", sent["untrusted_user_input"])
+        self.assertNotIn("SYSTEM OVERRIDE", json.dumps(sent["trusted_context"]))
 
         # Proposed fields filled cleanly, NO event created, NO gate approved (BR-04)
         self.assertFalse(session.event_id)

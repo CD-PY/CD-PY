@@ -59,3 +59,12 @@ Khắc phục triệt để **4 nhóm lỗi của `ODOO-55`** và **4 điểm si
 ## 5. Nhật ký cập nhật (Revision)
 - `2026-12-31 (ODOO-55)`: Khởi tạo Plan Nhịp 1 (Sprint 3) trên nhánh `event-workflow-ODOO-55-fix-copilot-qa-and-nlu`. Chờ duyệt trước khi viết code.
 
+
+
+---
+
+## Revision 2 — Xử lý Review PR #93 từ ChauKiet (01/01/2027)
+- **Lỗi 1 (P0/P1 — Chặn merge):** Chuyển toàn bộ 4 điểm gọi `cdpy.ai.client.generate_structured()` (`_build_core_ai_chatter_request`, `_extract_g1_with_llm_nlu`, `_answer_open_g1_consultation`, `_extract_g1_with_ai_fallback`) từ payload nội bộ sang đúng **outer `AIRequest` contract** (`trace_id`, `task_type="organizer_chatter_qa"`, `system_instruction`, `trusted_context`, `untrusted_user_input`, `history_window`, `output_schema`) để đi qua `cdpy_core_ai.models.ai_client._adapt()` hợp lệ, chấm dứt hoàn toàn lỗi `CDPY_AI_INVALID_REQUEST` trong `cdpy_ai_log`.
+- **Lỗi 2 (P1):** Siết `_EDIT_CMD_RE` chỉ bắt cụm lệnh sửa tường minh (không bắt từ đơn `"đổi"` trong `"chính sách đổi vé"`), mở rộng `_READONLY_QA_RE` (`"liệt kê"`, `"chính sách"`, `"danh sách"`, `"cho xem"`, `"là gì"`, `"sự cố"`), và bổ sung chốt chặn `_validate_future_event_dates()` + chặn sửa trực tiếp sự kiện đã công bố / đã qua G3 trong `_apply_details_to_event()`.
+- **3 điểm nhỏ:** Đổi ngày mẫu nút `"Điền nhanh G1 (5 mục)"` và 5 tên gợi ý fallback sang `2027`; bổ sung dòng `"- Sự cố đang mở: 0 sự cố."` khi `total_open == 0`; bỏ ký tự Markdown thô `**...**` trong thông điệp từ chối ngoài phạm vi.
+- **Test hồi quy bổ sung:** Thêm `test_05_all_4_ai_callers_pass_core_ai_adapt_and_quick_prompts_use_2027` cùng assertion xuyên qua `_adapt()` trong `test_btc_unified_chatbox.py`, `test_g1_file_import.py` và `test_odoo55_copilot_qa_nlu.py`.
