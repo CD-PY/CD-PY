@@ -37,6 +37,13 @@ CDPY_AGE_TIER_SELECTION = [
     ("closed", "Đã đóng"),
 ]
 
+CDPY_HANDOFF_REASON_LABELS = {
+    "customer_request": "Khách yêu cầu gặp CSKH",
+    "complaint": "Khiếu nại / Không hài lòng",
+    "out_of_scope": "Ngoài phạm vi AI",
+    "ai_error": "Sự cố / AI tạm tắt",
+}
+
 
 def _is_cdpy_livechat_channel(channel):
     return channel.channel_type == "livechat"
@@ -78,7 +85,11 @@ class DiscussChannel(models.Model):
         default="ai_active",
         required=True,
     )
-    cdpy_handoff_reason = fields.Char(string="Lý do chuyển CSKH", size=64)
+    cdpy_handoff_reason = fields.Char(string="Mã lý do chuyển CSKH", size=64)
+    cdpy_handoff_reason_label = fields.Char(
+        string="Lý do chuyển CSKH",
+        compute="_compute_cdpy_handoff_reason_label",
+    )
     cdpy_handoff_at = fields.Datetime(string="Thời điểm bàn giao CSKH")
     cdpy_handover_attempt_count = fields.Integer(
         string="Số lần yêu cầu gặp CSKH",
@@ -112,6 +123,12 @@ class DiscussChannel(models.Model):
         string="Thời gian chờ",
         compute="_compute_cdpy_sla_age",
     )
+
+    @api.depends("cdpy_handoff_reason")
+    def _compute_cdpy_handoff_reason_label(self):
+        for channel in self:
+            code = (channel.cdpy_handoff_reason or "").strip().lower()
+            channel.cdpy_handoff_reason_label = CDPY_HANDOFF_REASON_LABELS.get(code, channel.cdpy_handoff_reason or "")
 
     @api.depends("channel_type", "cdpy_ai_mode", "cdpy_handoff_at", "create_date", "livechat_end_dt")
     def _compute_cdpy_sla_anchor(self):
@@ -399,12 +416,13 @@ class DiscussChannel(models.Model):
                 else _("Ngoài giờ trực CSKH (cần ghi nhận liên hệ)")
             )
             extra = Markup("<p>Ghi chú: %s</p>") % str(note) if note else Markup("")
+            reason_display = CDPY_HANDOFF_REASON_LABELS.get(mapped_reason, mapped_reason)
             body = (
                 Markup(
                     "<p><strong>[CD-PY Handover]</strong> Phiên chat đã chuyển từ Trợ lý AI sang nhân viên Thảo luận.</p>"
-                    "<p>Lý do: <code>%s</code> · Sự kiện: %s · Trạng thái trực: %s</p>"
+                    "<p>Lý do: <strong>%s</strong> · Sự kiện: %s · Trạng thái trực: %s</p>"
                 )
-                % (mapped_reason, event_label, online_label)
+                % (reason_display, event_label, online_label)
             ) + extra
             channel_sudo.message_post(
                 body=body,

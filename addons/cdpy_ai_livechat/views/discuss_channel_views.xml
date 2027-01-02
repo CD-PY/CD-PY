@@ -26,7 +26,8 @@
                 <field name="cdpy_ai_mode" readonly="1"/>
                 <field name="cdpy_age_tier" widget="cdpy_sla_badge" readonly="1"/>
                 <field name="cdpy_age_label" widget="cdpy_sla_badge" readonly="1"/>
-                <field name="cdpy_handoff_reason" readonly="1" invisible="not cdpy_handoff_reason"/>
+                <field name="cdpy_handoff_reason" invisible="1"/>
+                <field name="cdpy_handoff_reason_label" readonly="1" invisible="not cdpy_handoff_reason"/>
                 <field name="cdpy_handoff_at" readonly="1" invisible="not cdpy_handoff_at"/>
             </xpath>
         </field>
@@ -54,7 +55,7 @@
                        decoration-warning="cdpy_ai_mode == 'handed_off'"
                        decoration-muted="cdpy_ai_mode == 'ai_disabled'"
                        optional="show"/>
-                <field name="cdpy_handoff_reason" optional="hide"/>
+                <field name="cdpy_handoff_reason_label" string="Lý do chuyển CSKH" optional="hide"/>
             </xpath>
         </field>
     </record>

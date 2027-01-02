@@ -20,6 +20,13 @@ const TIER_TITLES = {
     closed: "Phiên đã kết thúc",
 };
 
+const HANDOFF_REASON_LABELS = {
+    customer_request: "Khách yêu cầu gặp CSKH",
+    complaint: "Khiếu nại / Không hài lòng",
+    out_of_scope: "Ngoài phạm vi AI",
+    ai_error: "Sự cố / AI tạm tắt",
+};
+
 function formatWaitDuration(minutes) {
     const mins = Math.max(0, Math.floor(minutes || 0));
     if (mins < 1) {
@@ -91,7 +98,11 @@ function computeThreadSla(thread, nowMs) {
         label = formatWaitDuration(minutes);
     }
 
-    const modePrefix = isHandedOff ? "Đang chờ CSKH" : "AI đang trực";
+    const reasonCode = String(thread.cdpy_handoff_reason || "").trim().toLowerCase();
+    const reasonText = HANDOFF_REASON_LABELS[reasonCode] || "";
+    const modePrefix = isHandedOff
+        ? (reasonText ? `Đang chờ CSKH (${reasonText})` : "Đang chờ CSKH")
+        : "AI đang trực";
     return {
         tier,
         label,

@@ -27,8 +27,10 @@
                                 <span class="o_cdpy_sla_dot" aria-hidden="true"/>
                                 <span t-esc="cdpySessionData.cdpy_age_label"/>
                             </span>
-                            <span t-if="cdpySessionData.cdpy_handoff_reason" t-key="'reason_badge'" class="badge text-bg-info">
-                                Lý do: <span t-esc="cdpySessionData.cdpy_handoff_reason"/>
+                            <span t-if="cdpyHandoffReasonLabel"
+                                  t-key="'reason_badge'"
+                                  t-att-class="cdpyHandoffReasonBadgeClass">
+                                Lý do: <span t-esc="cdpyHandoffReasonLabel"/>
                             </span>
                         </div>
                         <div class="d-flex align-items-center gap-2">

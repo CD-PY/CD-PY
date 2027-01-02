@@ -564,6 +564,15 @@ class TestCdpyPublicEventChat(TransactionCase):
         self.assertEqual(ch_closed.cdpy_age_tier, "closed")
         self.assertEqual(ch_closed.cdpy_age_label, "Đã đóng")
 
+        ch_critical.write({"cdpy_handoff_reason": "customer_request"})
+        self.assertEqual(ch_critical.cdpy_handoff_reason_label, "Khách yêu cầu gặp CSKH")
+        ch_urgent.write({"cdpy_handoff_reason": "complaint"})
+        self.assertEqual(ch_urgent.cdpy_handoff_reason_label, "Khiếu nại / Không hài lòng")
+        ch_warm.write({"cdpy_handoff_reason": "out_of_scope"})
+        self.assertEqual(ch_warm.cdpy_handoff_reason_label, "Ngoài phạm vi AI")
+        ch_fresh.write({"cdpy_handoff_reason": "ai_error"})
+        self.assertEqual(ch_fresh.cdpy_handoff_reason_label, "Sự cố / AI tạm tắt")
+
         self.assertEqual(ch_critical.cdpy_sla_sort_bucket, 0)
         self.assertEqual(ch_ai.cdpy_sla_sort_bucket, 1)
         self.assertEqual(ch_closed.cdpy_sla_sort_bucket, 2)
