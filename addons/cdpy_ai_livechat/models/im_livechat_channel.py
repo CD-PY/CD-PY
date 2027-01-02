@@ -44,7 +44,7 @@ class ImLivechatChannel(models.Model):
     )
     cdpy_ai_fallback_message = fields.Char(
         string="Thông báo bàn giao mặc định",
-        default="Hiện trợ lý AI chưa thể giải đáp trực tiếp. Phiên chat đã được chuyển sang nhân viên hỗ trợ.",
+        default="Hiện trợ lý AI chưa thể giải đáp trực tiếp. Yêu cầu của bạn đã được chuyển tới nhân viên hỗ trợ.",
     )
     cdpy_chat_icon_theme = fields.Selection(
         selection=CHAT_ICON_THEME_SELECTION,

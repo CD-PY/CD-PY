@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="cdpy_ai_livechat.CdpySlaBadgeField">
+        <span t-if="displayText"
+              t-attf-class="o_cdpy_sla_pill is-{{ tier || 'fresh' }} {{ isHandedOff ? 'is-handed-off' : '' }}"
+              t-att-data-cdpy-tier="tier || 'fresh'"
+              t-att-title="tooltipText">
+            <span class="o_cdpy_sla_dot" aria-hidden="true"/>
+            <span t-esc="displayText"/>
+        </span>
+    </t>
+</templates>

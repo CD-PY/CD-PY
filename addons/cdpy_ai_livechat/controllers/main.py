@@ -1,6 +1,7 @@
+from datetime import timedelta
 from werkzeug.exceptions import Forbidden, NotFound
 
-from odoo import Command, http
+from odoo import Command, fields, http
 from odoo.addons.mail.tools.discuss import add_guest_to_context
 from odoo.addons.website_livechat.controllers.main import WebsiteLivechat
 from odoo.exceptions import AccessError, UserError
@@ -120,6 +121,38 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
         if not livechat_channel:
             raise NotFound()
 
+        # Anti-spam session reuse (BUG-01): reuse only a very recent session (last 30 minutes)
+        # for the same visitor+event to stop multi-tab/storage-clear spam without resurrecting
+        # old chat history or permanently trapping returning customers in stale handed-off chats.
+        recent_cutoff = fields.Datetime.now() - timedelta(minutes=30)
+        reuse_domain = [
+            ("channel_type", "=", "livechat"),
+            ("livechat_channel_id", "=", livechat_channel.id),
+            ("cdpy_event_id", "=", event.id if event else False),
+            ("write_date", ">=", recent_cutoff),
+        ]
+        if partner:
+            reuse_domain.append(("channel_member_ids.partner_id", "=", partner.id))
+        elif guest:
+            reuse_domain.append(("channel_member_ids.guest_id", "=", guest.id))
+        else:
+            reuse_domain = None
+
+        if reuse_domain:
+            reusable = request.env["discuss.channel"].sudo().search(
+                reuse_domain,
+                order="id desc",
+                limit=1,
+            )
+            if reusable:
+                try:
+                    reusable.with_env(request.env)._check_cdpy_visitor_access(
+                        expected_channel_uuid=reusable.uuid,
+                    )
+                    return self._serialize_session_state(reusable)
+                except AccessError:
+                    pass
+
         operator_user = (
             livechat_channel.available_operator_ids[:1]
             or livechat_channel.user_ids[:1]
@@ -190,6 +223,7 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
             "cited_event_ids": result["cited_event_ids"],
             "ai_mode": result.get("ai_mode"),
             "operator_available": bool(result.get("operator_available")),
+            "show_quick_suggestions": bool(result.get("show_quick_suggestions")),
         }
 
     @http.route("/cdpy_ai_livechat/messages", methods=["POST"], type="jsonrpc", auth="public")
@@ -205,12 +239,55 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
     @add_guest_to_context
     def cdpy_handover_route(self, channel_uuid, reason="customer_request"):
         channel = self._find_public_livechat_channel(channel_uuid)
+        channel_sudo = channel.sudo()
+        was_handed_off = channel_sudo.cdpy_ai_mode == "handed_off"
         try:
+            channel.with_env(request.env)._check_cdpy_visitor_access(
+                expected_channel_uuid=channel_uuid,
+            )
+            # Idempotent guard (BUG-01): already handed off -> never bloat mail.message with duplicate notices.
+            if was_handed_off:
+                has_online = channel.with_env(request.env)._cdpy_has_available_operator()
+                return {
+                    "channel_id": channel.id,
+                    "ai_mode": "handed_off",
+                    "handover_reason": channel_sudo.cdpy_handoff_reason or "customer_request",
+                    "operator_available": has_online,
+                    "already_handed_off": True,
+                    "show_quick_suggestions": False,
+                    "reply_text": (
+                        "Yêu cầu của bạn đã được kết nối tới nhân viên CSKH. "
+                        "Bạn cứ nhắn tiếp nội dung cần hỗ trợ ngay tại đây nhé!"
+                    ),
+                }
+
+            # 2-step confirmation for voluntary customer_request (BUG-01, BUG-02).
+            if str(reason or "customer_request").strip().lower() in ("customer_request", "human_request"):
+                orm_ctx = channel.with_env(request.env).cdpy_build_public_event_context()
+                step_res = channel.with_env(request.env)._cdpy_handle_customer_handover_step(
+                    orm_ctx,
+                    expected_channel_uuid=channel_uuid,
+                )
+                channel.with_env(request.env)._cdpy_record_chat_turn(
+                    "",
+                    step_res["reply_text"],
+                    expected_channel_uuid=channel_uuid,
+                    post_assistant=True,
+                )
+                return {
+                    "channel_id": channel.id,
+                    "status": step_res["status"],
+                    "ai_mode": step_res["ai_mode"],
+                    "handover_reason": step_res["handover_reason"],
+                    "operator_available": step_res["operator_available"],
+                    "show_quick_suggestions": bool(step_res.get("show_quick_suggestions")),
+                    "reply_text": step_res["reply_text"],
+                }
+
             res = channel.with_env(request.env).cdpy_trigger_handover(
                 reason=reason,
                 expected_channel_uuid=channel_uuid,
             )
-            channel_sudo = channel.sudo()
             fallback_msg = (
                 (channel_sudo.livechat_channel_id.cdpy_ai_fallback_message or "").strip()
                 or DEFAULT_PUBLIC_FALLBACK_MESSAGE
@@ -230,8 +307,10 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
             raise Forbidden() from exc
         return {
             "channel_id": channel.id,
+            "status": "handed_off",
             "ai_mode": res["cdpy_ai_mode"],
             "handover_reason": res["cdpy_handoff_reason"],
             "operator_available": res["operator_available"],
+            "show_quick_suggestions": False,
             "reply_text": reply_text,
         }

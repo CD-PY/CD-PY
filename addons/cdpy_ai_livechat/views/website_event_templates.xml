@@ -50,6 +50,8 @@
                         </div>
                     </div>
 
+                    <div id="cdpy_chatbox_handover_banner" class="cdpy-handover-banner d-none" style="display: none;" role="status"/>
+
                     <div id="cdpy_chatbox_messages" class="cdpy-chatbox-messages"/>
 
                     <div id="cdpy_chatbox_quick_actions" class="cdpy-chatbox-quick-actions">

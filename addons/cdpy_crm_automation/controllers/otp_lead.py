@@ -9,6 +9,7 @@ from werkzeug.exceptions import Forbidden, NotFound
 
 from odoo import _, fields, http
 from odoo.addons.mail.tools.discuss import add_guest_to_context
+from odoo.addons.website_event.controllers.main import WebsiteEventController
 from odoo.exceptions import AccessError
 from odoo.http import request
 
@@ -185,7 +186,7 @@ class CdpyOtpLeadController(http.Controller):
                     "ok": False,
                     "http_status": 429,
                     "error": "session_rate_limit",
-                    "message": _("Phiên chat này đã gửi quá số mã OTP cho phép trong 1 giờ."),
+                    "message": _("Bạn đã yêu cầu quá số mã OTP cho phép trong 1 giờ. Vui lòng thử lại sau nhé!"),
                 }
 
         ip_addr = request.httprequest.remote_addr or ""
@@ -400,6 +401,14 @@ class CdpyOtpLeadController(http.Controller):
             ),
         }
 
+    def _resolve_ticket_unit_price(self, ticket):
+        if hasattr(ticket, "cdpy_get_effective_price"):
+            try:
+                return float(ticket.cdpy_get_effective_price() or 0.0)
+            except Exception:
+                pass
+        return float(getattr(ticket, "price", 0.0) or 0.0)
+
     def _serialize_event_tickets(self, event):
         if not event or not event.website_published:
             return []
@@ -412,7 +421,7 @@ class CdpyOtpLeadController(http.Controller):
                 {
                     "id": t.id,
                     "name": t.name or _("Vé sự kiện"),
-                    "price": float(getattr(t, "price", 0.0) or 0.0),
+                    "price": self._resolve_ticket_unit_price(t),
                     "seats_max": seats_max,
                     "seats_available": seats_avail if seats_max > 0 else 10,
                     "unlimited": seats_max == 0,
@@ -443,6 +452,8 @@ class CdpyOtpLeadController(http.Controller):
             "ok": True,
             "event_id": event.id if event else False,
             "event_name": event.name if event else "",
+            "event_seats_limited": bool(event.seats_limited) if event else False,
+            "event_seats_available": max(0, int(event.seats_available or 0)) if (event and event.seats_limited) else None,
             "tickets": self._serialize_event_tickets(event),
             "previous_orders": self._get_customer_event_orders(event, partner=partner),
         }
@@ -465,7 +476,7 @@ class CdpyOtpLeadController(http.Controller):
         except (TypeError, ValueError):
             qty = 1
 
-        unit_price = float(getattr(ticket, "price", 0.0) or 0.0)
+        unit_price = self._resolve_ticket_unit_price(ticket)
         subtotal = int(round(unit_price * qty, 0))
         code_norm = (code or "").strip().upper()
         if not code_norm:
@@ -554,7 +565,7 @@ class CdpyOtpLeadController(http.Controller):
         contact_name = (partner.name if partner else "") or (email_norm.split("@")[0] if email_norm else "Khách hàng")
         phone_norm = normalize_phone(partner.phone if partner else "")
 
-        unit_price = float(getattr(ticket, "price", 0.0) or 0.0)
+        unit_price = self._resolve_ticket_unit_price(ticket)
         subtotal_amount = int(round(unit_price * qty, 0))
         discount_rec = False
         discount_code_str = ""
@@ -702,11 +713,14 @@ class CdpyOtpLeadController(http.Controller):
                 }
 
         order_rec = request.env["cdpy.ticket.order"].sudo().create(order_vals)
+        free_email_sent = False
         if is_free:
             order_rec._sync_event_registrations()
+            free_email_sent = order_rec._send_payment_confirmation_email()
         if discount_rec:
             discount_rec.sudo().write({"used_count": int(discount_rec.used_count or 0) + 1})
 
+        _, customer_email, _ = order_rec._resolve_customer_contact()
         return {
             "ok": True,
             "is_free": is_free,
@@ -720,9 +734,17 @@ class CdpyOtpLeadController(http.Controller):
             "discount_amount": int(discount_amount),
             "total_amount": int(total_amount),
             "lead_id": lead.id if lead else False,
+            "email_sent": bool(free_email_sent),
+            "email_masked": mask_email(customer_email) if customer_email else "",
             "payment": payment,
             "message": (
-                _("Đã giữ chỗ thành công (%s × %s — Miễn phí). Mã đăng ký: %s.", qty, ticket.name, ref_code)
+                _(
+                    "Đã giữ chỗ thành công (%s × %s — Miễn phí). Mã đăng ký: %s.%s",
+                    qty,
+                    ticket.name,
+                    ref_code,
+                    " Đã gửi email xác nhận & vé điện tử tới hộp thư của bạn." if free_email_sent else "",
+                )
                 if is_free
                 else _(
                     "Đã tạo mã thanh toán %s cho %s × %s. Vui lòng quét QR để chuyển khoản (mã nội dung: %s).",
@@ -746,14 +768,32 @@ class CdpyOtpLeadController(http.Controller):
         if not order:
             return {"ok": False, "status": "NOT_FOUND", "message": _("Không tìm thấy đơn vé.")}
         if order.state == "paid":
-            return {"ok": True, "status": "PAID", "amount_paid": order.amount_paid, "ref_code": order.ref_code}
+            order._sync_event_registrations()
+            order._send_payment_confirmation_email()
+            _, cust_email, _ = order._resolve_customer_contact()
+            return {
+                "ok": True,
+                "status": "PAID",
+                "amount_paid": order.amount_paid,
+                "ref_code": order.ref_code,
+                "email_sent": bool(order.confirmation_email_sent),
+                "email_masked": mask_email(cust_email) if cust_email else "",
+            }
         if order.provider != "payos":
             return {"ok": True, "status": "PENDING", "amount_paid": 0, "ref_code": order.ref_code}
 
         info = payos_client.get_payment_info(request.env, order.order_code)
         if info and info["status"] == "PAID" and info["amount_paid"] >= order.amount_expected:
             order._mark_paid(info["amount_paid"])
-            return {"ok": True, "status": "PAID", "amount_paid": info["amount_paid"], "ref_code": order.ref_code}
+            _, cust_email, _ = order._resolve_customer_contact()
+            return {
+                "ok": True,
+                "status": "PAID",
+                "amount_paid": info["amount_paid"],
+                "ref_code": order.ref_code,
+                "email_sent": bool(order.confirmation_email_sent),
+                "email_masked": mask_email(cust_email) if cust_email else "",
+            }
         if info and info["status"] == "CANCELLED":
             order.sudo().write({"state": "cancelled"})
             return {"ok": True, "status": "CANCELLED", "amount_paid": 0, "ref_code": order.ref_code}
@@ -784,3 +824,82 @@ class CdpyOtpLeadController(http.Controller):
         if order._mark_paid(amount):
             return request.make_json_response({"error": 0, "message": "Order marked PAID"})
         return request.make_json_response({"error": 1, "message": "Insufficient amount"}, status=400)
+
+
+class CdpyPaidEventRegistrationGuardController(WebsiteEventController):
+    """Block unpaid direct registration bypass on paid /event tickets (must pay via PayOS / VietQR)."""
+
+    def _cdpy_ticket_effective_price(self, ticket):
+        if hasattr(ticket, "cdpy_get_effective_price"):
+            try:
+                eff = float(ticket.cdpy_get_effective_price() or 0.0)
+                if eff > 0.0:
+                    return eff
+            except Exception:
+                pass
+        return float(getattr(ticket, "price", 0.0) or 0.0)
+
+    def _cdpy_requires_paid_checkout(self, event, ticket_ids=None):
+        tickets = event.sudo().event_ticket_ids
+        if not tickets:
+            return False
+        has_any_paid = any(self._cdpy_ticket_effective_price(t) > 0.0 for t in tickets)
+        if not ticket_ids:
+            return has_any_paid
+        selected_ids = set(ticket_ids)
+        if 0 in selected_ids and has_any_paid:
+            return True
+        selected = tickets.filtered(lambda t: t.id in selected_ids)
+        if not selected and has_any_paid:
+            return True
+        return any(self._cdpy_ticket_effective_price(t) > 0.0 for t in selected)
+
+    @http.route(
+        ['/event/<model("event.event"):event>/registration/new'],
+        type="jsonrpc",
+        auth="public",
+        methods=["POST"],
+        website=True,
+    )
+    def registration_new(self, event, **post):
+        selected_ids = []
+        for key, val in (post or {}).items():
+            if not str(key).startswith("nb_register-"):
+                continue
+            try:
+                qty = int(val or 0)
+                tid = int(str(key).split("-", 1)[1])
+            except (TypeError, ValueError):
+                continue
+            if qty > 0:
+                selected_ids.append(tid)
+        if self._cdpy_requires_paid_checkout(event, selected_ids or None):
+            raise Forbidden(
+                _(
+                    "Sự kiện có hạng vé thu phí — vui lòng đặt vé và thanh toán VietQR / PayOS "
+                    "qua Trợ lý đặt vé trên trang sự kiện."
+                )
+            )
+        return super().registration_new(event, **post)
+
+    @http.route(
+        ['/event/<model("event.event"):event>/registration/confirm'],
+        type="http",
+        auth="public",
+        methods=["POST"],
+        website=True,
+    )
+    def registration_confirm(self, event, **post):
+        selected_ids = []
+        for key, val in (post or {}).items():
+            if "event_ticket_id" not in str(key):
+                continue
+            try:
+                selected_ids.append(int(val or 0))
+            except (TypeError, ValueError):
+                continue
+        if self._cdpy_requires_paid_checkout(event, selected_ids or None):
+            return request.redirect(
+                f"/event/{event.id}/register?registration_error_code=paid_ticket_requires_payos"
+            )
+        return super().registration_confirm(event, **post)
