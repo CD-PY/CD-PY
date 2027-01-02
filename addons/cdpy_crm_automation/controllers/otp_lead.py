@@ -713,11 +713,14 @@ class CdpyOtpLeadController(http.Controller):
                 }
 
         order_rec = request.env["cdpy.ticket.order"].sudo().create(order_vals)
+        free_email_sent = False
         if is_free:
             order_rec._sync_event_registrations()
+            free_email_sent = order_rec._send_payment_confirmation_email()
         if discount_rec:
             discount_rec.sudo().write({"used_count": int(discount_rec.used_count or 0) + 1})
 
+        _, customer_email, _ = order_rec._resolve_customer_contact()
         return {
             "ok": True,
             "is_free": is_free,
@@ -731,9 +734,17 @@ class CdpyOtpLeadController(http.Controller):
             "discount_amount": int(discount_amount),
             "total_amount": int(total_amount),
             "lead_id": lead.id if lead else False,
+            "email_sent": bool(free_email_sent),
+            "email_masked": mask_email(customer_email) if customer_email else "",
             "payment": payment,
             "message": (
-                _("Đã giữ chỗ thành công (%s × %s — Miễn phí). Mã đăng ký: %s.", qty, ticket.name, ref_code)
+                _(
+                    "Đã giữ chỗ thành công (%s × %s — Miễn phí). Mã đăng ký: %s.%s",
+                    qty,
+                    ticket.name,
+                    ref_code,
+                    " Đã gửi email xác nhận & vé điện tử tới hộp thư của bạn." if free_email_sent else "",
+                )
                 if is_free
                 else _(
                     "Đã tạo mã thanh toán %s cho %s × %s. Vui lòng quét QR để chuyển khoản (mã nội dung: %s).",
@@ -757,14 +768,32 @@ class CdpyOtpLeadController(http.Controller):
         if not order:
             return {"ok": False, "status": "NOT_FOUND", "message": _("Không tìm thấy đơn vé.")}
         if order.state == "paid":
-            return {"ok": True, "status": "PAID", "amount_paid": order.amount_paid, "ref_code": order.ref_code}
+            order._sync_event_registrations()
+            order._send_payment_confirmation_email()
+            _, cust_email, _ = order._resolve_customer_contact()
+            return {
+                "ok": True,
+                "status": "PAID",
+                "amount_paid": order.amount_paid,
+                "ref_code": order.ref_code,
+                "email_sent": bool(order.confirmation_email_sent),
+                "email_masked": mask_email(cust_email) if cust_email else "",
+            }
         if order.provider != "payos":
             return {"ok": True, "status": "PENDING", "amount_paid": 0, "ref_code": order.ref_code}
 
         info = payos_client.get_payment_info(request.env, order.order_code)
         if info and info["status"] == "PAID" and info["amount_paid"] >= order.amount_expected:
             order._mark_paid(info["amount_paid"])
-            return {"ok": True, "status": "PAID", "amount_paid": info["amount_paid"], "ref_code": order.ref_code}
+            _, cust_email, _ = order._resolve_customer_contact()
+            return {
+                "ok": True,
+                "status": "PAID",
+                "amount_paid": info["amount_paid"],
+                "ref_code": order.ref_code,
+                "email_sent": bool(order.confirmation_email_sent),
+                "email_masked": mask_email(cust_email) if cust_email else "",
+            }
         if info and info["status"] == "CANCELLED":
             order.sudo().write({"state": "cancelled"})
             return {"ok": True, "status": "CANCELLED", "amount_paid": 0, "ref_code": order.ref_code}

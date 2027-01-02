@@ -828,7 +828,10 @@
                                     "✅ Đã thanh toán thành công (" +
                                     formatVnd(st.amount_paid) +
                                     ")! Mã: " +
-                                    st.ref_code;
+                                    st.ref_code +
+                                    (st.email_sent
+                                        ? " · Đã gửi vé điện tử tới " + (st.email_masked || "email của bạn") + "."
+                                        : "");
                             } else if (st && st.status === "CANCELLED") {
                                 window.clearInterval(pollTimer);
                                 pollStatus.className = "cdpy-inbubble-status is-error";
@@ -855,6 +858,9 @@
                     ["Hạng vé", res.ticket_name + " × " + res.quantity],
                     ["Tổng tiền", "Miễn phí"],
                 ];
+                if (res.email_sent) {
+                    rows.push(["Email vé điện tử", "Đã gửi tới " + (res.email_masked || "hộp thư của bạn")]);
+                }
                 for (const pair of rows) {
                     const r = document.createElement("div");
                     r.className = "cdpy-qr-meta-row";
@@ -902,7 +908,7 @@
                 loadingRow.remove();
                 appendTextBubble(
                     "assistant",
-                    "Hệ thống",
+                    "Trợ lý AI",
                     "Không thể tạo mã thanh toán: " + (err.message || err)
                 );
                 showTicketSelectionBubble();
