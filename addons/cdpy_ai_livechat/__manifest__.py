@@ -27,6 +27,11 @@
             "cdpy_ai_livechat/static/src/js/event_ai_chatbox.js",
         ],
         "web.assets_backend": [
+            "cdpy_ai_livechat/static/src/backend/livechat_sla_aging.scss",
+            "cdpy_ai_livechat/static/src/backend/livechat_sla_badge.js",
+            "cdpy_ai_livechat/static/src/backend/livechat_sla_badge.xml",
+            "cdpy_ai_livechat/static/src/backend/discuss_sidebar_sla.js",
+            "cdpy_ai_livechat/static/src/backend/discuss_sidebar_sla.xml",
             "cdpy_ai_livechat/static/src/backend/livechat_session_bar.js",
             "cdpy_ai_livechat/static/src/backend/livechat_session_bar.xml",
         ],

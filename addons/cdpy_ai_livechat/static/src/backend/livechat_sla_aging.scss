@@ -1,0 +1,167 @@
+/* CD-PY 4-tier SLA aging colors: Fresh (<5m) Green -> Warm (5-15m) Yellow -> Urgent (15-30m) Orange -> Critical (>30m) Red */
+
+.o_cdpy_sla_pill,
+.o_cdpy_sidebar_sla_badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    white-space: nowrap;
+    border: 1px solid transparent;
+    vertical-align: middle;
+}
+
+.o_cdpy_sidebar_sla_badge {
+    padding: 1px 6px;
+    font-size: 10.5px;
+    margin-right: 4px;
+    flex-shrink: 0;
+}
+
+.o_cdpy_sla_dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: inline-block;
+}
+
+/* Tier 1: Fresh (<5 min) — Green */
+.o_cdpy_sla_pill.is-fresh,
+.o_cdpy_sidebar_sla_badge.is-fresh {
+    background-color: #dcfce7;
+    color: #15803d;
+    border-color: #86efac;
+}
+.o_cdpy_sla_pill.is-fresh .o_cdpy_sla_dot,
+.o_cdpy_sidebar_sla_badge.is-fresh .o_cdpy_sla_dot {
+    background-color: #16a34a;
+}
+
+/* Tier 2: Warm (5-15 min) — Yellow */
+.o_cdpy_sla_pill.is-warm,
+.o_cdpy_sidebar_sla_badge.is-warm {
+    background-color: #fef9c3;
+    color: #92400e;
+    border-color: #fde047;
+}
+.o_cdpy_sla_pill.is-warm .o_cdpy_sla_dot,
+.o_cdpy_sidebar_sla_badge.is-warm .o_cdpy_sla_dot {
+    background-color: #eab308;
+}
+
+/* Tier 3: Urgent (15-30 min) — Orange */
+.o_cdpy_sla_pill.is-urgent,
+.o_cdpy_sidebar_sla_badge.is-urgent {
+    background-color: #ffedd5;
+    color: #c2410c;
+    border-color: #fb923c;
+    font-weight: 700;
+}
+.o_cdpy_sla_pill.is-urgent .o_cdpy_sla_dot,
+.o_cdpy_sidebar_sla_badge.is-urgent .o_cdpy_sla_dot {
+    background-color: #f97316;
+}
+
+/* Tier 4: Critical (>30 min) — Deep Red */
+.o_cdpy_sla_pill.is-critical,
+.o_cdpy_sidebar_sla_badge.is-critical {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    border-color: #f87171;
+    font-weight: 700;
+}
+.o_cdpy_sla_pill.is-critical .o_cdpy_sla_dot,
+.o_cdpy_sidebar_sla_badge.is-critical .o_cdpy_sla_dot {
+    background-color: #dc2626;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.28);
+    animation: cdpy-sla-pulse 1.8s infinite;
+}
+
+/* Closed sessions — Muted Slate */
+.o_cdpy_sla_pill.is-closed,
+.o_cdpy_sidebar_sla_badge.is-closed {
+    background-color: #f1f5f9;
+    color: #64748b;
+    border-color: #cbd5e1;
+    font-weight: 500;
+}
+.o_cdpy_sla_pill.is-closed .o_cdpy_sla_dot,
+.o_cdpy_sidebar_sla_badge.is-closed .o_cdpy_sla_dot {
+    background-color: #94a3b8;
+}
+
+@keyframes cdpy-sla-pulse {
+    0%, 100% {
+        box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+    }
+    50% {
+        box-shadow: 0 0 0 4px rgba(220, 38, 38, 0);
+    }
+}
+
+/* List View row highlighting (Live Chat -> Sessions) */
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-fresh) > td:first-child {
+    box-shadow: inset 4px 0 0 #16a34a;
+}
+
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-warm) {
+    background-color: rgba(254, 249, 195, 0.28);
+}
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-warm) > td:first-child {
+    box-shadow: inset 4px 0 0 #eab308;
+}
+
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-urgent) {
+    background-color: rgba(255, 237, 213, 0.48);
+}
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-urgent) > td:first-child {
+    box-shadow: inset 4px 0 0 #f97316;
+}
+
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-critical) {
+    background-color: rgba(254, 226, 226, 0.56);
+}
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-critical) > td:first-child {
+    box-shadow: inset 4px 0 0 #dc2626;
+}
+
+table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-closed) {
+    opacity: 0.72;
+}
+
+/* Discuss Sidebar Live Chat items highlighting (/odoo/discuss) */
+.o-mail-DiscussSidebarChannel-container.o-cdpy-sidebar-sla {
+    border-radius: 6px;
+    margin-bottom: 2px;
+    border-left: 3.5px solid transparent;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.o-mail-DiscussSidebarChannel-container.o-cdpy-sidebar-sla.is-fresh {
+    border-left-color: #16a34a;
+    background-color: rgba(220, 252, 231, 0.35);
+}
+
+.o-mail-DiscussSidebarChannel-container.o-cdpy-sidebar-sla.is-warm {
+    border-left-color: #eab308;
+    background-color: rgba(254, 249, 195, 0.45);
+}
+
+.o-mail-DiscussSidebarChannel-container.o-cdpy-sidebar-sla.is-urgent {
+    border-left-color: #f97316;
+    background-color: rgba(255, 237, 213, 0.62);
+}
+
+.o-mail-DiscussSidebarChannel-container.o-cdpy-sidebar-sla.is-critical {
+    border-left-color: #dc2626;
+    background-color: rgba(254, 226, 226, 0.72);
+}
+
+.o-mail-DiscussSidebarChannel-container.o-cdpy-sidebar-sla.is-closed {
+    border-left-color: #cbd5e1;
+}

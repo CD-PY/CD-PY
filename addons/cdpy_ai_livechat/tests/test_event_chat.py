@@ -494,6 +494,105 @@ class TestCdpyPublicEventChat(TransactionCase):
         self.assertIn("KHÔNG lặp lại", LIVECHAT_SYSTEM_INSTRUCTION)
         self.assertNotIn("bấm nút 'Gặp CSKH'", LIVECHAT_SYSTEM_INSTRUCTION)
 
+    def test_sla_aging_tiers_sorting_and_internal_store(self):
+        """SLA queue aging computes 4 color tiers + closed, sorts oldest handed_off first, and stays internal-only."""
+        from odoo.addons.mail.tools.discuss import Store
+        from ..models.discuss_channel import _format_cdpy_wait_duration
+
+        self.assertEqual(_format_cdpy_wait_duration(0), "<1p")
+        self.assertEqual(_format_cdpy_wait_duration(12), "12p")
+        self.assertEqual(_format_cdpy_wait_duration(75), "1g 15p")
+        self.assertEqual(_format_cdpy_wait_duration(120), "2g")
+        self.assertEqual(_format_cdpy_wait_duration(2880), "2 ngày")
+
+        now = fields.Datetime.now()
+        Channel = self.env["discuss.channel"].sudo()
+        op_id = self.env.user.partner_id.id
+        ch_fresh = Channel.create({
+            "name": "SLA Fresh",
+            "channel_type": "livechat",
+            "livechat_channel_id": self.livechat_channel.id,
+            "livechat_operator_id": op_id,
+            "cdpy_ai_mode": "handed_off",
+            "cdpy_handoff_at": now - timedelta(minutes=2),
+        })
+        ch_warm = Channel.create({
+            "name": "SLA Warm",
+            "channel_type": "livechat",
+            "livechat_channel_id": self.livechat_channel.id,
+            "livechat_operator_id": op_id,
+            "cdpy_ai_mode": "handed_off",
+            "cdpy_handoff_at": now - timedelta(minutes=9),
+        })
+        ch_urgent = Channel.create({
+            "name": "SLA Urgent",
+            "channel_type": "livechat",
+            "livechat_channel_id": self.livechat_channel.id,
+            "livechat_operator_id": op_id,
+            "cdpy_ai_mode": "handed_off",
+            "cdpy_handoff_at": now - timedelta(minutes=21),
+        })
+        ch_critical = Channel.create({
+            "name": "SLA Critical",
+            "channel_type": "livechat",
+            "livechat_channel_id": self.livechat_channel.id,
+            "livechat_operator_id": op_id,
+            "cdpy_ai_mode": "handed_off",
+            "cdpy_handoff_at": now - timedelta(minutes=45),
+        })
+        ch_ai = Channel.create({
+            "name": "SLA AI Active",
+            "channel_type": "livechat",
+            "livechat_channel_id": self.livechat_channel.id,
+            "livechat_operator_id": op_id,
+            "cdpy_ai_mode": "ai_active",
+        })
+        ch_closed = Channel.create({
+            "name": "SLA Closed",
+            "channel_type": "livechat",
+            "livechat_channel_id": self.livechat_channel.id,
+            "livechat_operator_id": op_id,
+            "cdpy_ai_mode": "handed_off",
+            "cdpy_handoff_at": now - timedelta(hours=2),
+            "livechat_end_dt": now - timedelta(minutes=5),
+        })
+
+        self.assertEqual(ch_fresh.cdpy_age_tier, "fresh")
+        self.assertEqual(ch_warm.cdpy_age_tier, "warm")
+        self.assertEqual(ch_urgent.cdpy_age_tier, "urgent")
+        self.assertEqual(ch_critical.cdpy_age_tier, "critical")
+        self.assertEqual(ch_closed.cdpy_age_tier, "closed")
+        self.assertEqual(ch_closed.cdpy_age_label, "Đã đóng")
+
+        self.assertEqual(ch_critical.cdpy_sla_sort_bucket, 0)
+        self.assertEqual(ch_ai.cdpy_sla_sort_bucket, 1)
+        self.assertEqual(ch_closed.cdpy_sla_sort_bucket, 2)
+
+        sample_ids = [ch_fresh.id, ch_warm.id, ch_urgent.id, ch_critical.id, ch_ai.id, ch_closed.id]
+        ordered = Channel.search(
+            [("id", "in", sample_ids)],
+            order="cdpy_sla_sort_bucket asc, cdpy_wait_anchor_dt asc, id asc",
+        )
+        self.assertEqual(
+            ordered.ids,
+            [ch_critical.id, ch_urgent.id, ch_warm.id, ch_fresh.id, ch_ai.id, ch_closed.id],
+        )
+
+        # Internal store payload includes SLA fields; public/guest store payload MUST NOT leak them (BR-03).
+        internal_data = Store().add(ch_critical).get_result()
+        ch_internal = next(c for c in internal_data["discuss.channel"] if c["id"] == ch_critical.id)
+        self.assertEqual(ch_internal.get("cdpy_age_tier"), "critical")
+        self.assertEqual(ch_internal.get("cdpy_ai_mode"), "handed_off")
+
+        guest_store = Store(bus_channel=self.guest_a)
+        guest_defaults = ch_critical._to_store_defaults(guest_store.target)
+        guest_attr_names = {
+            getattr(item, "field_name", item) if not isinstance(item, str) else item
+            for item in guest_defaults
+        }
+        self.assertNotIn("cdpy_age_tier", guest_attr_names)
+        self.assertNotIn("cdpy_sla_sort_bucket", guest_attr_names)
+
 
 @tagged("post_install", "-at_install", "cdpy_ai_livechat")
 class TestCdpyEventChatboxHttp(HttpCase):

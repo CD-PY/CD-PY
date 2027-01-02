@@ -3,7 +3,8 @@ import uuid
 
 from markupsafe import Markup
 
-from odoo import Command, _, fields, models
+from odoo import Command, _, api, fields, models
+from odoo.addons.mail.tools.discuss import Store
 from odoo.exceptions import AccessError, UserError
 from odoo.tools import html2plaintext
 
@@ -22,6 +23,39 @@ from ..services.event_context import (
     sanitize_public_reply,
     sanitize_visitor_message,
 )
+
+
+CDPY_SLA_WARM_MINUTES = 5
+CDPY_SLA_URGENT_MINUTES = 15
+CDPY_SLA_CRITICAL_MINUTES = 30
+
+CDPY_AGE_TIER_SELECTION = [
+    ("critical", "Rất lâu (>30p)"),
+    ("urgent", "Chờ lâu (15–30p)"),
+    ("warm", "Chờ vừa (5–15p)"),
+    ("fresh", "Mới (<5p)"),
+    ("closed", "Đã đóng"),
+]
+
+
+def _is_cdpy_livechat_channel(channel):
+    return channel.channel_type == "livechat"
+
+
+def _format_cdpy_wait_duration(minutes):
+    """Format elapsed wait minutes into a concise Vietnamese label for CSKH queues."""
+    mins = max(0, int(minutes or 0))
+    if mins < 1:
+        return "<1p"
+    if mins < 60:
+        return f"{mins}p"
+    hours, rem_mins = divmod(mins, 60)
+    if hours < 24:
+        return f"{hours}g {rem_mins}p" if rem_mins else f"{hours}g"
+    days, rem_hours = divmod(hours, 24)
+    if days < 7 and rem_hours:
+        return f"{days}n {rem_hours}g"
+    return f"{days} ngày"
 
 
 class DiscussChannel(models.Model):
@@ -51,6 +85,122 @@ class DiscussChannel(models.Model):
         default=0,
         help="Đếm số lần khách chủ động xin gặp CSKH trong phiên để xác nhận 2 bước chống spam (BUG-01).",
     )
+    cdpy_wait_anchor_dt = fields.Datetime(
+        string="Mốc tính thời gian chờ",
+        compute="_compute_cdpy_sla_anchor",
+        store=True,
+        index=True,
+        help="Thời điểm bắt đầu tính độ lâu chờ xử lý (thời điểm chuyển CSKH nếu đã bàn giao, ngược lại lấy lúc mở phiên).",
+    )
+    cdpy_sla_sort_bucket = fields.Integer(
+        string="Nhóm ưu tiên hàng đợi",
+        compute="_compute_cdpy_sla_anchor",
+        store=True,
+        index=True,
+        help="0 = Đang chờ CSKH, 1 = AI đang trực, 2 = Đã đóng / kênh khác.",
+    )
+    cdpy_wait_minutes = fields.Integer(
+        string="Số phút chờ",
+        compute="_compute_cdpy_sla_age",
+    )
+    cdpy_age_tier = fields.Selection(
+        CDPY_AGE_TIER_SELECTION,
+        string="Ưu tiên chờ (SLA)",
+        compute="_compute_cdpy_sla_age",
+    )
+    cdpy_age_label = fields.Char(
+        string="Thời gian chờ",
+        compute="_compute_cdpy_sla_age",
+    )
+
+    @api.depends("channel_type", "cdpy_ai_mode", "cdpy_handoff_at", "create_date", "livechat_end_dt")
+    def _compute_cdpy_sla_anchor(self):
+        now = fields.Datetime.now()
+        for channel in self:
+            if channel.channel_type != "livechat":
+                channel.cdpy_wait_anchor_dt = False
+                channel.cdpy_sla_sort_bucket = 2
+                continue
+            if channel.cdpy_ai_mode == "handed_off":
+                channel.cdpy_wait_anchor_dt = channel.cdpy_handoff_at or channel.create_date or now
+            else:
+                channel.cdpy_wait_anchor_dt = channel.create_date or now
+            if channel.livechat_end_dt:
+                channel.cdpy_sla_sort_bucket = 2
+            elif channel.cdpy_ai_mode == "handed_off":
+                channel.cdpy_sla_sort_bucket = 0
+            else:
+                channel.cdpy_sla_sort_bucket = 1
+
+    @api.depends("channel_type", "cdpy_ai_mode", "cdpy_wait_anchor_dt", "cdpy_handoff_at", "create_date", "livechat_end_dt")
+    def _compute_cdpy_sla_age(self):
+        now = fields.Datetime.now()
+        for channel in self:
+            if channel.channel_type != "livechat":
+                channel.cdpy_wait_minutes = 0
+                channel.cdpy_age_tier = False
+                channel.cdpy_age_label = ""
+                continue
+            if channel.livechat_end_dt:
+                channel.cdpy_wait_minutes = 0
+                channel.cdpy_age_tier = "closed"
+                channel.cdpy_age_label = "Đã đóng"
+                continue
+            anchor = (
+                channel.cdpy_wait_anchor_dt
+                or (channel.cdpy_handoff_at if channel.cdpy_ai_mode == "handed_off" else None)
+                or channel.create_date
+                or now
+            )
+            elapsed_seconds = max(0.0, (now - anchor).total_seconds())
+            mins = int(elapsed_seconds // 60)
+            channel.cdpy_wait_minutes = mins
+            if mins >= CDPY_SLA_CRITICAL_MINUTES:
+                channel.cdpy_age_tier = "critical"
+            elif mins >= CDPY_SLA_URGENT_MINUTES:
+                channel.cdpy_age_tier = "urgent"
+            elif mins >= CDPY_SLA_WARM_MINUTES:
+                channel.cdpy_age_tier = "warm"
+            else:
+                channel.cdpy_age_tier = "fresh"
+            channel.cdpy_age_label = _format_cdpy_wait_duration(mins)
+
+    def _to_store_defaults(self, target: Store.Target):
+        defaults = list(super()._to_store_defaults(target))
+        if target.is_internal(self.env):
+            defaults.extend([
+                Store.Attr("cdpy_ai_mode", predicate=_is_cdpy_livechat_channel),
+                Store.Attr("cdpy_handoff_at", predicate=_is_cdpy_livechat_channel),
+                Store.Attr("cdpy_wait_anchor_dt", predicate=_is_cdpy_livechat_channel),
+                Store.Attr("cdpy_handoff_reason", predicate=_is_cdpy_livechat_channel),
+                Store.Attr("cdpy_sla_sort_bucket", predicate=_is_cdpy_livechat_channel),
+                Store.Attr("cdpy_age_tier", predicate=_is_cdpy_livechat_channel),
+                Store.Attr("cdpy_age_label", predicate=_is_cdpy_livechat_channel),
+            ])
+        return defaults
+
+    def _cdpy_notify_internal_sla_update(self):
+        """Push updated SLA queue metadata to internal CSKH members only (BR-03)."""
+        sla_fields = [
+            "cdpy_ai_mode",
+            "cdpy_handoff_at",
+            "cdpy_wait_anchor_dt",
+            "cdpy_handoff_reason",
+            "cdpy_sla_sort_bucket",
+            "cdpy_age_tier",
+            "cdpy_age_label",
+        ]
+        for channel in self.sudo().filtered(_is_cdpy_livechat_channel):
+            internal_partners = channel.channel_member_ids.mapped("partner_id").filtered(
+                lambda p: bool(p.user_ids.filtered(lambda u: u.active and not u.share))
+            )
+            for partner in internal_partners:
+                try:
+                    store = Store(bus_channel=partner)
+                    store.add(channel, sla_fields)
+                    store.bus_send()
+                except Exception:
+                    continue
 
     def _is_cdpy_livechat_operator(self):
         return (
@@ -261,6 +411,7 @@ class DiscussChannel(models.Model):
                 message_type="notification",
                 subtype_xmlid="mail.mt_note",
             )
+        channel_sudo._cdpy_notify_internal_sla_update()
         return {
             "cdpy_ai_mode": channel_sudo.cdpy_ai_mode,
             "cdpy_handoff_reason": channel_sudo.cdpy_handoff_reason,
@@ -286,6 +437,7 @@ class DiscussChannel(models.Model):
             "cdpy_handoff_at": False,
             "cdpy_handover_attempt_count": 0,
         })
+        self.sudo()._cdpy_notify_internal_sla_update()
         return True
 
     def _cdpy_has_prior_visitor_question(self):
