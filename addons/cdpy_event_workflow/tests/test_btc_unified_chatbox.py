@@ -68,9 +68,12 @@ class TestBtcUnifiedChatbox(TransactionCase):
             res = session.api_send_message("hãy cho tôi một số tên sự kiện để tôi chọn")
 
         self.assertEqual(len(captured), 1)
-        self.assertEqual(captured[0]["feature_module"], "event_workflow")
-        self.assertEqual(captured[0]["actor_scope"], "internal_btc")
-        self.assertEqual(captured[0]["response_schema_name"], "BTCAssistantOutput")
+        from odoo.addons.cdpy_core_ai.models.ai_client import _adapt
+        adapted = _adapt(captured[0])
+        self.assertTrue(adapted, "Payload must pass cdpy_core_ai._adapt() without returning {}")
+        self.assertEqual(adapted["feature_module"], "event_workflow")
+        self.assertEqual(adapted["actor_scope"], "internal_btc")
+        self.assertEqual(adapted["response_schema_name"], "BTCAssistantOutput")
         self.assertFalse(res["event"], "Open question must NOT auto-create event.event (BR-04)")
         last_body = res["messages"][-1]["body"]
         self.assertIn("AI Summit 2026", last_body)

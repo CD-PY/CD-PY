@@ -249,6 +249,13 @@
                             <!-- Case B: Existing Event Gates / Tickets / Calendar -->
                             <t t-else="">
                                 <div class="cdpy-gates-list" t-if="state.previewTab === 'gates'">
+                                    <div
+                                        class="alert alert-warning py-1 px-2 mb-1 small"
+                                        role="status"
+                                        t-if="state.activeSession.g2_missing_fields and state.activeSession.g2_missing_fields.length > 0">
+                                        <i class="fa fa-exclamation-triangle me-1"/>
+                                        <strong>Điều kiện G2:</strong> Còn thiếu <t t-esc="state.activeSession.g2_missing_fields.join(', ')"/>.
+                                    </div>
                                     <t t-foreach="state.activeSession.gates" t-as="g" t-key="g.id">
                                         <div class="cdpy-gate-row">
                                             <div class="d-flex align-items-center gap-2">
