@@ -476,7 +476,7 @@
                 window.sessionStorage.setItem(storageKey, res.channel_uuid);
                 return res.channel_uuid;
             }
-            throw new Error("Không khởi tạo được phiên chat.");
+            throw new Error("Chưa thể kết nối khung chat lúc này. Vui lòng tải lại trang và thử lại.");
         }
 
         function showOtpCodeBubble(emailMasked, retrySeconds) {

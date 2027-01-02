@@ -451,6 +451,8 @@ class TestCdpyPublicEventChat(TransactionCase):
         self.assertEqual(self.channel_a.cdpy_ai_mode, "handed_off")
         self.assertNotIn("chưa thể giải đáp", step2["reply_text"].lower())
         self.assertNotIn("Thảo luận", step2["reply_text"])
+        self.assertNotIn("phiên chat", step2["reply_text"].lower())
+        self.assertNotIn("hàng chờ", step2["reply_text"].lower())
         self.assertIn("kết nối nhân viên CSKH", step2["reply_text"])
 
     def test_bug04_bug07_bug08_bug09_local_time_preserve_visitor_pii_and_prompt_guard(self):

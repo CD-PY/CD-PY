@@ -256,8 +256,8 @@ class CdpyWebsiteLivechatController(WebsiteLivechat):
                     "already_handed_off": True,
                     "show_quick_suggestions": False,
                     "reply_text": (
-                        "Phiên chat của bạn đã được kết nối tới nhân viên CSKH. "
-                        "Bạn cứ nhắn tiếp nội dung cần hỗ trợ nhé!"
+                        "Yêu cầu của bạn đã được kết nối tới nhân viên CSKH. "
+                        "Bạn cứ nhắn tiếp nội dung cần hỗ trợ ngay tại đây nhé!"
                     ),
                 }
 

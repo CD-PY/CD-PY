@@ -185,7 +185,7 @@ class CdpyOtpLeadController(http.Controller):
                     "ok": False,
                     "http_status": 429,
                     "error": "session_rate_limit",
-                    "message": _("Phiên chat này đã gửi quá số mã OTP cho phép trong 1 giờ."),
+                    "message": _("Bạn đã yêu cầu quá số mã OTP cho phép trong 1 giờ. Vui lòng thử lại sau nhé!"),
                 }
 
         ip_addr = request.httprequest.remote_addr or ""

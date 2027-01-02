@@ -89,8 +89,8 @@ _HUMAN_REQUEST_KEYWORDS = (
 )
 
 DEFAULT_PUBLIC_FALLBACK_MESSAGE = (
-    "Hiện trợ lý AI đang tạm bận hoặc cần hỗ trợ chuyên sâu. "
-    "Hệ thống đã ghi nhận yêu cầu để nhân viên CSKH hỗ trợ bạn trực tiếp."
+    "Hiện trợ lý AI chưa thể hỗ trợ trực tiếp nội dung này. "
+    "Yêu cầu của bạn đã được chuyển tới nhân viên CSKH để hỗ trợ bạn trực tiếp."
 )
 
 TRANSIENT_AI_ERROR_MESSAGE = (
@@ -531,7 +531,7 @@ def format_handover_reply(base_fallback_msg, *, has_online_operator, reason, orm
         prefix = (
             str(base_fallback_msg or "").strip()
             if (base_fallback_msg and "chưa thể giải đáp" not in str(base_fallback_msg).lower())
-            else "Rất tiếc vì trải nghiệm chưa như mong đợi. Phiên chat của bạn đã được ưu tiên chuyển sang bộ phận CSKH."
+            else "Rất tiếc vì trải nghiệm chưa như mong đợi. Yêu cầu của bạn đã được ưu tiên chuyển tới nhân viên CSKH."
         )
     else:
         prefix = str(base_fallback_msg or "").strip() or DEFAULT_PUBLIC_FALLBACK_MESSAGE
@@ -539,12 +539,12 @@ def format_handover_reply(base_fallback_msg, *, has_online_operator, reason, orm
     if has_online_operator:
         notice = (
             f"{prefix} Nhân viên CSKH đã nhận được thông báo "
-            "và sẽ tiếp nhận hỗ trợ bạn sớm nhất."
+            "và sẽ phản hồi bạn trong giây lát."
         )
     else:
         notice = (
             f"{prefix} Hiện đang ngoài giờ trực CSKH; bạn vui lòng để lại Họ tên, "
-            "Email hoặc Số điện thoại kèm nội dung cần hỗ trợ ngay tại khung chat "
+            "Email hoặc Số điện thoại kèm nội dung cần hỗ trợ ngay tại đây "
             "để nhân viên liên hệ lại sớm nhất."
         )
     parts.append(notice)

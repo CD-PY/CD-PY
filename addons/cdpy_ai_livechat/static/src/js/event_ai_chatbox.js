@@ -138,11 +138,11 @@
             if (state.operatorAvailable) {
                 handoverBanner.classList.add("is-online");
                 handoverBanner.textContent =
-                    "💬 Phiên chat đã kết nối hàng chờ CSKH. Nhân viên hỗ trợ đang tiếp nhận và sẽ trả lời bạn ngay.";
+                    "💬 Đã kết nối với nhân viên hỗ trợ. Nhân viên đang xem tin nhắn và sẽ phản hồi bạn ngay!";
             } else {
                 handoverBanner.classList.remove("is-online");
                 handoverBanner.textContent =
-                    "⏳ Hiện chưa có nhân viên CSKH trực tuyến. Tin nhắn của bạn vẫn được lưu lại — hãy để lại Họ tên & Email/SĐT để CSKH liên hệ sớm nhất.";
+                    "⏳ Hiện đang ngoài giờ trực CSKH. Tin nhắn của bạn đã được lưu lại — hãy để lại Họ tên & Email/SĐT để nhân viên liên hệ lại sớm nhất nhé!";
             }
         }
 
@@ -413,7 +413,7 @@
             try {
                 await ensureSession();
             } catch (err) {
-                appendMessage("assistant", "Hệ thống", "Chưa khởi tạo được phiên chat: " + err.message);
+                appendMessage("assistant", "Trợ lý AI", "Chưa thể kết nối khung chat lúc này: " + err.message);
             }
             syncPolling();
         }
@@ -450,8 +450,8 @@
             setBusy(true);
             const typingRow = appendMessage(
                 state.aiMode === "handed_off" ? "operator" : "assistant",
-                state.aiMode === "handed_off" ? "Hệ thống CSKH" : "Trợ lý AI",
-                state.aiMode === "handed_off" ? "Đang gửi tin nhắn tới CSKH..." : "Đang kiểm tra dữ liệu sự kiện..."
+                state.aiMode === "handed_off" ? "Hỗ trợ khách hàng" : "Trợ lý AI",
+                state.aiMode === "handed_off" ? "Đang gửi tin nhắn tới nhân viên hỗ trợ..." : "Đang kiểm tra dữ liệu sự kiện..."
             );
             try {
                 const uuid = await ensureSession();
@@ -465,15 +465,15 @@
                 if (wasHandedOff && res.status === "handed_off") {
                     state.lastServerCount += 1;
                     const followUpNotice = res.operator_available
-                        ? "Đã chuyển tin nhắn của bạn tới nhân viên CSKH đang trực. Vui lòng đợi trong giây lát nhé!"
-                        : "Đã ghi nhận tin nhắn của bạn. Hiện chưa có nhân viên CSKH trực tuyến — bạn vui lòng để lại Họ tên, Email hoặc Số điện thoại để nhân viên liên hệ lại sớm nhất nhé!";
-                    appendMessage("operator", "Hệ thống CSKH", followUpNotice);
+                        ? "Đã gửi tin nhắn của bạn tới nhân viên hỗ trợ. Vui lòng đợi trong giây lát nhé!"
+                        : "Đã ghi nhận tin nhắn của bạn. Hiện đang ngoài giờ trực CSKH — bạn vui lòng để lại Họ tên, Email hoặc Số điện thoại để nhân viên liên hệ lại sớm nhất nhé!";
+                    appendMessage("operator", "Hỗ trợ khách hàng", followUpNotice);
                 } else {
                     state.lastServerCount += 2;
                     const isHandedOffNow = res.ai_mode === "handed_off";
                     appendMessage(
                         isHandedOffNow ? "operator" : "assistant",
-                        isHandedOffNow ? "Hệ thống CSKH" : "Trợ lý AI",
+                        isHandedOffNow ? "Hỗ trợ khách hàng" : "Trợ lý AI",
                         res.reply_text || "Đã ghi nhận yêu cầu hỗ trợ của bạn."
                     );
                     if (res.show_quick_suggestions && !isHandedOffNow) {
@@ -482,7 +482,7 @@
                 }
             } catch (err) {
                 typingRow.remove();
-                appendMessage("assistant", "Hệ thống", "Không thể gửi câu hỏi: " + err.message);
+                appendMessage("assistant", "Trợ lý AI", "Chưa thể gửi tin nhắn lúc này: " + err.message);
             } finally {
                 setBusy(false);
                 inputEl.focus();
@@ -514,14 +514,14 @@
                 const isHandedOffNow = res.ai_mode === "handed_off";
                 appendMessage(
                     isHandedOffNow ? "operator" : "assistant",
-                    isHandedOffNow ? "Hệ thống CSKH" : "Trợ lý AI",
-                    res.reply_text || "Phiên chat đã được chuyển cho nhân viên CSKH hỗ trợ."
+                    isHandedOffNow ? "Hỗ trợ khách hàng" : "Trợ lý AI",
+                    res.reply_text || "Yêu cầu của bạn đã được chuyển tới nhân viên hỗ trợ."
                 );
                 if (res.show_quick_suggestions && !isHandedOffNow) {
                     renderQuickSuggestions(true);
                 }
             } catch (err) {
-                appendMessage("assistant", "Hệ thống", "Không thể chuyển CSKH: " + err.message);
+                appendMessage("assistant", "Trợ lý AI", "Chưa thể kết nối nhân viên hỗ trợ lúc này: " + err.message);
             } finally {
                 setBusy(false);
             }

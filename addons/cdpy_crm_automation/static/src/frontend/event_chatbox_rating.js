@@ -36,7 +36,7 @@
 
         const authorEl = document.createElement("div");
         authorEl.className = "cdpy-msg-author";
-        authorEl.textContent = "Hệ thống đánh giá";
+        authorEl.textContent = "Hỗ trợ khách hàng";
 
         const bubble = document.createElement("div");
         bubble.className = "cdpy-msg-bubble";
@@ -95,7 +95,7 @@
             try {
                 const uuid = await resolveChannelUuid();
                 if (!uuid) {
-                    throw new Error("Chưa có phiên chat hoạt động.");
+                    throw new Error("Vui lòng mở khung chat trước khi gửi đánh giá.");
                 }
                 const res = await jsonRpc("/cdpy_crm_automation/rate", {
                     channel_uuid: uuid,
