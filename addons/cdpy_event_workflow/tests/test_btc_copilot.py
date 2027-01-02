@@ -66,7 +66,7 @@ class TestCdpyBtcCopilot(TransactionCase):
         self.assertEqual(session.current_gate, "G1")
         self.assertIn("4/5", session.last_ai_reply)
 
-        session.draft_input = "ngày 31/12/2026 lúc 19h tại Hội trường A"
+        session.draft_input = "ngày 31/12/2027 lúc 19h tại Hội trường A"
         session.action_send_message()
         self.assertFalse(session.event_id)
         self.assertIn("2/5", session.last_ai_reply)
@@ -91,7 +91,7 @@ class TestCdpyBtcCopilot(TransactionCase):
         session = Session.create(
             {
                 "draft_input": (
-                    "Tạo sự kiện Đón năm mới 2027 ngày 31/12/2026 lúc 19h tại Hội trường A, "
+                    "Tạo sự kiện Đón năm mới 2027 ngày 31/12/2027 lúc 19h tại Hội trường A, "
                     "200 người, mô tả: Đêm nhạc đón giao thừa"
                 )
             }
@@ -178,7 +178,7 @@ class TestCdpyBtcCopilot(TransactionCase):
         session = self.env["cdpy.btc.chat.session"].with_user(self.event_user).create(
             {
                 "draft_input": (
-                    "Tạo sự kiện Test Hủy ngày 30/12/2026 lúc 14h Online, 50 người, "
+                    "Tạo sự kiện Test Hủy ngày 30/12/2027 lúc 14h Online, 50 người, "
                     "mô tả: Kiểm thử luồng hủy sự kiện"
                 )
             }
