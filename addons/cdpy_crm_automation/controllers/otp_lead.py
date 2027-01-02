@@ -9,6 +9,7 @@ from werkzeug.exceptions import Forbidden, NotFound
 
 from odoo import _, fields, http
 from odoo.addons.mail.tools.discuss import add_guest_to_context
+from odoo.addons.website_event.controllers.main import WebsiteEventController
 from odoo.exceptions import AccessError
 from odoo.http import request
 
@@ -794,3 +795,82 @@ class CdpyOtpLeadController(http.Controller):
         if order._mark_paid(amount):
             return request.make_json_response({"error": 0, "message": "Order marked PAID"})
         return request.make_json_response({"error": 1, "message": "Insufficient amount"}, status=400)
+
+
+class CdpyPaidEventRegistrationGuardController(WebsiteEventController):
+    """Block unpaid direct registration bypass on paid /event tickets (must pay via PayOS / VietQR)."""
+
+    def _cdpy_ticket_effective_price(self, ticket):
+        if hasattr(ticket, "cdpy_get_effective_price"):
+            try:
+                eff = float(ticket.cdpy_get_effective_price() or 0.0)
+                if eff > 0.0:
+                    return eff
+            except Exception:
+                pass
+        return float(getattr(ticket, "price", 0.0) or 0.0)
+
+    def _cdpy_requires_paid_checkout(self, event, ticket_ids=None):
+        tickets = event.sudo().event_ticket_ids
+        if not tickets:
+            return False
+        has_any_paid = any(self._cdpy_ticket_effective_price(t) > 0.0 for t in tickets)
+        if not ticket_ids:
+            return has_any_paid
+        selected_ids = set(ticket_ids)
+        if 0 in selected_ids and has_any_paid:
+            return True
+        selected = tickets.filtered(lambda t: t.id in selected_ids)
+        if not selected and has_any_paid:
+            return True
+        return any(self._cdpy_ticket_effective_price(t) > 0.0 for t in selected)
+
+    @http.route(
+        ['/event/<model("event.event"):event>/registration/new'],
+        type="jsonrpc",
+        auth="public",
+        methods=["POST"],
+        website=True,
+    )
+    def registration_new(self, event, **post):
+        selected_ids = []
+        for key, val in (post or {}).items():
+            if not str(key).startswith("nb_register-"):
+                continue
+            try:
+                qty = int(val or 0)
+                tid = int(str(key).split("-", 1)[1])
+            except (TypeError, ValueError):
+                continue
+            if qty > 0:
+                selected_ids.append(tid)
+        if self._cdpy_requires_paid_checkout(event, selected_ids or None):
+            raise Forbidden(
+                _(
+                    "Sự kiện có hạng vé thu phí — vui lòng đặt vé và thanh toán VietQR / PayOS "
+                    "qua Trợ lý đặt vé trên trang sự kiện."
+                )
+            )
+        return super().registration_new(event, **post)
+
+    @http.route(
+        ['/event/<model("event.event"):event>/registration/confirm'],
+        type="http",
+        auth="public",
+        methods=["POST"],
+        website=True,
+    )
+    def registration_confirm(self, event, **post):
+        selected_ids = []
+        for key, val in (post or {}).items():
+            if "event_ticket_id" not in str(key):
+                continue
+            try:
+                selected_ids.append(int(val or 0))
+            except (TypeError, ValueError):
+                continue
+        if self._cdpy_requires_paid_checkout(event, selected_ids or None):
+            return request.redirect(
+                f"/event/{event.id}/register?registration_error_code=paid_ticket_requires_payos"
+            )
+        return super().registration_confirm(event, **post)

@@ -2138,6 +2138,79 @@
             }
             showTicketSelectionBubble();
         });
+
+        // Route the native /event "Register" button straight into the unified CD-PY ticket/PayOS flow
+        // so visitors never bypass PayOS payment, Early Bird pricing, discount codes, or OTP verification.
+        let ctaOpening = false;
+        async function openUnifiedBuyFlowFromPageCta() {
+            if (ctaOpening) {
+                return;
+            }
+            ctaOpening = true;
+            try {
+                try {
+                    if (typeof window.cdpyOpenEventChatbox === "function") {
+                        await window.cdpyOpenEventChatbox();
+                    } else {
+                        const launcherEl = document.getElementById("cdpy_chatbox_launcher");
+                        const panelEl = document.getElementById("cdpy_chatbox_panel");
+                        if (launcherEl && panelEl && (panelEl.style.display === "none" || panelEl.classList.contains("d-none"))) {
+                            launcherEl.click();
+                        }
+                        await ensureChannelUuid();
+                    }
+                } catch (_err) {
+                    // showTicketSelectionBubble will handle session recovery or display an error cleanly.
+                }
+                state.ticketDraft = null;
+                if (hasActiveBubble()) {
+                    if (messagesEl) {
+                        messagesEl.scrollTop = messagesEl.scrollHeight;
+                    }
+                    return;
+                }
+                appendTextBubble("user", "Bạn", "Đăng ký / Mua vé sự kiện");
+                await showTicketSelectionBubble();
+            } finally {
+                ctaOpening = false;
+            }
+        }
+
+        if (eventId) {
+            const registerSelector =
+                '[data-bs-target="#modal_ticket_registration"], [data-bs-target="#modal_slot_registration"]';
+            document.querySelectorAll(registerSelector).forEach(function (btn) {
+                btn.removeAttribute("data-bs-toggle");
+                btn.setAttribute("data-cdpy-register-cta", "1");
+            });
+
+            document.addEventListener(
+                "click",
+                function (ev) {
+                    const target = ev.target && ev.target.closest
+                        ? ev.target.closest(registerSelector + ', [data-cdpy-register-cta="1"]')
+                        : null;
+                    if (!target) {
+                        return;
+                    }
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    ev.stopImmediatePropagation();
+                    openUnifiedBuyFlowFromPageCta();
+                },
+                true
+            );
+
+            ["modal_ticket_registration", "modal_slot_registration"].forEach(function (modalId) {
+                const modalEl = document.getElementById(modalId);
+                if (modalEl) {
+                    modalEl.addEventListener("show.bs.modal", function (ev) {
+                        ev.preventDefault();
+                        openUnifiedBuyFlowFromPageCta();
+                    });
+                }
+            });
+        }
     }
 
     if (document.readyState === "loading") {

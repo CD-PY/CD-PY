@@ -6,3 +6,4 @@ from . import test_sentiment_rag_pii
 from . import test_promo_draft
 from . import test_sales_assignment
 from . import test_integration_br_traps
+from . import test_paid_register_guard

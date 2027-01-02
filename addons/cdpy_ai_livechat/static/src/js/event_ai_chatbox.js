@@ -61,6 +61,7 @@
             operatorAvailable: false,
             busy: false,
             sessionReady: false,
+            sessionPromise: null,
             pollTimer: null,
             lastMsgDate: null,
             lastServerCount: 0,
@@ -341,17 +342,27 @@
             if (state.sessionReady && state.channelUuid) {
                 return state.channelUuid;
             }
-            const res = await jsonRpc("/cdpy_ai_livechat/session", {
-                event_id: eventId,
-                channel_uuid: state.channelUuid,
-            });
-            state.channelUuid = res.channel_uuid;
-            window.sessionStorage.setItem(storageKey, res.channel_uuid);
-            state.sessionReady = true;
-            state.lastServerCount = (res.messages || []).length;
-            updateModeBadge(res.ai_mode, res.operator_available);
-            renderHistory(res.messages);
-            return state.channelUuid;
+            if (state.sessionPromise) {
+                return state.sessionPromise;
+            }
+            state.sessionPromise = (async function () {
+                const res = await jsonRpc("/cdpy_ai_livechat/session", {
+                    event_id: eventId,
+                    channel_uuid: state.channelUuid,
+                });
+                state.channelUuid = res.channel_uuid;
+                window.sessionStorage.setItem(storageKey, res.channel_uuid);
+                state.sessionReady = true;
+                state.lastServerCount = (res.messages || []).length;
+                updateModeBadge(res.ai_mode, res.operator_available);
+                renderHistory(res.messages);
+                return state.channelUuid;
+            })();
+            try {
+                return await state.sessionPromise;
+            } finally {
+                state.sessionPromise = null;
+            }
         }
 
         async function pollMessages() {
@@ -391,6 +402,17 @@
             if (closeAnimTimer) {
                 window.clearTimeout(closeAnimTimer);
                 closeAnimTimer = null;
+            }
+            const alreadyOpen =
+                panel.style.display !== "none" && !panel.classList.contains("d-none");
+            if (alreadyOpen) {
+                try {
+                    await ensureSession();
+                } catch (_err) {
+                    // Already handled during initial open.
+                }
+                syncPolling();
+                return;
             }
             launcher.classList.remove("is-popping");
             launcher.classList.add("d-none");
@@ -541,6 +563,8 @@
                 }, 230);
             });
         }
+
+        window.cdpyOpenEventChatbox = openPanel;
 
         launcher.addEventListener("click", openPanel);
         closeBtn.addEventListener("click", closePanel);
