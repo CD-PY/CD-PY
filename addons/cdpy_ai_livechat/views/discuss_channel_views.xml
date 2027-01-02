@@ -60,6 +60,60 @@
         </field>
     </record>
 
+    <record id="discuss_channel_view_kanban_cdpy_livechat" model="ir.ui.view">
+        <field name="name">discuss.channel.kanban.cdpy.livechat</field>
+        <field name="model">discuss.channel</field>
+        <field name="inherit_id" ref="im_livechat.discuss_channel_view_kanban"/>
+        <field name="arch" type="xml">
+            <xpath expr="//kanban" position="attributes">
+                <attribute name="default_order">cdpy_sla_sort_bucket asc, cdpy_wait_anchor_dt asc, id asc</attribute>
+            </xpath>
+            <xpath expr="//t[@t-name='card']/div[1]" position="before">
+                <field name="name" invisible="1"/>
+                <field name="cdpy_sla_sort_bucket" invisible="1"/>
+                <field name="cdpy_wait_anchor_dt" invisible="1"/>
+                <field name="cdpy_age_tier" invisible="1"/>
+                <field name="cdpy_age_label" invisible="1"/>
+                <field name="cdpy_ai_mode" invisible="1"/>
+                <field name="cdpy_handoff_reason_label" invisible="1"/>
+                <div t-if="record.cdpy_age_tier.raw_value"
+                     t-attf-class="o_cdpy_kanban_sla_bar is-{{ record.cdpy_age_tier.raw_value }} d-flex align-items-center justify-content-between gap-1 mb-2">
+                    <span t-attf-class="o_cdpy_sla_pill is-{{ record.cdpy_age_tier.raw_value }}">
+                        <span class="o_cdpy_sla_dot" aria-hidden="true"/>
+                        <t t-if="record.cdpy_age_tier.raw_value === 'critical'">Rất lâu</t>
+                        <t t-elif="record.cdpy_age_tier.raw_value === 'urgent'">Chờ lâu</t>
+                        <t t-elif="record.cdpy_age_tier.raw_value === 'warm'">Chờ vừa</t>
+                        <t t-elif="record.cdpy_age_tier.raw_value === 'fresh'">Mới</t>
+                        <t t-else="">Đã đóng</t>
+                        <t t-if="record.cdpy_age_label.raw_value and record.cdpy_age_tier.raw_value !== 'closed'">
+                            · <t t-esc="record.cdpy_age_label.value"/>
+                        </t>
+                    </span>
+                    <span t-if="record.cdpy_ai_mode.raw_value === 'handed_off'" class="badge text-bg-warning">
+                        Đã chuyển CSKH
+                    </span>
+                    <span t-elif="record.cdpy_ai_mode.raw_value === 'ai_active'" class="badge text-bg-success">
+                        AI đang trực
+                    </span>
+                    <span t-else="" class="badge text-bg-secondary">
+                        Đã tắt AI
+                    </span>
+                </div>
+                <div t-if="record.name.raw_value" class="fw-bolder text-truncate mb-1" t-att-title="record.name.value">
+                    <t t-esc="record.name.value"/>
+                </div>
+            </xpath>
+            <xpath expr="//t[@t-name='card']//field[@name='message_count']/.." position="after">
+                <span t-if="record.cdpy_event_id.raw_value" class="fw-bold text-truncate">
+                    Sự kiện: <field name="cdpy_event_id" class="fw-normal"/>
+                </span>
+                <span t-if="record.cdpy_handoff_reason_label.raw_value" class="fw-bold text-truncate">
+                    Lý do: <span class="fw-normal" t-esc="record.cdpy_handoff_reason_label.value"/>
+                </span>
+            </xpath>
+        </field>
+    </record>
+
     <record id="discuss_channel_view_search_cdpy_livechat" model="ir.ui.view">
         <field name="name">discuss.channel.search.cdpy.livechat</field>
         <field name="model">discuss.channel</field>

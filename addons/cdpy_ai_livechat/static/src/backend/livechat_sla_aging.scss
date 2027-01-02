@@ -165,3 +165,36 @@ table.o_list_table tbody tr.o_data_row:has(.o_cdpy_sla_pill.is-closed) {
 .o-mail-DiscussSidebarChannel-container.o-cdpy-sidebar-sla.is-closed {
     border-left-color: #cbd5e1;
 }
+
+/* Kanban View card highlighting (Live Chat -> Channels -> Sessions) */
+.o_kanban_renderer .o_kanban_record:has(.o_cdpy_kanban_sla_bar.is-fresh) {
+    background-color: #f0fdf4 !important;
+    border-color: #86efac !important;
+    border-left: 5px solid #16a34a !important;
+}
+
+.o_kanban_renderer .o_kanban_record:has(.o_cdpy_kanban_sla_bar.is-warm) {
+    background-color: #fefce8 !important;
+    border-color: #fde047 !important;
+    border-left: 5px solid #eab308 !important;
+}
+
+.o_kanban_renderer .o_kanban_record:has(.o_cdpy_kanban_sla_bar.is-urgent) {
+    background-color: #fff7ed !important;
+    border-color: #fdba74 !important;
+    border-left: 5px solid #f97316 !important;
+}
+
+.o_kanban_renderer .o_kanban_record:has(.o_cdpy_kanban_sla_bar.is-critical) {
+    background-color: #fef2f2 !important;
+    border-color: #fca5a5 !important;
+    border-left: 5px solid #dc2626 !important;
+    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.14);
+}
+
+.o_kanban_renderer .o_kanban_record:has(.o_cdpy_kanban_sla_bar.is-closed) {
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    border-left: 5px solid #94a3b8 !important;
+    opacity: 0.78;
+}
